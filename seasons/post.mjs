@@ -21,23 +21,25 @@ const diffuse=Fn(([map,step,cut])=>{
 });
 const film=Fn(([rgb])=>{
  // Hue-linear highlight rolloff and a small shoulder desaturation.
- const u=max(vec3(0),rgb.sub(.003)).toVar();
+ const u=max(vec3(0),rgb.sub(.00082)).toVar();
  const y=dot(u,vec3(.2126,.7152,.0722));
- const channel=u.mul(u.mul(2.51).add(.03)).div(u.mul(u.mul(2.43).add(.59)).add(.14));
+ const channel=u.mul(u.mul(2.46).add(.063)).div(u.mul(u.mul(2.43).add(.59)).add(.14));
  const simple=u.div(y.add(.195)).mul(.66);
- const c=mix(channel,simple,float(.076).mul(smoothstep(.07,1.4,y))).clamp(.0,1.).toVar();
+ const c=mix(channel,simple,float(.102).mul(smoothstep(.07,1.4,y))).clamp(.0,1.).toVar();
  const l=dot(c,vec3(.25,.65,.10));
- c.assign(mix(vec3(l),c,float(1.047).sub(smoothstep(.56,1.,l).mul(.106))));
+ c.assign(mix(vec3(l),c,float(.983).sub(smoothstep(.46,1.,l).mul(.129))));
  return max(c,vec3(0.))
 });
-export function postChain(renderer,hdr,cam,{lens,shared,exposure,look}){
+export function postChain(renderer,hdr,cam,{lens,shared,exposure,look,sun,key,solar,shadow}){
  let old=target(),result=target();
  const tex=texture(hdr.texture),prev=texture(old.texture),fresh=texture(result.texture);
  const it=uniform(new T.Matrix4()),vp=uniform(new T.Matrix4()),delta=uniform(new T.Vector3()),params=uniform(new T.Vector4());
  const previousEye=new T.Vector3(),now=new T.Matrix4(),basis=new T.Matrix4();
  const px=shared.px;
  const clip=uniform(new T.Vector4());
- const temporal=quad(develop(screenUV,tex,prev,sampler(tex),px,it,vp,delta,params,texture(hdr.depthTexture),clip));
+ const eye=uniform(new T.Vector3());
+ const temporal=quad(develop(screenUV,tex,prev,sampler(tex),px,it,vp,delta,params,texture(hdr.depthTexture),clip,
+   eye,sun,key,solar,shadow.matrix,shadow.tex));
  const levels=[];
  for(let j=0;j<4;j++){
   const a=target(),b=target(),step=uniform(new T.Vector2());
@@ -62,12 +64,12 @@ export function postChain(renderer,hdr,cam,{lens,shared,exposure,look}){
    base.assign(mix(base,field,coc.mul(.4).min(.74)).add(detail.mul(float(.356).sub(far.mul(.21)))));
    const bloom=vec3(0).toVar();
    levels.forEach(({output},j)=>bloom.addAssign(output.sample(st).rgb.mul([.32,.29,.23,.16][j])));
-   base.addAssign(bloom.mul(strength).mul(mix(.086,.192,look.w)).mul(vec3(1.05,1,.94)));
+   base.addAssign(bloom.mul(strength).mul(mix(.074,.202,look.w)).mul(vec3(1.05,1,.94)));
    const radius=dot(inner,inner);
    const v=float(1).sub(smoothstep(.01,.578,radius).mul(vignette).mul(.448));
    const lum=dot(base,vec3(.2126,.7152,.0722));
    const low=float(1).sub(smoothstep(.02,.27,lum));
-   const split=mix(vec3(1.018,1.,.973),vec3(.939,1.008,1.073),low);
+   const split=mix(vec3(1.018,1.,.973),vec3(.973,1.002,1.041),low);
    const c=film(base.mul(split).mul(ev.exp2()).mul(exposure).mul(v).mul(mix(.622,.862,look.w))).toVar();
    const grain=fract(sin(dot(st.div(px),vec2(91.17,183.61)).add(tick)).mul(17325.23)).sub(.5).mul(noise);
    c.addAssign(grain.mul(c.mul(c.oneMinus()).add(.052)).mul(.024));
@@ -83,6 +85,7 @@ export function postChain(renderer,hdr,cam,{lens,shared,exposure,look}){
   prepare(cut,moving){
    if(cut){j=0;hold=0;previousEye.copy(cam.position)}
    if(moving)hold=0;
+   eye.value.copy(cam.position);
    const p=cam.projectionMatrix;
    p.elements[8]+=2*halton(j%32+1,2)*px.value.x;
    p.elements[9]+=2*halton(j%32+1,3)*px.value.y;

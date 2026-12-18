@@ -56,7 +56,10 @@
    albedo=surface+vec3f(.092)*(1.-smoothstep(.004,.009+footprint,bolt))*.012/(.012+footprint);
    rough=.572+.138*cutout;gloss=.117-.095*cutout;relief=.149*(fine.gb-.5);
  }
- if(age>.0&&!brandNew&&m!=2.){
+ // Below one projected pixel retain the filtered base material. The
+ // broad traffic and edge masks fade continuously before this branch.
+ let wearDetail=(1.-smoothstep(76.,135.,dist))*select(1.,1.-smoothstep(24.,56.,dist),capture);
+ if(age>.0&&!brandNew&&m!=2.&&wearDetail>0.){
    let srcAlbedo=albedo;let srcRough=rough;let srcGloss=gloss;let srcRelief=relief;
    let mark=k==0&&top&&bedHeight>.15&&
       (all(abs(tint.rgb*255.-vec3f(229.,224.,204.))<vec3f(.55))||
@@ -141,7 +144,7 @@
      let q=select(axes,axes.yx,turn);
      let qx=select(dx,dx.yx,turn);let qy=select(dy,dy.yx,turn);
      let scale=vec2f(.688,1.644);
-     let wood=textureSampleGrad(wall,linearS,q*scale,qx*scale,qy*scale);
+     let wood=textureSampleGrad(woodTex,linearS,q*scale,qx*scale,qy*scale);
      let stretch=vec2f(.226,2.36);
      let streak=textureSampleGrad(noise,linearS,q*stretch+vec2f(.295,.149),qx*stretch,qy*stretch);
      let fibres=(streak.r-.5)*.61+(wood.r-.5)*.39;
@@ -226,7 +229,7 @@
      albedo=mix(albedo,loam,.695*bare);
      albedo*=1.-.168*byEdge+.186*tone0;
    }
-   albedo=clamp(mix(srcAlbedo,albedo,age),vec3f(.0002),vec3f(1.22));
-   rough=mix(srcRough,rough,age);gloss=mix(srcGloss,gloss,age);
-   relief=mix(srcRelief,relief,age);weatherFilm*=age;
+   albedo=clamp(mix(srcAlbedo,albedo,age*wearDetail),vec3f(.0002),vec3f(1.22));
+   rough=mix(srcRough,rough,age*wearDetail);gloss=mix(srcGloss,gloss,age*wearDetail);
+   relief=mix(srcRelief,relief,age*wearDetail);weatherFilm*=age*wearDetail;
  }

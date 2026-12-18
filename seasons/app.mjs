@@ -2,7 +2,7 @@ import {clock,months,weathers,presets,skyRig} from './daylight.mjs';
 import {frameAt,duration} from './itinerary.mjs';
 import {altitude} from '../grade/relief.mjs';
 import {handheld,sensor,traverse,trailView} from '../grade/motion.mjs';
-import {init} from './engine.mjs';
+import {init,recommendedQuality} from './engine.mjs';
 import {navigation} from '../grade/nav.mjs';
 import {plazaSound} from '../grade/sound.mjs';
 const $=id=>document.getElementById(id),view=$('view');
@@ -110,7 +110,10 @@ const exitIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M
 const touch=matchMedia('(pointer:coarse)').matches;
 function fail(e){$('loader').style.opacity=1;$('loader').hidden=false;$('status').innerText=e.message||'请开启浏览器图形加速后重试。';$('progress').hidden=true;$('fallback').hidden=false;console.error(e)}
 async function start(){
- const engine=await init(view),{cam,data,T}=engine,nav=navigation(data);
+ const lightEntry=document.documentElement.dataset.start==='light';
+ const defaultQuality=lightEntry?recommendedQuality():'fine';
+ $('quality').value=defaultQuality;
+ const engine=await init(view,defaultQuality),{cam,data,T}=engine,nav=navigation(data);
  const startLight=Number(new URLSearchParams(location.search).get('light')??([48,49].includes(+location.hash.slice(1))?'1':[11,51].includes(+location.hash.slice(1))?'0':'4'));
  let calendar=[1,813,0],keeping=false,busy=false;
  const evening=m=>m<0?skyRig(...calendar).lamp>.42:m===1||m>=5;
@@ -227,7 +230,7 @@ async function start(){
 
  $('quality').onchange=()=>{engine.setQuality($('quality').value);clearRate();changed=true};
  $('defaults').onclick=()=>{
-  $('quality').value='fine';engine.setQuality('fine');engine.resetExposure();clearRate();personalFov=handheld().optics.fov;
+  $('quality').value=defaultQuality;engine.setQuality(defaultQuality);engine.resetExposure();clearRate();personalFov=handheld().optics.fov;
   Object.assign(optics,handheld().optics,filmDefaults);controls.forEach(f=>f());$('lock').checked=false;changed=true
  };
  let requesting=false,mouseTap=null;
@@ -375,6 +378,18 @@ async function start(){
   $('wearLevel').textContent=percent+'%';
   $('wear').setAttribute('aria-valuetext',percent===0?'原版':percent+'%');
   engine.setWear(percent*.01);changed=true
+ }
+ // A shortcut always changes the view and the calendar together.
+ for(const [name,id,y,t,w] of [
+   ['水畔晨光',60,2,408,0],['林间夕照',42,0,1072,0],
+   ['中轴暮色',2,2,1096,0],['广场雪夜',3,3,1090,3]
+ ]){
+   const b=document.createElement('button'),time=document.createElement('small');
+   b.type='button';b.dataset.moment=id;b.textContent=name;
+   time.textContent=months[y][0]+' '+clock(t);b.append(time);
+   b.title=stations[id-1][0]+' · '+months[y]+' '+clock(t)+' · '+weathers[w];
+   b.onclick=()=>{jump(id-1);lighting(-1,[y,t,w])};
+   $('moments').append(b)
  }
  $('wear').oninput=e=>setWear(+e.target.value);
  $('resetSky').onclick=()=>{setWear(100);lighting(-1,homeSky)};
@@ -870,8 +885,8 @@ async function start(){
  const search=new URLSearchParams(location.search);
  const wallEntry=document.documentElement.dataset.start==='climb';
  const autumnEntry=document.documentElement.dataset.start==='autumn';
- const homeStation=autumnEntry?65:wallEntry?60:57;
- const homeSky=autumnEntry?[2,388,0]:wallEntry?[0,561,0]:[1,813,0];
+ const homeStation=lightEntry?0:autumnEntry?65:wallEntry?60:57;
+ const homeSky=lightEntry?[2,383,0]:autumnEntry?[2,388,0]:wallEntry?[0,561,0]:[1,813,0];
  if(!fromAlbum())jump(homeStation);
  if(search.has('light'))lighting(Number.isInteger(startLight)&&startLight>=0&&startLight<modes.length?startLight:0);
  else lighting(-1,homeSky);

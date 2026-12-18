@@ -101,23 +101,25 @@ export function undergrowth(){
   const result=Float32Array.from(out);cache.set(key,result);return result
  }
  function attach(scene,uniforms,shadowFunctions,paving,wear,imprint){
-  const influence=attribute('imprint','float');
+  const influence=attribute('imprint','vec3');
   // Read the same metric atlas as the paving. Only submitted roots are
   // sampled, once per instance update, never once per blade vertex.
-  function soil(x,z){
+  function soil(x,z,attribute,idx){
    const u=Math.min(212,Math.max(-184,x)),v=Math.min(254,Math.max(-164,z));
    const i=Math.floor(566+(u+184)*7+(x-u)*1.41),j=Math.floor(1070+(v+164)*6.44+(z-v)*1.415);
-   return imprint[4*(i+3584*j)+2]/255
+   const u0=Math.floor((x+192)*8),v0=Math.floor((z+296)*4096/552);
+   const k=4*(u0+3584*v0),inMap=u0>=0&&v0>=0&&u0<3584&&v0<4096;
+   attribute.setXYZ(idx,(imprint[4*(i+3584*j)+2]||0)/255,inMap?imprint[k]/255:1,inMap?imprint[k+1]/255:0)
   }
   const socket=attribute('socket','vec4'),axis=attribute('axis','vec4');
   const mat=new T.NodeMaterial();
-  mat.positionNode=wgslFn(growth)(positionLocal,socket,axis,cameraPosition,uniforms[4],wear,influence);
+  mat.positionNode=wgslFn(growth)(positionLocal,socket,axis,cameraPosition,uniforms[4],wear,influence.x);
   const face=varying(wgslFn(surface)(attribute('profile','vec3'),socket,axis));
   mat.fragmentNode=wgslFn(leaves+'\n'+shadowFunctions)(positionWorld,uv(),face,socket,axis,cameraPosition,...uniforms,wear,influence);
   mat.toneMapped=false;mat.side=T.DoubleSide;
   function layer(isBox,cap){
    const g=new T.InstancedBufferGeometry(),index=[],position=[],uvs=[];
-   const steps=isBox?8:4,stride=isBox?3:2;
+   const steps=isBox?6:3,stride=isBox?3:2;
    for(let blade=0;blade<8;blade++){
     const start=position.length/3;
     for(let n=0;n<=steps;n++){
@@ -136,7 +138,7 @@ export function undergrowth(){
    g.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));
    const a=new T.InstancedBufferAttribute(new Float32Array(cap*4),4);
    const b=new T.InstancedBufferAttribute(new Float32Array(cap*4),4);
-   const c=new T.InstancedBufferAttribute(new Float32Array(cap),1);
+   const c=new T.InstancedBufferAttribute(new Float32Array(cap*3),3);
    g.setAttribute('imprint',c);g.setAttribute('socket',a);g.setAttribute('axis',b);g.instanceCount=0;
    const blades=new T.Mesh(g,mat);blades.frustumCulled=false;blades.visible=false;
    blades.name=isBox?'黄杨枝叶':'四季草坪';blades.renderOrder=2;scene.add(blades);
@@ -145,10 +147,19 @@ export function undergrowth(){
   const lawn=layer(false,132000),buxus=layer(true,45500),layers=[lawn,buxus];
   const hide=()=>{lawn.blades.visible=buxus.blades.visible=false};
   const last=new T.Vector3(10000,0,0);
-  function prepare(eye,disabled){
+  const frustum=new T.Frustum(),vp=new T.Matrix4(),orient=new T.Quaternion();
+  const bounds=new T.Box3();
+  let field=0,aspect=0;
+  function prepare(camera,disabled){
+   const eye=camera.position;
    hide();
    if(disabled||Math.abs(eye.y)>21)return;
-   if(eye.distanceToSquared(last)>.7*.7){
+   // A padded cell test keeps the entire visible swath resident across
+   // short steps and small turns, even near the corner of a wide screen.
+   if(eye.distanceToSquared(last)>.7*.7||1-Math.abs(orient.dot(camera.quaternion))>.00125||
+       Math.abs(camera.fov-field)>2||camera.aspect!==aspect){
+    orient.copy(camera.quaternion);field=camera.fov;aspect=camera.aspect;
+    frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),camera.coordinateSystem);
     lawn.count=buxus.count=0;last.copy(eye);
     const tiles=[],keep=new Set();
     const cx=Math.floor(eye.x/sz),cz=Math.floor(eye.z/sz);
@@ -157,7 +168,11 @@ export function undergrowth(){
      const base=backdrop.get(cell(Math.floor(i/16),Math.floor(h/16)));if(!list.length&&!base)continue;
      let d=((i+.5)*sz-eye.x)**2+((h+.5)*sz-eye.z)**2;
      if(d>24*24)continue;
-     keep.add(key);tiles.push({i,h,key,list,base,d})
+     keep.add(key);
+     const pad=1.2+.145*Math.sqrt(d);
+     bounds.min.set(i*sz-pad,-3-pad,h*sz-pad);
+     bounds.max.set((i+1)*sz+pad,7+pad,(h+1)*sz+pad);
+     if(frustum.intersectsBox(bounds))tiles.push({i,h,key,list,base,d})
     }
     for(const key of cache.keys())if(!keep.has(key))cache.delete(key);
     tiles.sort((a,b)=>a.d-b.d);
@@ -169,7 +184,7 @@ export function undergrowth(){
       if(d>(bush?17.7:21.52)||patch[j+7]%1>(bush?20:11.6)/Math.max(1,(d-1.36)**2))continue;
       const bank=bush?buxus:lawn;
       if(bank.count>=bank.cap)continue;
-      bank.c.array[bank.count]=soil(patch[j],patch[j+2]);
+      soil(patch[j],patch[j+2],bank.c,bank.count);
       const dest=bank.count++*4;
       for(let m=0;m<4;m++){bank.a.array[dest+m]=patch[j+m];bank.b.array[dest+m]=patch[j+m+4]}
      }

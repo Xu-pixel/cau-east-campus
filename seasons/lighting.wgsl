@@ -1,6 +1,6 @@
 fn radiance(p:vec3f,n0:vec3f,tint:vec4f,f:vec4f,st:vec2f,eye:vec3f,sun:vec3f,key:vec3f,sky:vec3f,look:vec4f,m:f32,climate:vec4f,
   nearMatrix:mat4x4f,wideMatrix:mat4x4f,nearMap:texture_2d<f32>,wideMap:texture_2d<f32>,
-  day:texture_2d<f32>,dusk:texture_2d<f32>,skyFilter:sampler,noise:texture_2d<f32>,rock:texture_2d<f32>,wall:texture_2d<f32>,turf:texture_2d<f32>,turfN:texture_2d<f32>,shrub:texture_2d<f32>,linearS:sampler,ground:texture_2d<f32>,clampS:sampler,asphalt:texture_2d<f32>,waterMap:texture_2d<f32>,glassMap:texture_2d<f32>,waterVP:mat4x4f,glassVP:mat4x4f,plane:vec4f,age:f32)->vec4f{
+  environment:texture_2d<f32>,skyFilter:sampler,noise:texture_2d<f32>,rock:texture_2d<f32>,woodTex:texture_2d<f32>,barkTex:texture_2d<f32>,turf:texture_2d<f32>,turfN:texture_2d<f32>,shrub:texture_2d<f32>,linearS:sampler,ground:texture_2d<f32>,clampS:sampler,asphalt:texture_2d<f32>,waterMap:texture_2d<f32>,glassMap:texture_2d<f32>,waterVP:mat4x4f,glassVP:mat4x4f,plane:vec4f,age:f32)->vec4f{
  let zone=i32(round(tint.a*255.));let k=zone;
  let ray=p-eye;let dist=max(.0001,length(ray));let view= -ray/dist;
  let spring=climate.x==0.;let autumn=climate.x==2.;
@@ -17,7 +17,7 @@ fn radiance(p:vec3f,n0:vec3f,tint:vec4f,f:vec4f,st:vec2f,eye:vec3f,sun:vec3f,key
  let texWidth=max(vec2f(.0002),abs(dx)+abs(dy));
  let uv=axes;
  if(k==255){
-  return vec4f(skyRadiance(day,dusk,skyFilter,-view,sun,look,m,climate,0.),1120.);
+  return vec4f(skyRadiance(environment,skyFilter,-view,sun,0.),1120.);
  }
  let capture=abs(plane.w)>.0001;
  if(capture&&dot(vec4f(p,1.),plane)<.033){discard;}
@@ -31,15 +31,63 @@ fn radiance(p:vec3f,n0:vec3f,tint:vec4f,f:vec4f,st:vec2f,eye:vec3f,sun:vec3f,key
  let bed=k==7||k==8;
  let flatGround=top&&(walk||k==61||k==13||k==27||k==28||street||k==29||k==0||k==1||k==8);
  if(capture&&plane.y>.5&&flatGround&&p.y<.47){discard;}
+ let lightUV=(p.xz+vec2f(192.,296.))/vec2f(448.,552.);
+ let inMap=all(lightUV>=vec2f(0.))&&all(lightUV<=vec2f(1.));
+ let map=select(vec2f(1.,0.),textureSampleLevel(ground,clampS,lightUV,clamp(log2(footprint*8.),0.,6.)).rg,inMap);
+ // Premultiplied branch atlas. Decode colour and normal *after* mip
+ // interpolation. The crown normal stays fixed when the camera walks past.
+ if((deciduous||k==65)&&m!=2.){
+   let fir=k==65;
+   let crown=normalize(n0);
+   let blade=clamp(f.rgb/max(.22,f.a),vec3f(.0),vec3f(1.));
+   let paper=smoothstep(.145,.325,blade.r);
+   let varN=(blade.gb-.5)*(.81-.48*smoothstep(12.,82.,dist));
+   let leafN=normalize(crown+vec3f(varN.x,varN.y,-.63*varN.x+.56*varN.y));
+   let clusterTone=textureSampleLevel(noise,linearS,(p.xz+vec2f(.63,-.42)*p.y)*.129,clamp(log2(1.+dist*.096),0.,5.)).r;
+   let shoot=clamp((tint.g-.215)*2.175,.0,1.);
+   let health=clamp(.43*clusterTone+.42*shoot+.15*blade.r,0.,1.);
+   let shade=clamp(.493+.546*shoot+.77*(blade.r-.56)+.32*(clusterTone-.51),.29,1.37);
+   let twig=vec3f(.082,.047,.026)*(.65+.415*shade);
+   var pigment=mix(vec3f(.041,.089,.024),vec3f(.211,.32,.083),health*health);
+   // Local tint variation from the tree seed, independent of screen position.
+   pigment*=vec3f(clamp(tint.r/max(.1,tint.g),.68,1.02),1.,.83+tint.b);
+   if(spring){pigment*=vec3f(1.19,1.115,1.02);}
+   if(fir){pigment=mix(vec3f(.018,.053,.032),vec3f(.083,.159,.062),health);}
+   if(golden){
+    let ginkgo=select(.0,1.,k==66);
+    pigment=mix(vec3f(.427,.133,.008),vec3f(.93,.567,.052),health);
+    pigment*=vec3f(1.,.98+.143*ginkgo,.94+.37*ginkgo);
+   }
+   let powder=select(.0,.77*smoothstep(-.41,.7,crown.y+.3*(clusterTone-.5)),frost);
+   var al=mix(twig,pigment*shade,paper);
+   al=mix(al,vec3f(.701,.769,.893),powder);
+   let facing=dot(sun,leafN);
+   let lateral=smoothstep(-.69,.94,facing);
+   let height=clamp(crown.y*.45+.55,.0,1.);
+   let back=pow(max(.0,sunlight),4.);
+   let thin=paper*(1.-powder)*select(1.,.39,fir);
+   let through=thin*(.15+.20*max(.0,-facing)+back*(.44+.19*blade.r));
+   let transColor=select(vec3f(1.53,1.14,.48),vec3f(1.17,1.08,.48),golden);
+   let vis=cineShadow(p,crown,sun,nearMap,wideMap,nearMatrix,wideMatrix,dist);
+   let direct=key*vis*(vec3f(.037+.754*lateral)+through*transColor)*select(.91,.745,golden);
+   let shadeLight=sky*(.538+.53*height+.19*shoot)*mix(.65,1.,height);
+   let warm=key*vec3f(.114,.109,.069)*(.28+.72*health);
+   let bulb=map.g*exp(-abs(p.y-3.65)*.39);
+   let nightLight=vec3f(1.,.61,.243)*look.w*(.023+.778*bulb)*(.65+.54*(1.-height));
+   let skyRim=(.042+.096*climate.w)*pow(1.-abs(dot(leafN,view)),3.);
+   let ambient=shadeLight+warm+nightLight+sky*skyRim;
+   let halfway=normalize(sun+view);
+   let wax=pow(max(.0,dot(leafN,halfway)),22.)*vis*thin*(1.-back);
+   let glint=key*wax*select(.026,.054,climate.y==2.)*(1.-smoothstep(8.,51.,dist));
+   let lit=al*(direct+ambient)+glint;
+   return vec4f(aerial(lit,dist,sunlight,key,sky,look,climate),dist);
+ }
  let t0=textureSampleGrad(noise,linearS,axes*.0763,dx*.0763,dy*.0763);
  let t1=textureSampleGrad(noise,linearS,axes*.422+t0.gg*.066,dx*.422,dy*.422);
  let fine=textureSampleGrad(rock,linearS,axes*1.21+t1.ar*.032,dx*1.21,dy*1.21);
  let t2=textureSampleLevel(noise,linearS,p.xz*.00357+p.y*.002,0.);
- let lightUV=(p.xz+vec2f(192.,296.))/vec2f(448.,552.);
- let inMap=all(lightUV>=vec2f(0.))&&all(lightUV<=vec2f(1.));
- let map=select(vec2f(1.,0.),textureSampleLevel(ground,clampS,lightUV,clamp(log2(footprint*8.),0.,6.)).rg,inMap);
- let scatter=pow(max(.0,sunlight),12.);
- let ambient=sky*mix(.49,.72,max(0.,ng.y));
+ let zenith=clamp(.51+.49*ng.y,0.,1.);
+ let ambient=sky*(.338+.451*zenith)*mix(vec3f(1.),vec3f(1.08,1.018,.994),look.y);
  let occlusion=mix(1.,map.r,exp(-max(0.,p.y-.3)*1.18));
  let contact=mix(.47,1.,smoothstep(-.28,1.63,p.y))*select(1.,1.12,top);
  let mortar=vec3f(.607,.538,.463);
@@ -56,27 +104,7 @@ fn radiance(p:vec3f,n0:vec3f,tint:vec4f,f:vec4f,st:vec2f,eye:vec3f,sun:vec3f,key
  let hash=hash2(floor(axes/vec2f(3.22,3.11)));
  if(plant){
    albedo*=max(vec3f(.18),mix(vec3f(1.),f.rgb,.58));
-   if(k==36||k==39){albedo*=.263;}
-   if(deciduous||k==65){
-    albedo=albedo*vec3f(.61,.82,.54)*(.76+.41*t0.r);
-    if(golden){
-     // Broad pigment variation across each crown. Fine variation follows
-     // the leaf atlas, including filtered edges and distant reflections.
-     let blade=clamp(f.r/max(.295,f.a),0.,1.);
-     let ginkgo=k==66;
-     let shoot=clamp(.48+2.32*(tint.g-.49),0.,1.);
-     let sunSide=clamp(.51+1.05*(t0.r-.5)+.47*(t2.g-.5)+.33*(blade-.5),0.,1.);
-     let low=select(vec3f(.63,.242,.012),vec3f(.741,.347,.014),ginkgo);
-     let high=select(vec3f(.93,.591,.037),vec3f(.962,.688,.054),ginkgo);
-     let pigment=mix(low,high,sunSide);
-     // Preserve twig silhouettes in the masks instead of tinting them yellow.
-     let core=vec3f(.158,.081,.027);
-     let leafScale=(.43+.765*blade)*(.653+.497*shoot)*(.73+.48*t1.r);
-     albedo=mix(core,pigment*leafScale,smoothstep(.118,.308,blade));
-    }
-    if(spring&&deciduous){albedo*=vec3f(1.21,1.26,.94);}
-    if(m==4.){albedo*=vec3f(1.27,1.,.78);}
-   }
+   if(k==36||k==39){albedo*=.31;}
    relief=(f.gb-.5)*.34;
  }else if(bed){
    let soilMix=textureSampleLevel(noise,linearS,p.xz*.093,0.).r;
@@ -125,14 +153,21 @@ fn radiance(p:vec3f,n0:vec3f,tint:vec4f,f:vec4f,st:vec2f,eye:vec3f,sun:vec3f,key
    }
    if(damp){albedo*=.72;rough=.435;gloss*=1.31;}
  }else if(k==16||k==20||k==34||k==35||k==43){
-   let freq=select(vec2f(1.36,.49),vec2f(.74,1.43),k==20);
-   let grain=textureSampleGrad(wall,linearS,uv*freq,dx*freq,dy*freq);
+   let trunk=k==16||k==35;
+   let freq=select(vec2f(.74,1.43),vec2f(1.73,.72),trunk);
+   var grain=vec4f(.5);
+   if(trunk){grain=textureSampleGrad(barkTex,linearS,uv*freq,dx*freq,dy*freq);}
+   else{grain=textureSampleGrad(woodTex,linearS,uv*freq,dx*freq,dy*freq);}
    albedo*=.52+.42*t1.r+.52*grain.r;
    if(k==35){
     albedo=mix(vec3f(.112,.092,.051),vec3f(.532,.497,.394),smoothstep(.39,.65,t0.r*.4+t1.r*.46+grain.r*.14));
     albedo=mix(albedo,vec3f(.71,.697,.63),.72*(1.-smoothstep(.83,1.18,p.y)));
    }
-   relief=(grain.gb-.5)*.44;
+   if(trunk){
+    albedo*=clamp(1.035+.62*(grain.r-.505)-.36*(grain.a-.42),.43,1.55);
+    rough=.77+.15*grain.a;
+   }
+   relief=(grain.gb-.5)*select(.44,.684,trunk);
  }else if(street){
    let grit=textureSampleGrad(rock,linearS,uv*.69+t0.r*.08,dx*.69,dy*.69);
    albedo=mix(albedo,vec3f(.082,.089,.095),.42);
@@ -141,12 +176,12 @@ fn radiance(p:vec3f,n0:vec3f,tint:vec4f,f:vec4f,st:vec2f,eye:vec3f,sun:vec3f,key
    let slit=abs(.5-t0.r*.57-t1.g*.39-.04*fine.r);
    let fissure=(1.-smoothstep(.002,.013+.034*footprint,slit))*(1.-smoothstep(.006,.048,footprint))*smoothstep(.44,.68,t1.r);
    albedo*=1.-.4*fissure;
-   let freq=vec2f(.119,.078);
+   let freq=vec2f(.127,.112);
    let band=uv*freq+t0.rg*.076;
    let tar1=textureSampleGrad(asphalt,linearS,band,dx*freq,dy*freq).g;
    let tar2=textureSampleGrad(asphalt,linearS,band.yx*1.34+vec2f(.452,.175),dx.yx*freq.yx*1.34,dy.yx*freq.yx*1.34).g;
    let tar=mix(tar1,tar2,smoothstep(.35,.63,t2.r*.48+t0.r*.52));
-   albedo*=clamp(pow(max(.02,tar)*3.027,2.115),.104,1.728)*(.919+.27*(fine.r-.5));
+   albedo*=clamp(pow(max(.02,tar)*3.034,1.72),.238,1.641)*(1.026+.32*(fine.r-.5));
    rough=.599+.18*t0.b+.11*tar;relief=(grit.gb-.5)*.41+(fine.gb-.5)*.265;
  }else if(walk||cement||k==6||k==0){
    let grid=select(select(vec2f(1.135,.72),vec2f(.298,.083),k==6),select(vec2f(.594,.314),vec2f(.306,.305),k==23),walk);
@@ -161,14 +196,16 @@ fn radiance(p:vec3f,n0:vec3f,tint:vec4f,f:vec4f,st:vec2f,eye:vec3f,sun:vec3f,key
    let seam=1.-(1.-coverage(rim.x,span,texWidth.x))*(1.-coverage(rim.y,span,texWidth.y));
    let fade=1.-smoothstep(grid.y*.24,grid.y*.96,footprint);
    let detail=select(1.,.0,k==0||k==31||k==42||k==26);
-   let grain=textureSampleGrad(wall,linearS,axes*vec2f(.47,.67),dx*vec2f(.47,.67),dy*vec2f(.47,.67));
-   let weather=.19*(t0.r-.5)+.137*(t1.r-.5)+.15*(fine.r-.5)+.08*(grain.r-.5);
+   let cloudUV=vec2f(.171,.304);
+   let grain=textureSampleGrad(rock,linearS,axes*cloudUV+t0.rr*.041,dx*cloudUV,dy*cloudUV);
+   let weather=.128*(t0.r-.5)+.129*(t1.r-.5)+.21*(fine.r-.5)+.144*(grain.r-.5);
    albedo*=1.+weather+detail*fade*(shift-.5)*select(.072,.19,walk||k==6);
    if(k==6){albedo=mix(albedo,mortar,.63*seam*fade);albedo*=vec3f(.839,.802,.76);}
    else{edge=1.-seam*fade*detail*.63;albedo*=edge;}
    if(k==26&&abs(p.x-.625)<1.23&&p.z> -1.11&&p.z< -.29){albedo*=.605;}
    relief=(fine.gb-.5)*.138+(grain.gb-.5)*.11+sign(inner-.5)*detail*fade*.17*vec2f(coverage(rim.x,span*2.,texWidth.x),coverage(rim.y,span*2.,texWidth.y));
-   rough=.54+.2*t1.r;
+   rough=.53+.164*t1.r+.112*(fine.a-.5);
+   relief+=.088*(fine.bg-.5)*(1.-smoothstep(.004,.028,footprint));
    if(k==0){rough=.71;}
  }else if(k==59||k==60||k==61||k==62){
    // Fresh pigmented polyurethane and textured resin. No streaks, runoff
@@ -203,7 +240,7 @@ fn radiance(p:vec3f,n0:vec3f,tint:vec4f,f:vec4f,st:vec2f,eye:vec3f,sun:vec3f,key
    let val=hash2(cell);
    let tint2=mix(vec3f(.042,.073,.086),vec3f(.165,.237,.288),val);
    albedo=mix(albedo,tint2,glass*(1.-smoothstep(.79,2.8,footprint)));
-   if(isDusk&&val>.70){fill+=glass*mix(vec3f(.673,.387,.131),vec3f(.332,.441,.627),fract(val*3.86));}
+   if(isDusk&&val>.70){fill+=glass*look.w*mix(vec3f(.673,.387,.131),vec3f(.332,.441,.627),fract(val*3.86));}
  }
  // @wear
  if(live&&flatGround&&!bed&&k!=13){
@@ -221,20 +258,11 @@ fn radiance(p:vec3f,n0:vec3f,tint:vec4f,f:vec4f,st:vec2f,eye:vec3f,sun:vec3f,key
  let nl=max(0.,dot(sun,n));
  let vis=cineShadow(p,ng,sun,nearMap,wideMap,nearMatrix,wideMatrix,dist);
  let direct=key*nl*vis;
- let bounce=mix(vec3f(.157,.127,.087),vec3f(.062,.047,.036),max(0.,.8-n.y))*key*.31;
- let indirect=(ambient+bounce)*(.28+.72*occlusion)*select(mix(.55,1.,contact),1.,flatGround);
+ let bounce=key*vec3f(.056,.046,.036)*(1.-.62*ng.y)*(.61+.39*occlusion);
+ let indirect=(ambient+bounce)*(.33+.67*occlusion)*select(mix(.55,1.,contact),1.,flatGround);
  var col=albedo*(indirect+direct);
  if(plant){
-  let backlight=pow(max(.0,dot(sun,-view)),3.);
-  col+=albedo*key*(.06+.88*backlight)*(.19+.81*vis);
-  if(golden&&m!=2.){
-    // A thin leaf also receives diffuse light from the opposite side.
-    // Leave the bark, evergreen needles and snow out of the autumn lift.
-    let twilight=look.y*(1.-climate.z);
-    let diffuse=sky*(vec3f(.126+.085*abs(ng.y))+vec3f(.395,.55,.296)*twilight)*(.66+.34*occlusion);
-    let through=key*(.18*max(0.,-dot(n,sun))+.092*backlight)*vis;
-    col+=albedo*(diffuse+through)*select(1.,.25,frost);
-  }
+  col+=albedo*key*(.06+.51*pow(max(.0,sunlight),3.))*(.19+.81*vis);
  }
  let halfDir=normalize(view+sun);
  let nh=max(.0,dot(n,halfDir));let rs=max(.008,rough*rough*rough*rough);
@@ -244,9 +272,17 @@ fn radiance(p:vec3f,n0:vec3f,tint:vec4f,f:vec4f,st:vec2f,eye:vec3f,sun:vec3f,key
  let masking=(rough+1.)*(rough+1.)*.125;
  let specular=fres*spec*nl/(4.*mix(nv,1.,masking)*mix(nl,1.,masking)+.001);
  col+=key*vis*min(specular,1.95)*.48;
+ // Broad, rough sky reflection on dry aggregate and honed stone.
+ // Scale its grazing response by exposure to the sky and compression.
+ if((street||walk||k==16||k==35)&&m!=2.){
+   let sheen=pow(1.-nv,3.);
+   let roughF=(.75-.48*rough)*(.82+.36*fine.a);
+   let gate=occlusion*(1.-wet)*select(.41,1.,top);
+   col+=sky*(.009+.052*sheen)*roughF*gate;
+ }
  let r=reflect(-view,n);
  if((glazing||k==13||wet>.001||k==56)&&m!=2.){
-   let env=skyRadiance(day,dusk,skyFilter,r,sun,look,m,climate,2.);
+   let env=skyRadiance(environment,skyFilter,r,sun,select(1.26,2.72,wet>.0));
    let around=atan2(r.z,r.x);
    let h=hash2(vec2f(floor(19.*around),1.));
    let skyline=.028+.17*h-min(.29,p.y*.008);
@@ -328,8 +364,8 @@ fn radiance(p:vec3f,n0:vec3f,tint:vec4f,f:vec4f,st:vec2f,eye:vec3f,sun:vec3f,key
    let wash=(.17+max(0.,dot(n,normalize(flank))))/(1.+r3*.047);
    col+=albedo*(vec3f(1.08,.78,.425)*strength+vec3f(.354,.31,.247)*wash);
   }
-  let groundLight=map.g*exp(-max(p.y-.42,.0)*.57);
-  col+=vec3f(1.41,.738,.242)*albedo*groundLight*3.61;
+  let groundLight=map.g*exp(-max(p.y-.42,.0)*.396);
+  col+=vec3f(1.22,.738,.344)*albedo*groundLight*3.15;
   if(k==11||k==19||k==22||k==30||k==55){fill+=select(vec3f(6.9,4.45,2.25),vec3f(8.,9.,10.),k==30)*select(1.,4.,k==22||k==11);}
   if(flatGround&&p.x>=-30.&&p.z>47.&&p.z<70.){
    let off=vec2f(fract((p.x-30.3)/24.)*24.-12.,p.z-57.7);col+=albedo*vec3f(1.08,.853,.58)*exp(-.046*dot(off,off));
@@ -345,20 +381,19 @@ fn radiance(p:vec3f,n0:vec3f,tint:vec4f,f:vec4f,st:vec2f,eye:vec3f,sun:vec3f,key
   col=mix(passiveLight,col,look.w);
   fill=mix(constantFill,fill,look.w);
  }
- let haze=pow(max(.0,dist*look.z),1.64);
- let fog=1.-exp(-haze*.138);
- var air=select(vec3f(.644,.741,.888),vec3f(.864,.66,.488),m==4.);
- if(m==1.||m==5.||m==7.){air=vec3f(.278,.245,.369);}
- if(m==6.){air=vec3f(.552,.638,.873);}
- if(m<0.){
-   air=mix(mix(vec3f(.675,.771,.88),vec3f(.9,.655,.48),climate.w),vec3f(.045,.068,.111),climate.z);
-   air=mix(air,vec3f(.51,.492,.637),look.w*(1.-climate.z)*.71);
- }
- if(m==8.){air=vec3f(.054,.07,.114);}
- let back=look.z*dist*scatter;
- let shafts=key*(.003+.168*back)*(.56+.44*vis);
- col=mix(col+fill+shafts,air,.94*fog);
- return vec4f(max(col,vec3f(0.)),dist);
+ return vec4f(aerial(col+fill,dist,sunlight,key,sky,look,climate),dist);
+}
+// A sun-facing layer of warm haze and a cooler, diffuse extinction colour
+// on the opposite side. Derive both from the same rig as the surfaces.
+fn aerial(light:vec3f,dist:f32,mu:f32,key:vec3f,sky:vec3f,look:vec4f,climate:vec4f)->vec3f{
+ let depth=max(.0,dist*look.z);
+ let toward=pow(max(.0,mu),7.);
+ let warm=look.y*(1.-climate.z);
+ let haze=1.-exp(-(.071*depth+.129*depth*depth));
+ let ambient=mix(sky*vec3f(1.18,1.21,1.12),vec3f(.356,.284,.393),warm*.63);
+ let air=ambient*(1.-.41*climate.z)+vec3f(.178,.088,.038)*toward*warm;
+ let shaft=key*(.00075+.017*toward*min(depth,1.35));
+ return max(vec3f(0.),mix(light+shaft,air,haze));
 }
 fn useUV(point:vec2f)->vec2f{
  let core=clamp(point,vec2f(-184.,-164.),vec2f(212.,254.));
@@ -371,55 +406,25 @@ fn hash2(u:vec2f)->f32{
 fn coverage(d:f32,w:f32,pix:f32)->f32{
  return clamp((min(d+.5*pix,w)-max(d-.5*pix,-w))/max(.00001,pix),0.,1.);
 }
-fn skyRadiance(day:texture_2d<f32>,dusk:texture_2d<f32>,s:sampler,r:vec3f,sun:vec3f,look:vec4f,m:f32,climate:vec4f,lod:f32)->vec3f{
- let a=atan2(r.z,r.x)-atan2(sun.z,sun.x);
- let srcAlt=mix(.838,.11,look.y);
- let y=asin(clamp(r.y,-1.,1.));
- let shift=srcAlt-asin(sun.y);
- let t=clamp(y+shift*smoothstep(.0,.27,y),-.09,1.55);
- let uv=vec2f(.597+a/6.283185,.5-t/3.141593);
- let base=textureSampleLevel(day,s,uv,lod).rgb;
- let evening=textureSampleLevel(dusk,s,uv,lod).rgb;
- var c=mix(base,evening,look.y)*look.x;
- if(m<0.){
-   let cloudy=select(select(select(.0,.83,climate.y==1.),.34,climate.y==2.),.61,climate.y==3.);
-   let warm=climate.w;
-   let duskSun=textureSampleLevel(dusk,s,vec2f(.594+a/6.283185,.5-y/3.141593),lod).rgb;
-   c=mix(c,duskSun*mix(vec3f(2.21,1.08,.611),vec3f(.884,.811,1.39),smoothstep(.017,.347,y)),warm*.73);
-   let tintSun=mix(vec3f(1.),vec3f(1.16,.648,.727),smoothstep(.124,.91,look.y));
-   c*=tintSun;
-   let greysky=vec3f(.697,.783,.937)*(.562+.373*clamp(base.g,.0,2.))*mix(.68,1.,smoothstep(.33,.88,look.x));
-   c=mix(c,greysky,cloudy);
-   let nightSky=vec3f(.002,.006,.016)+base*.009+vec3f(.055,.064,.101)*exp(-max(.0,r.y)*6.);
-   c=mix(c,nightSky,climate.z);
-   c+=vec3f(.33,.149,.067)*pow(max(0.,dot(r,sun)),22.)*(1.-climate.z)*(1.-cloudy);
- }
- if(m==4.){
-   let t2=vec2f(.594+a/6.283185,.5-y/3.141593);
-   let cloud=textureSampleLevel(dusk,s,t2,lod).rgb;
-   c=mix(base*.86,cloud*.63,.91);
-   c*=mix(vec3f(1.69,.847,.559),vec3f(.849,.774,1.14),smoothstep(.018,.383,y));
-  }
- if(m==1.){c=c*vec3f(.285,.416,.769)+vec3f(.057,.081,.15);}
- if(m==2.){c=vec3f(.74,.762,.778);}
- if(m==5.){c=c*vec3f(.78,.492,.87)+vec3f(.19,.117,.25);}
- if(m==6.){c=c*vec3f(.54,.695,1.)+vec3f(.19,.263,.387);}
- if(m==7.){c=c*vec3f(1.04,.363,.76)+vec3f(.126,.083,.184);}
- if(m==8.){c=vec3f(.003,.006,.014)+base*.011+vec3f(.044,.051,.082)*exp(-max(.0,r.y)*7.);}
- let scatter=pow(max(.0,dot(r,sun)),26.);
- if(m==4.||m==3.||m==0.){c+=vec3f(.316,.169,.07)*scatter;}
- return min(vec3f(16.),max(vec3f(.0002),c));
+fn skyRadiance(env:texture_2d<f32>,s:sampler,r:vec3f,sun:vec3f,lod:f32)->vec3f{
+ let x=r.x*sun.x+r.z*sun.z;
+ let y=r.z*sun.x-r.x*sun.z;
+ let u=.5+atan2(y,x)/6.2831853;
+ let v=(asin(clamp(r.y,-1.,1.))+.12)/1.7;
+ return textureSampleLevel(env,s,vec2f(u,v),lod).rgb;
 }
 fn filterSun(tc:vec2f,z:f32,mapTex:texture_2d<f32>,radius:f32,spin:f32)->f32{
  let size=vec2f(textureDimensions(mapTex));var light=0.;
  var d=vec2f(cos(spin),sin(spin));
- for(var i=0;i<16;i++){
+ // Four samples span the filter disk. Only refine the penumbra.
+ for(var i=0;i<12;i++){
    d=vec2f(-.73737*d.x-.67549*d.y,.67549*d.x-.73737*d.y);
-   let loc=vec2i(tc*size+radius*d*sqrt((f32(i)+.35)/16.));
+   let loc=vec2i(tc*size+radius*d*sqrt((f32((i*5)%12)+.58)/12.));
    let raw=textureLoad(mapTex,loc,0).rg;
    light+=step(z,raw.r+raw.g/255.);
+   if(i==3&&(light==0.||light==4.)){return light*.25;}
  }
- return light/16.;
+ return light/12.;
 }
 fn cineShadow(p:vec3f,n:vec3f,sun:vec3f,a:texture_2d<f32>,b:texture_2d<f32>,vp:mat4x4f,vw:mat4x4f,dist:f32)->f32{
  let slope=1.-max(.0,dot(n,sun));let spin=hash2(floor(p.xz*78.+p.y*43.))*6.283;

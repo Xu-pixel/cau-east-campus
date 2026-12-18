@@ -1,4 +1,5 @@
-fn pigment(p:vec3f,st:vec2f,leafN:vec4f,root:vec4f,axis:vec4f,eye:vec3f,sun:vec3f,key:vec3f,sky:vec3f,look:vec4f,climate:vec4f,m1:mat4x4f,m2:mat4x4f,a:texture_2d<f32>,b:texture_2d<f32>,age:f32,edge:f32)->vec4f{
+fn pigment(p:vec3f,st:vec2f,leafN:vec4f,root:vec4f,axis:vec4f,eye:vec3f,sun:vec3f,key:vec3f,sky:vec3f,look:vec4f,climate:vec4f,m1:mat4x4f,m2:mat4x4f,a:texture_2d<f32>,b:texture_2d<f32>,age:f32,soil:vec3f)->vec4f{
+ let edge=soil.x;
  let bush=axis.w>=1.;
  let ray=eye-p;
  let d=length(ray);
@@ -51,11 +52,12 @@ fn pigment(p:vec3f,st:vec2f,leafN:vec4f,root:vec4f,axis:vec4f,eye:vec3f,sun:vec3
  if(snow){albedo=mix(albedo,vec3f(.73,.807,.92),smoothstep(.25,1.1,up.y+.4*choice.x));}
  if(wet){albedo*=.71;}
  let scatter=select(.66,.37,bush);
- let direct=key*mask*(.52*sunRay+.388*max(.0,dot(up,sun))+.077+scatter*trans);
- let diffuse=(.64+.26*max(.0,n.y))*sky+vec3f(.061,.058,.05)*key;
+ let wrap=.48*sunRay+.34*max(.0,dot(up,sun))+.104;
+ let direct=key*mask*(vec3f(wrap)+vec3f(1.23,1.05,.62)*scatter*trans*(.56+.44*t));
+ let diffuse=((.77+.25*max(.0,n.y))*sky+vec3f(.072,.061,.042)*key)*mix(.54,1.,soil.y);
  let nh=max(.0,dot(n,normalize(sun+v)));
- let shine=pow(nh,select(20.,57.,wet))*select(.036,.166,wet)*select(1.,.37,!bush);
+ let shine=pow(nh,select(27.,57.,wet))*select(.055,.166,wet)*select(1.,.37,!bush);
  var c=(diffuse+direct)*albedo*(.785+.53*choice.z)+key*mask*shine;
- c+=albedo*vec3f(.112,.068,.024)*look.w;
+ c+=albedo*vec3f(1.,.649,.328)*(.055+soil.z*1.96)*look.w;
  return vec4f(c,d);
 }

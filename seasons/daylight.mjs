@@ -16,22 +16,24 @@ export function skyRig(year,time,weather){
  const {sin,cos}=Math;
  const x=-cos(dec)*sin(h),z=sin(lat)*cos(dec)*cos(h)-cos(lat)*sin(dec);
  const altitude=(cos(lat)*cos(dec)*cos(h)+sin(lat)*sin(dec));
- const night=1-smooth(-.21,.035,altitude),level=smooth(-.115,.22,altitude);
+ const night=1-smooth(-.226,-.012,altitude),level=smooth(-.115,.252,altitude);
  const gold=(1-smooth(.11,.52,altitude))*(1-night);
- const lamp=1-smooth(-.086,.15,altitude);
+ const lamp=1-smooth(-.056,.172,altitude);
  const overcast=[0,.961,.41,.74][weather];
  const frost=weather===3;
- const dir=[x,Math.max(.082,altitude),z];
+ const dir=[x,Math.max(.036,altitude),z];
  // Fade through civil twilight before introducing the cool nocturnal key.
- const dayKey=blend([2.36,2.21,1.94],[3.0,1.63,.733],gold);
- const intensity=smooth(-.026,.145,altitude)*(1-overcast);
- const key=blend(dayKey.map(v=>v*intensity),[.03,.044,.074],night);
- const bounce=blend([.46,.59,.795],[.414,.451,.583],gold);
- const cloudy=blend(bounce,[.764,.818,.915],overcast);
- const sky=blend(blend([.192,.182,.29],cloudy,level),[.048,.063,.116],night);
- const haze=mix(.00335,.0057,overcast)+.0012*night;
+ const amber=1-smooth(.035,.29,altitude);
+ const dayKey=blend([2.36,2.21,1.94],blend([3.16,2.28,1.41],[3.65,1.59,.64],amber),gold);
+ const intensity=smooth(-.008,.102,altitude)*(1-overcast);
+ const key=blend(dayKey.map(v=>v*intensity),[.057,.085,.152],night);
+ // Preserve the blue skylight after the direct beam has disappeared.
+ const bounce=blend([.46,.59,.795],[.46,.535,.752],gold);
+ const cloudy=blend(bounce,[.722,.821,.963],overcast);
+ const sky=blend(blend([.233,.251,.437],cloudy,level),[.076,.106,.21],night);
+ const haze=mix(.00325,.0063,overcast)+.0007*night+.00054*gold;
  const power=mix(mix(.43,1.77,level),.038,night);
  const sunset=(1-smooth(.021,.47,altitude))*(1-night);
- const exposure=mix(1,1.33,night)+.09*overcast;
+ const exposure=1+.205*night+.063*overcast+.063*gold;
  return {dir,key,sky,power,haze,exposure,sunset,lamp,climate:[year,weather,night,gold],frost,overcast,altitude}
 }

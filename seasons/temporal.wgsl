@@ -1,4 +1,5 @@
-fn develop(uv:vec2f,src:texture_2d<f32>,history:texture_2d<f32>,lin:sampler,px:vec2f,invRot:mat4x4f,prevView:mat4x4f,delta:vec3f,params:vec4f,surface:texture_depth_multisampled_2d,clip:vec4f)->vec4f{
+fn develop(uv:vec2f,src:texture_2d<f32>,history:texture_2d<f32>,lin:sampler,px:vec2f,invRot:mat4x4f,prevView:mat4x4f,delta:vec3f,params:vec4f,surface:texture_depth_multisampled_2d,clip:vec4f,
+ eye:vec3f,sun:vec3f,key:vec3f,solar:vec3f,shadowVP:mat4x4f,shade:texture_2d<f32>)->vec4f{
  let pix=vec2i(uv/px);
  let centerVal=textureLoad(src,pix,0);
  let coord=vec2f(pix);
@@ -16,7 +17,9 @@ fn develop(uv:vec2f,src:texture_2d<f32>,history:texture_2d<f32>,lin:sampler,px:v
  let z=viewZ(surface,pix,clip);
  let radial=z*length(eyeRay);
  let agree=1.-smoothstep(.002,.02,abs(radial-centerVal.w)/max(.1,radial));
- let pos=rayC(uv,invRot)*mix(centerVal.w,radial,agree);
+ let ray=rayC(uv,invRot);
+ let distance=mix(centerVal.w,radial,agree);
+ let pos=ray*distance;
  let span=i32(clamp(round(focal*.00125),1.,4.));
  let footprint=z*f32(span)/focal;
  let ix=vec2i(span,0);let iy=vec2i(0,span);
@@ -39,10 +42,11 @@ fn develop(uv:vec2f,src:texture_2d<f32>,history:texture_2d<f32>,lin:sampler,px:v
  let r=clamp(1.53*focal/z,2.5,62.);
  var light=0.;var bounce=vec3f(0.);
  var dir=vec2f(cos(angle),sin(angle));
+ let count=select(16,8,params.z>.5);
  if(z<198.&&agree>0.){
-  for(var j=0;j<16;j++){
+  for(var j=0;j<count;j++){
     dir=vec2f(-.73737*dir.x-.67549*dir.y,.67549*dir.x-.73737*dir.y);
-    let q=(f32(j)+.5+phase*.46)/16.;
+    let q=(f32(j)+.5+phase*.46)/f32(count);
     let offset=round(dir*(1.4+q*q*r));
     let tap=pix+vec2i(offset);
     if(any(tap<vec2i(0))||any(tap>=extent)){continue;}
@@ -54,8 +58,33 @@ fn develop(uv:vec2f,src:texture_2d<f32>,history:texture_2d<f32>,lin:sampler,px:v
     bounce+=min(textureLoad(src,tap,0).rgb,vec3f(1.6))*ao;
   }
  }
- let ao=exp(-light*mix(.164,.294,confidence)*agree);
- var color=centerVal.rgb*mix(.17,1.,ao)+bounce*(.004*agree);
+ let taps=16./f32(count);
+ let ao=exp(-light*mix(.155,.282,confidence)*agree*taps);
+ var color=centerVal.rgb*mix(.17,1.,ao)+bounce*(.0057*agree*taps);
+ // Integrate single scattering only at low sun and toward the light.
+ // The opaque depth limits every segment. The cached light-space depth
+ // makes gaps in branches, walls and overhangs cast shadows into the air.
+ let mu=dot(ray,sun);
+ if(solar.x>.0&&solar.x<.52&&solar.y<.9&&mu>.435&&distance>1.){
+   let path=min(distance,93.);
+   let uv0=(shadowVP*vec4f(eye,1.)).xy*vec2f(.5,-.5)+.5;
+   let stepUV=(shadowVP*vec4f(ray,0.)).xy*vec2f(.5,-.5);
+   let z0=.5-dot(eye,sun)/2400.;
+   let dimensions=vec2f(textureDimensions(shade));
+   let steps=select(10,5,params.z>.5);
+   var integrated=0.;
+   for(var j=0;j<steps;j++){
+    let t=(f32(j)+phase)/f32(steps)*path;
+    let st=uv0+t*stepUV;
+    let weight=1.-smoothstep(.428,.489,max(abs(st.x-.5),abs(st.y-.5)));
+    let raw=textureLoad(shade,vec2i(clamp(st,vec2f(.0),vec2f(.9999))*dimensions),0).rg;
+    let free=step(z0-(mu*t+.071)/2400.,raw.r+raw.g/255.);
+    integrated+=weight*free*(1.-t*.0067);
+   }
+   let forward=smoothstep(.435,.73,mu)*(.11+.89*pow(mu,11.));
+   let density=(1.-smoothstep(.16,.52,solar.x))*forward;
+   color+=key*vec3f(1.,.925,.774)*density*integrated*(.000722*path/f32(steps));
+ }
  let prev=prevView*vec4f(pos+delta,1.);
  let prevUV=prev.xy/prev.w*vec2f(.5,-.5)+.5;
  let speed=length((uv-prevUV)/px);

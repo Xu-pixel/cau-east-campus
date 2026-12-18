@@ -17,6 +17,22 @@ export function occlusionMap(data,use){
   g.fillRect(X-r*fx*1.45,Y-r*fx*1.45,2.9*r*fx,2.9*r*fx)
  }
  g.globalCompositeOperation='lighter';
+ // Bake low-frequency bounce separately from the bright fixture core.
+ // A wide, faint pool reaches the lower canopy and the adjacent pavement
+ // while the original compact gradients retain the contact shadows.
+ for(const [x,y,z,power] of data.info){
+  const elevated=y>3;
+  const scale=elevated?9.35:3.3;
+  const intensity=(elevated?.076:.094)*Math.min(1.2,power);
+  const px=(x+192)*fx,py=(z+296)*fy;
+  const r=scale*fx;
+  if(px< -r||py< -r||px>w+r||py>h+r)continue;
+  const halo=g.createRadialGradient(px,py,0,px,py,r);
+  halo.addColorStop(0,'rgba(0,255,0,'+intensity+')');
+  halo.addColorStop(.46,'rgba(0,255,0,'+intensity*.48+')');
+  halo.addColorStop(1,'rgba(0,255,0,0)');
+  g.fillStyle=halo;g.fillRect(px-r,py-r,2*r,2*r);
+ }
  for(let [x,z,a,b,s] of data.lights){
   g.save();g.translate((x+192)*fx,(z+296)*fy);g.scale(a*fx,b*fy);
   let grad=g.createRadialGradient(0,0,0,0,0,.86);

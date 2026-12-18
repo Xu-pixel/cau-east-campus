@@ -17,6 +17,7 @@ import {leafTexture} from '../grade/trees.mjs';
 import {makeSurfaceTexture} from '../grade/surface.mjs';
 import {occlusionMap,textSigns} from './maps.mjs';
 import radiance from './lighting.wgsl';
+import skySource from './atmosphere.wgsl';
 import weathering from './wear.wgsl';
 import {useFields,fallenLeaves,roadInlets} from './wear.mjs';
 const lightingSource=radiance.replace('// @wear',weathering);
@@ -52,7 +53,12 @@ const palettes=[
  [[-1,.095,.12],[.72,.21,.17],[.26,.205,.374],.525,1,.0049,1.16],
  [[-.38,.55,-.73],[.032,.044,.067],[.048,.061,.105],.031,0,.0038,1.32]
 ];
-export async function init(canvas){
+export function recommendedQuality(){
+ // Base the initial choice on actual supersampled pixels. Do not override
+ // manual choices on resize or during a tour.
+ return innerWidth*innerHeight*Math.max(devicePixelRatio,1.26)**2>3400000?'auto':'fine'
+}
+export async function init(canvas,quality='fine'){
  if(!navigator.gpu)throw Error('这里没有可用的 WebGPU。请用开启图形加速的 Edge 或 Chrome 打开，或使用离线包里的流畅版。');
  const renderer=new T.WebGPURenderer({canvas,alpha:false,antialias:false,powerPreference:'high-performance',trackTimestamp:false});
  await renderer.init();
@@ -72,13 +78,13 @@ export async function init(canvas){
  await progress('正在载入 4K 草坪与绿篱');
  const [lawn,lawnN]=await Promise.all([grassColor,grassNormal].map(async payload=>{
   const t=new T.Texture(await createImageBitmap(new Blob([payload],{type:'image/jpeg'})));
-  t.flipY=false;t.anisotropy=12;t.wrapS=t.wrapT=T.RepeatWrapping;t.needsUpdate=true;
+  t.flipY=false;t.anisotropy=8;t.wrapS=t.wrapT=T.RepeatWrapping;t.needsUpdate=true;
   return texture(t)
  }));
  const shrub=texture(boxwood());
- const leaf=texture(leafTexture(T)),winter=texture(winterPlantTexture(T));
+ const leaf=texture(leafTexture(T,false,2)),winter=texture(winterPlantTexture(T));
  const scan=new T.Texture(await createImageBitmap(new Blob([crackedFile],{type:'image/jpeg'})));
- scan.flipY=false;scan.wrapS=scan.wrapT=T.RepeatWrapping;scan.anisotropy=12;scan.needsUpdate=true;
+ scan.flipY=false;scan.wrapS=scan.wrapT=T.RepeatWrapping;scan.anisotropy=8;scan.needsUpdate=true;
  const asphalt=texture(scan);
  const surface=makeSurfaceTexture(T);
  const tile=i=>{
@@ -87,7 +93,16 @@ export async function init(canvas){
   a.minFilter=T.LinearMipmapLinearFilter;a.magFilter=T.LinearFilter;a.generateMipmaps=true;
   a.wrapS=a.wrapT=T.RepeatWrapping;a.anisotropy=8;a.needsUpdate=true;return texture(a)
  };
- const noise=tile(0),granite=tile(1),stone=tile(2);
+ const noise=tile(0),granite=tile(1),wood=tile(2),bark=tile(3);
+ // Only the lookup and its mip chain are sampled by the three main passes.
+ const solar=uniform(new T.Vector3());
+ const atlasSky=new T.RenderTarget(3072,832,{type:T.HalfFloatType,depthBuffer:false});
+ atlasSky.texture.wrapS=T.RepeatWrapping;
+ atlasSky.texture.generateMipmaps=true;
+ atlasSky.texture.minFilter=T.LinearMipmapLinearFilter;
+ const environment=texture(atlasSky.texture);
+ const skyPass=new T.QuadMesh(nodeMaterial(wgslFn(skySource)(N.screenUV,solar,season,day,dusk,sampler(day),noise,sampler(noise))));
+ skyPass.material.depthTest=skyPass.material.depthWrite=false;
  const shadowCams=[194,976].map((span,i)=>{
   const size=i?4096:4096,rt=new T.RenderTarget(size,size,{type:T.UnsignedByteType,depthBuffer:true});
   rt.texture.magFilter=rt.texture.minFilter=T.NearestFilter;
@@ -98,7 +113,7 @@ export async function init(canvas){
  const primary=new T.NodeMaterial();primary.side=T.DoubleSide;primary.toneMapped=false;
  const {parts,emit}=campusMeshes(scene,primary),visibility=viewFilter(parts);
  const use=useFields(),patina=uniform(1),planting=undergrowth();
- const data=build({emit:b=>{use.collect(b);if(planting.collect(b))emit(patchGeometry(b))},webLOD:false});
+ const data=build({emit:b=>{use.collect(b);if(planting.collect(b))emit(patchGeometry(b))},webLOD:true});
  use.inlets.push(...roadInlets(data,use.markings,b=>emit(patchGeometry(b))));
  fallenLeaves(data,use.edges,b=>emit(patchGeometry(b)));
  for(const m of parts){
@@ -114,7 +129,16 @@ export async function init(canvas){
   const gx=N.dFdx(a).toVar(),gy=N.dFdy(a).toVar();
   If(id.equal(K.leaf).or(id.equal(K.needles)).or(id.equal(K.ginkgo)),()=>{
    cover.assign(leaf.sample(a).grad(gx,gy));
-   cover.a.lessThan(.295).discard();
+   // Preserve fine leaf edges as the alpha mask collapses into its mips.
+   // Foreshortened cards can collapse to solid strips even at high
+   // resolution. Measure projected anisotropy from the UV Jacobian and
+   // thin only those fringes, leaving distant canopy coverage intact.
+   const span=N.max(gx.length(),gy.length()).toVar();
+   const area=N.abs(gx.x.mul(gy.y).sub(gx.y.mul(gy.x)));
+   const ratio=area.div(N.max(.0000000001,span.mul(span)));
+   const edge=float(1).sub(N.smoothstep(.045,.255,ratio));
+   const threshold=mix(.334,.257,N.smoothstep(.001,.025,span));
+   cover.a.lessThan(threshold.add(edge.mul(mix(.46,.15,N.smoothstep(.05,.16,span))))).discard();
   });
   If(id.equal(36).or(id.equal(37)).or(id.equal(39)),()=>{
    cover.assign(winter.sample(a).grad(gx,gy));cover.a.lessThan(select(id.equal(36),.146,.368)).discard()
@@ -134,7 +158,7 @@ export async function init(canvas){
  const shade=(point,normal,base,mask,st,secondary=false)=>env(
   point,normal,base,mask,st,cameraPosition,sun,key,sky,look,season,climate,
   shadowCams[0].matrix,shadowCams[1].matrix,shadowCams[0].tex,shadowCams[1].tex,
-  day,dusk,sampler(day),noise,granite,stone,lawn,lawnN,shrub,sampler(lawn),occ,sampler(occ),asphalt,
+  environment,sampler(environment),noise,granite,wood,bark,lawn,lawnN,shrub,sampler(lawn),occ,sampler(occ),asphalt,
   secondary?fake:waterMap,secondary?fake:wallMap,waterVP,wallVP,secondary?capturePlane:surfacePlane,patina
  );
  primary.fragmentNode=Fn(()=>shade(positionWorld,normalLocal,tint,foliage(),uv()))();
@@ -155,8 +179,9 @@ export async function init(canvas){
  // half-float radial distance before differentiating it creates visible rings.
  const depthTexture=new T.DepthTexture(4,4,T.FloatType);
  const hdrTarget=new T.RenderTarget(4,4,{type:T.HalfFloatType,depthTexture,samples:4});
- const post=postChain(renderer,hdrTarget,cam,{lens,shared,exposure,look});
- let mode=-1,cut=true,quality='fine',dirty=true,frames=0;
+ const post=postChain(renderer,hdrTarget,cam,{lens,shared,exposure,look,sun,key,solar,shadow:shadowCams[0]});
+ let mode=-1,cut=true,dirty=true,frames=0;
+ let fullDetail=false;
  function resize(output4k=false){
   const ultra=quality==='ultra',fine=quality==='fine'||ultra;
   const maxPixels=fine?3840*2160:quality==='auto'?2560000:1450000;
@@ -164,7 +189,8 @@ export async function init(canvas){
   const w=output4k?3840:Math.max(4,Math.round(innerWidth*s)),h=output4k?2160:Math.max(4,Math.round(innerHeight*s));
   cam.aspect=w/h;cam.updateProjectionMatrix();renderer.setSize(w,h,false);
   hdrTarget.setSize(w,h);
-  const scale=output4k||fine?.87:.64;
+  fullDetail=output4k||ultra;
+  const scale=fullDetail?.87:fine?.64:quality==='auto'?.52:.41;
   // Both maps are bound even when only one reflection is visible. When
   // switching to 4K or resizing on a dry road, the unused target would
   // otherwise still reference the texture disposed by setSize().
@@ -188,10 +214,16 @@ export async function init(canvas){
     [rig.dir,rig.key,rig.sky,rig.power,rig.sunset,rig.haze,rig.exposure]:palettes[m];
   sun.value.set(...dir).normalize();sky.value.set(...amb);key.value.set(...rgb);
   season.value=m;climate.value.fromArray(rig.climate);
+  // Preset shots use the artistic key above. Keep the visible sun aligned
+  // with it while allowing twilight and night to cross the horizon.
+  const twilight={1:-.08,5:-.019,6:-.047,7:-.04,8:-.4};
+  const alt=controls?rig.altitude:(twilight[m]??sun.value.y);
+  solar.value.set(alt,controls?rig.overcast:m===6?.82:m===1?.43:0,Math.atan2(dir[2],dir[0]));
   look.value.set(power,sunset,haze,controls?rig.lamp:[1,5,6,7,8].includes(m)?1:0);
   envExposure=e;if(!lens.lock||!frames)exposure.value=e
  }
  function bake(){
+  if(dirty){renderer.setRenderTarget(atlasSky);skyPass.render(renderer)}
   const cold=calendar[0]===3,snow=calendar[2]===3;
   const active=o=>{
    const d=o.userData;
@@ -228,27 +260,51 @@ export async function init(canvas){
   mat.value.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
   capturePlane.value.set(axis==='x'?side:0,axis==='y'?side:0,axis==='z'?side:0,-offset*side);
   dome.position.copy(mirror.position);
-  visibility.select(mirror,cam.position,false,1);
+  visibility.select(mirror,cam.position,!fullDetail,axis==='y'?1:axis==='x'?3:2,capturePlane.value);
   renderer.setRenderTarget(dst);renderer.render(scene,mirror)
  }
- function reflectViews(){
+ // Tight receiver extents in the surveyed coordinates, including the 17.43 m
+ // channel. Wet paving uses a separate reference height on rainy days.
+ const box=(...b)=>new T.Box3(v(...b.slice(0,3)),v(...b.slice(3)));
+ const mirrors=[
+  {id:1,b:box(100.48,.6,-18.8,100.7,4.9,12.8),axis:'x',at:100.5,side:-1},
+  {id:3,b:box(77,-.2,38.5,171,46,41.1),axis:'z',at:40.88,side:1},
+  {id:2,b:box(-32,0,-46.4,54,35.9,-43.6),axis:'z',at:-45.34,side:1}
+ ];
+ const channel=box(23.48,.15,28.4,41.05,.2,31.8);
+ const ground=box(-750,-4,-850,720,8,730);
+ const frustum=new T.Frustum(),vp=new T.Matrix4();
+ const history=()=>({stamp:-10,tag:0,eye:v(),rot:new T.Quaternion(),fov:0});
+ const water=history(),wall=history();
+ function refresh(cache,tag,moving){
+  // Project from the last *actual* mirror matrix between updates. Pure head
+  // turns preserve the geometry, translations invalidate much sooner.
+  if(moving&&!cut&&!fullDetail&&tag===cache.tag&&frames-cache.stamp<5&&
+     Math.abs(cam.fov-cache.fov)<.6&&cache.eye.distanceToSquared(cam.position)<.115**2&&
+     1-Math.abs(cache.rot.dot(cam.quaternion))<.00045)return false;
+  cache.tag=tag;cache.stamp=frames;cache.rot.copy(cam.quaternion);
+  cache.eye.copy(cam.position);cache.fov=cam.fov;return true
+ }
+ function reflectViews(moving){
   const {x,y,z}=cam.position;
-  const wet=calendar[2]===2||calendar[2]===3;
-  const lobby=x>42&&x<100.5&&z> -45&&z<42;
-  const south=z>42&&z<96&&x>0;
-  const entrance=!lobby&&!south&&x>-78&&x<85&&z> -45.34&&z<79;
-  const glass=lobby||entrance||south;
-  const filmWet=wet||(x> -80&&x<61&&z> -48&&z<57);
-  surfacePlane.value.set(filmWet?1:0,lobby?1:entrance?2:south?3:0,.035,0);
-  if(!filmWet&&!glass)return;
+  frustum.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse),cam.coordinateSystem);
+  const visible=b=>frustum.intersectsBox(b);
+  const wet=calendar[2]>=2&&visible(ground);
+  const pool=calendar[0]!==3&&y>.17&&channel.distanceToPoint(cam.position)<108&&visible(channel);
+  const wallHit=mirrors.find(({b,id})=>visible(b)&&(id===1?x>42&&x<100.5&&z>-45&&z<42:
+    id===3?z>42&&z<96&&x>0:x>-78&&x<85&&z> -45.34&&z<79));
+  // Keep the ground projection stable if the channel enters or leaves a wet view.
+  const groundReflection=wet||!pool;
+  const planeY=groundReflection ? .035 : .171;
+  if(cut){water.tag=wall.tag=0}
+  const doWater=(wet||pool)&&refresh(water,groundReflection?1:2,moving);
+  const doWall=wallHit&&refresh(wall,wallHit.id,moving);
+  surfacePlane.value.set(pool||wet?1:0,wallHit?.id||0,planeY,0);
+  if(!doWater&&!doWall)return;
   signs.visible=false;
   for(const m of parts)m.material=reflected;
-  if(filmWet)mirrorScene('y',.035,1,liquid,waterVP);
-  if(glass){
-   if(lobby)mirrorScene('x',100.5,-1,facade,wallVP);
-   else if(south)mirrorScene('z',40.88,1,facade,wallVP);
-   else mirrorScene('z',-45.34,1,facade,wallVP)
-  }
+  if(doWater)mirrorScene('y',planeY,1,liquid,waterVP);
+  if(doWall)mirrorScene(wallHit.axis,wallHit.at,wallHit.side,facade,wallVP);
   capturePlane.value.set(0,0,0,0);
   for(const m of parts)m.material=primary;
   signs.visible=true
@@ -257,12 +313,12 @@ export async function init(canvas){
   garden.hide();cam.updateMatrixWorld();cam.updateProjectionMatrix();
   const q=shadowCams[0].center;
   if(dirty||Math.hypot(q.x-cam.position.x,q.z-cam.position.z)>65)bake();
-  if(cut||moving||!cached||capture)reflectViews();
+  if(cut||moving||!cached||capture)reflectViews(moving&&!capture);
   cached=!moving;
   post.prepare(cut,moving);
   dome.position.copy(cam.position);
-  visibility.select(cam,cam.position,false,0);
-  garden.prepare(cam.position,mode===2);
+  visibility.select(cam,cam.position,!fullDetail,0);
+  garden.prepare(cam,mode===2);
   renderer.setRenderTarget(hdrTarget);renderer.render(scene,cam);
   post.render(dt,cut,moving,capture);frames++;cut=false
  }

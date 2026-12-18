@@ -12,9 +12,9 @@ function series(initial){
  let s=initial;
  return (a=0,b=1)=>{s=(Math.imul(1664525,s)+1013904223)>>>0;return a+(b-a)*s/4294967296}
 }
-export function leafTexture(T,flowering=false){
+export function leafTexture(T,flowering=false,resolution=1){
  const canvas=document.createElement('canvas'),size=512;
- canvas.width=canvas.height=2*size;
+ canvas.width=canvas.height=2*size*resolution;
  const g=canvas.getContext('2d'),r=series(2074119);
  const channel=n=>round(min(255,max(0,n*255)));
  const ink=(a,b,c)=>'rgb('+channel(a)+','+channel(b)+','+channel(c)+')';
@@ -61,6 +61,18 @@ export function leafTexture(T,flowering=false){
    g.quadraticCurveTo(x+vx*.51+nx*(bend*1.6-s*.12),y+vy*.51+ny*(bend*1.6-s*.12),x,y);
    g.closePath();g.fill()
   }
+  if(resolution>1&&width>3.7){
+   // Layer branching veins into the same premultiplied normal atlas so
+   // their contrast decays with the area of a projected leaf.
+   g.strokeStyle=ink(light+.088,u-.032,v+.028);g.lineWidth=.35;
+   g.beginPath();
+   for(const f of [.23,.415,.60])for(const side of [-1,1]){
+    g.moveTo(x+f*vx+bend*nx,y+f*vy+bend*ny);
+    const d=(.84-.47*f)*side+bend;
+    g.lineTo(x+(f+.18)*vx+d*nx,y+(f+.18)*vy+d*ny)
+   }
+   g.stroke()
+  }
   if(width>4.7){
    g.lineWidth=.72;g.strokeStyle=ink(light+.15,u,v);
    g.beginPath();g.moveTo(x,y);g.lineTo(x+vx*.46+nx*bend,y+vy*.46+ny*bend);
@@ -69,11 +81,11 @@ export function leafTexture(T,flowering=false){
  }
  for(let j=0;j<4;j++){
   // Top row of the canvas maps to the higher V coordinates in WebGL.
-  g.setTransform(1,0,0,-1,(j&1)*size,j<2?1024:512);
+  g.setTransform(resolution,0,0,-resolution,(j&1)*size*resolution,(j<2?1024:512)*resolution);
   const total=[7,7,6,9][j],dense=[7,7,7,9][j],wide=[.70,.65,.551,.77][j];
   for(let k=0;k<total;k++){
    const f=(k+.5)/total*2-1;
-   const x=256,y=26,U=256+f*200+r(-17,17),V=(455-f*f*147)*r(.88,1.028),bend=r(-27,27);
+   const x=256,y=26,U=256+f*200+r(-17,17),V=(451-f*f*166)*r(.78,1.06),bend=r(-27,27);
    twig(x,y,U,V,bend,r(1.75,3.12));
    for(let i=0;i<dense;i++){
     const t=.10+.77*(i+r(.11,.88))/dense;
@@ -97,7 +109,10 @@ export function leafTexture(T,flowering=false){
       let direction=az+(q?1:-1)*r(.17,1.33);
       const endU=ex+cos(direction)*size,endV=ey+sin(direction)*size;
       if(endU<20||endU>492||endV<25||endV>492)continue;
-      blade(ex,ey,direction,size,size*wide*r(.2,.53),shade+r(-.225,.23),j===0||j===3)
+      // Leave irregular gaps between tips instead of a solid outline.
+      const leafWidth=size*wide*r(.185,.505),light=shade+r(-.225,.23);
+      if(q===1&&n%4===j&&i%3!==0)continue;
+      blade(ex,ey,direction,size,leafWidth,light,j===0||j===3)
      }
     }
    }
@@ -122,7 +137,7 @@ export function grove({plants,blender,emit,group,face,oval,tone,K}){
  for(const [cell,trees] of cells){
   const name='14 树木/树阵 '+cell,shadow=trees.some(p=>p[4]!==2);
   if(blender)group(name,shadow);
-  const P=[],N=[],C=[],UV=[],base=[],extra=[];
+  const P=[],N=[],C=[],UV=[],base=[],twigs=[],extra=[];
   function vertex(p,n,color,k,u=0,v=0){
    const i=P.length/3;
    P.push(p[0],p[1],p[2]);
@@ -132,7 +147,9 @@ export function grove({plants,blender,emit,group,face,oval,tone,K}){
   }
   // Parallel-transported rings share vertices even at the bends of a fork.
   function stem(points,radii,sides,color,detail=false,flare=0,paint=0,mat=K.bark){
-   const ids=detail?extra:base;
+   // Drop only the subpixel stem cylinders at the far tier. Branch
+   // sprays, main trunks and crown silhouettes remain in the base tier.
+   const ids=detail?extra:sides<=4&&radii[0]<.068?twigs:base;
    let prev,u;
    for(let j=0;j<points.length;j++){
     const p=points[j],lo=max(0,j-1),hi=min(points.length-1,j+1);
@@ -184,12 +201,19 @@ export function grove({plants,blender,emit,group,face,oval,tone,K}){
     const end=add(root,upD,height*.946);
     const bottom=add(root,upD,-height*.054);
     const back=add(bottom,side,-w*.47),front=add(bottom,side,w*.47);
-    const l=add(end,side,-w*.53),q=add(end,side,w*.53);
-    l[1]+=.12*w;q[1]-=.104*w;
-    const nr=unit([cos(az)*.93,.27+.72*upD[1],sin(az)*.93]);
+    // Twist around the diagonal using the original two triangles. A signed
+    // edge lift breaks up flat, parallel fans when seen from underneath.
+    const fold=cross(upD,side),twist=.195*w*sin(az*17.3+roll*1.7+phase);
+    const l=add(add(end,side,-w*.53),fold,twist),q=add(add(end,side,w*.53),fold,-twist);
+    l[1]+=.076*w;q[1]-=.067*w;
+    // Bend the leaf normals toward the crown envelope. Bake a gentle
+    // occlusion into the vertex pigment, independent of camera or time.
+    const radial=[(root[0]-x)/radius,(root[1]-baseY)/length-.38,(root[2]-z)/radius];
+    const open=min(1,hypot(...radial)*.89+max(0,radial[1])*.66);
+    const nr=unit(add([cos(az)*.67,.28+.52*upD[1],sin(az)*.67],radial,.85));
     const u=variant%2*129,v=floor(variant/2)*129;
     const a=sin(az*41.6)>0?u:u+126,b=u*2+126-a;
-    const c0=tone(c,.79),c1=tone(c,1.114);
+    const c0=tone(c,.64+.20*open),c1=tone(c,.968+.18*open);
     const i=vertex(back,unit(add(nr,side,-.73)),c0,leafKind,a,v);
     vertex(front,unit(add(nr,side,.73)),c0,leafKind,b,v);
     vertex(q,unit(add(add(nr,upD,.37),side,.62)),c1,leafKind,b,v+126);
@@ -330,7 +354,7 @@ export function grove({plants,blender,emit,group,face,oval,tone,K}){
   if(!blender&&P.length){
    const Idx=P.length/3<65535?Uint16Array:Uint32Array;
    emit({name,shadow,position:Float32Array.from(P),normal:Int8Array.from(N),color:Uint8Array.from(C),
-    uv:Uint8Array.from(UV),index:Idx.from(base.concat(extra)),lodCount:base.length})
+    uv:Uint8Array.from(UV),index:Idx.from(base.concat(twigs,extra)),lodCount:base.length+twigs.length,farCount:base.length})
   }
  }
  winterGrove({blender,emit,group,face,tone,K},cells)

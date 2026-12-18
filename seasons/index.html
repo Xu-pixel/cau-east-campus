@@ -167,6 +167,8 @@ dd{margin:0;text-align:right;font-size:13px;color:var(--dim)}
 #calendar .sectionHead b{color:#fff;font-size:13px;margin-left:auto}
 #calendar .switcher{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
 #calendar .switcher button{background:#ffffff0c;border:1px solid #ffffff08;border-radius:9px;min-height:38px;font-size:13px;letter-spacing:.06em}
+#calendar #moments button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:7px 0;font-size:12px;letter-spacing:.03em}
+#calendar #moments small{font-size:11px;color:#ffdda2;font-variant-numeric:tabular-nums}
 #calendar .switcher button:hover{background:#ffffff1b}
 #calendar .switcher button[aria-pressed=true]{background:#ffe6b9;color:#27211d;border-color:transparent}
 #calendar [data-year]::before{content:'';display:block;border-radius:80% 15% 80% 15%;width:10px;height:12px;background:var(--leaf)}
@@ -207,7 +209,7 @@ dd{margin:0;text-align:right;font-size:13px;color:var(--dim)}
   <div class="row"><h2>四季光影</h2><button class="close" data-close="calendar" aria-label="关闭光影设置"></button></div>
   <div class="sectionHead">季节</div>
   <div class="switcher" role="group" aria-label="季节">
-   <button data-year="0" style="--leaf:#eb9cae">春</button><button data-year="1" style="--leaf:#74ac68">夏</button><button data-year="2" style="--leaf:#d78939">秋</button><button data-year="3" style="--leaf:#8dbad9">冬</button>
+   <button data-year="0" style="--leaf:#b3d67b">春</button><button data-year="1" style="--leaf:#74ac68">夏</button><button data-year="2" style="--leaf:#ffca3e">秋</button><button data-year="3" style="--leaf:#8dbad9">冬</button>
   </div>
   <div class="sectionHead"><label for="clockSlider">一天中的时间</label><input id="hours" type="time" step="60" aria-label="指定时刻" value="13:33"></div>
   <input type="range" id="clockSlider" min="0" max="1439" step="1" value="813">
@@ -216,6 +218,8 @@ dd{margin:0;text-align:right;font-size:13px;color:var(--dim)}
   <div class="switcher" role="group" aria-label="天气">
    <button data-weather="0">晴朗</button><button data-weather="1">阴天</button><button data-weather="2">雨后</button><button data-weather="3">积雪</button>
   </div>
+  <div class="sectionHead">光影机位</div>
+  <div id="moments" class="switcher" role="group" aria-label="跳转机位并同步光影"></div>
   <div class="sectionHead"><label for="wear">使用痕迹</label><output id="wearLevel" for="wear">100%</output></div>
   <div class="surfaceScale"><span>原版</span><input type="range" id="wear" min="0" max="140" value="100" step="5" aria-label="使用痕迹强度"><span>明显</span></div>
   <div class="foot"><label><input id="follow" type="checkbox">电影导览沿用当前光影</label><button id="resetSky">恢复默认</button></div>

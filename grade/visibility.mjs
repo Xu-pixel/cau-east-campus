@@ -38,7 +38,7 @@ export function campusMeshes(scene,material){
                tint:new T.BufferAttribute(b.color,4),uv:new T.BufferAttribute(b.uv,2,true)};
   const bounds=new T.Box3().setFromBufferAttribute(attrs.position);
   const size=b.index.length/3;
-  const step=zone===30?29:zone===25?108:zone===29?83:bike||size<3500?0:cover?12:tree?21:snow||car||coat?26:size>7200?35:0;
+  const step=zone===30?29:zone===25?108:zone===29?142:bike||size<3500?0:cover?12:tree?21:snow||car||coat?26:size>7200?35:0;
   for(const c of cells(b,bounds,step)){
    const g=new T.BufferGeometry();
    for(const key in attrs)g.setAttribute(key,attrs[key]);
@@ -107,33 +107,40 @@ export function viewFilter(parts){
    m.frustumCulled=true
   }
  }
- function select(camera,eye,fast,pass){
-  const reflection=pass!==0,facade=pass===2||pass===3;
-  frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+ function select(camera,eye,fast,pass,clip=null){
+  const reflection=pass!==0,facade=pass>=2;
+  frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),camera.coordinateSystem);
   const zoom=Math.max(1,Math.min(1.75,.74/Math.tan(camera.fov*Math.PI/360)));
   for(const m of parts){
    const d=m.userData,box=d.box;
    m.visible=false;
    if(!d.active||!frustum.intersectsBox(box))continue;
    if(reflection){
-    if(d.cover||(facade?(pass===3?box.min.x>105.05:box.max.z< -45.38):d.land||box.max.y<.065))continue
+    if(d.cover||(!facade&&d.land))continue;
+    // Test the positive vertex of each cell against the actual mirror plane.
+    // A crossing triangle stays in the batch and is clipped by the shader.
+    if(clip){
+     const a=box.min,b=box.max;
+     if(clip.x*(clip.x>0?b.x:a.x)+clip.y*(clip.y>0?b.y:a.y)+clip.z*(clip.z>0?b.z:a.z)+clip.w<.033)continue
+    }else if(facade?(pass===3?box.min.x>105.05:box.max.z< -45.38):box.max.y<.065)continue
    }else if(hiddenByBuilding(eye,box))continue;
    const range=box.distanceToPoint(eye)/zoom;
    if(d.zone===30&&(reflection||range>48))continue;
-   if(d.cover&&range>(fast?24:58))continue;
+   if(d.cover&&range>(fast?(d.zone===8?54:27):58))continue;
    if((d.car||d.bike||d.coat)&&range>(reflection?(fast?46:65):fast?(d.coat?68:106):158))continue;
    if(fast){
     if(d.snow&&range>(reflection?26:74))continue;
-    if(d.tree&&range>(reflection?108:232))continue
+    if(d.tree&&range>(reflection?135:315))continue
    }
    if(d.proxy){
     // Hysteresis keeps an entire row intact on both sides of the transition.
-    if(!reflection)d.simple=fast&&range>(d.simple?34:40);
+    if(!reflection)d.simple=fast&&range>(d.simple?43:51);
     m.geometry=(reflection?fast&&range>12:d.simple)?d.proxy:d.full
    }
    if(d.lod!==null){
-    const count=d.far!==null&&fast&&(reflection||range>64)?d.far:
-      reflection||range>(fast?36:82)?d.lod:Infinity;
+    const coarse=d.far!==null&&fast&&range>(reflection?27:d.zone===14?84:69);
+    const medium=(reflection&&range>15)||range>(fast?48:82);
+    const count=coarse?d.far:medium?d.lod:Infinity;
     if(!count)continue;
     m.geometry.setDrawRange(0,count)
    }
