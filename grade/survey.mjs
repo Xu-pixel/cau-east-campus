@@ -73,6 +73,8 @@ function extent(row){
   return [(l+r)/2,(n+s)/2,r-l,s-n,...tail]
  }
  const l=SX(x-w/2),r=SX(x+w/2),n=ZAt(x,z-d/2),s=ZAt(x,z+d/2);
+ // Light pools follow a point source even if their radius crosses a survey break.
+ if(row.anchor)return [SX(x),ZAt(x,z),r-l,s-n,...tail];
  return [(l+r)/2,(n+s)/2,r-l,s-n,...tail]
 }
 export function fitData(data){
@@ -84,6 +86,7 @@ export function fitData(data){
  for(const w of a.ways)w.points=w.points.map(metric);
  data.obstacles=data.obstacles.map(rect);
  for(const k of ['map','ao','lights'])data[k]=data[k].map(extent);
+ if(data.snowSupports)data.snowSupports=data.snowSupports.map(extent);
  data.plants=data.plants.map(([x,z,...rest])=>[SX(x),ZAt(x,z),...rest]);
  data.info=data.info.map(q=>q.court?[rx(q[0]),ry(q[1]),rz(q[2]),...q.slice(3)]:[SX(q[0]),q[1],ZAt(q[0],q[2]),...q.slice(3)]);
  for(const t of data.signs){

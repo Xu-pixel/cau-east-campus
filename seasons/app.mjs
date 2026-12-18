@@ -95,7 +95,8 @@ stations.push(
  ['北馆侧梯',null,[11.69,1.67,56.65,12.34,1.71,78.65,50.24]],
  ['银杏近枝',[22.92,2.29,13.45,22.682,2.89,12.03,46],[23.15,1.67,14.22,22.37,3.09,11.78,51]],
  ['水畔树荫',[22.86,3.15,35.13,21.85,4.06,32.3,50],[22.6,1.67,35.97,21.66,4.31,32.27,54]],
- ['水畔园路',[17.34,2.49,35.62,11.72,2.8,18.71,49],[17.36,1.67,35.62,11.72,2.52,18.71,53]]
+ ['水畔园路',[17.34,2.49,35.62,11.72,2.8,18.71,49],[17.36,1.67,35.62,11.72,2.52,18.71,53]],
+ ['雪径东望',[5.609,1.699,18.9501,15.609,0.5572,20.0729,54.6645],[5.609,1.67,18.95,15.609,.53,20.073,54.66]]
 );
 const atGym=i=>i===4||i===10||(i>=47&&i<=50);
 const northTrail=[[-112.1,-330.42],...[[ -118.2,-357.8],[-126.3,-382.2],[-155.8,-438],[-173.5,-482.8],[-193.1,-530.9]].map(metric)];
@@ -113,8 +114,9 @@ const exitIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M
 const touch=matchMedia('(pointer:coarse)').matches;
 function fail(e){$('loader').style.opacity=1;$('loader').hidden=false;$('status').innerText=e.message||'请开启浏览器图形加速后重试。';$('progress').hidden=true;$('fallback').hidden=false;console.error(e)}
 async function start(){
+ const snowEntry=document.documentElement.dataset.start==='snow';
  const windEntry=document.documentElement.dataset.start==='wind';
- const lightEntry=document.documentElement.dataset.start==='light'||windEntry;
+ const lightEntry=document.documentElement.dataset.start==='light'||windEntry||snowEntry;
  const defaultQuality=lightEntry?recommendedQuality():'fine';
  $('quality').value=defaultQuality;
  const engine=await init(view,defaultQuality),{cam,data,T}=engine,nav=navigation(data);
@@ -330,7 +332,7 @@ async function start(){
  });
  const groups=[
   ['公寓与路', [61,62,63,64,65,52,53,54,9,17,12,40,55,56,57,18]],
-  ['图书馆', [67,68,69,58,59,60,3,8,7,1,2,16,4,19,20,21,22,13,14,23,24,26,28,29,32,33]],
+  ['图书馆', [70,67,68,69,58,59,60,3,8,7,1,2,16,4,19,20,21,22,13,14,23,24,26,28,29,32,33]],
   ['体育馆', [5,48,49,11,50,51,46,66,30,27,10,31]],
   ['教学区等', [41,42,43,44,45,47,6,25,34,35,36,37,38,39,15]]
  ];
@@ -390,6 +392,7 @@ async function start(){
  }
  // A shortcut always changes the view and the calendar together.
  for(const [name,id,y,t,w] of [
+   ['雪径东望',70,3,1077,3],['雪后园路',69,3,671,3],
    ['水畔晨光',60,2,408,0],['林间夕照',42,0,1072,0],
    ['中轴暮色',2,2,1096,0],['广场雪夜',3,3,1090,3],
    ['银杏近枝',67,2,505,0],['水畔树荫',68,0,588,0],
@@ -898,8 +901,8 @@ async function start(){
  const search=new URLSearchParams(location.search);
  const wallEntry=document.documentElement.dataset.start==='climb';
  const autumnEntry=document.documentElement.dataset.start==='autumn';
- const homeStation=windEntry?66:lightEntry?0:autumnEntry?65:wallEntry?60:57;
- const homeSky=windEntry?[2,505,0]:lightEntry?[2,383,0]:autumnEntry?[2,388,0]:wallEntry?[0,561,0]:[1,813,0];
+ const homeStation=snowEntry?69:windEntry?66:lightEntry?0:autumnEntry?65:wallEntry?60:57;
+ const homeSky=snowEntry?[3,1077,3]:windEntry?[2,505,0]:lightEntry?[2,383,0]:autumnEntry?[2,388,0]:wallEntry?[0,561,0]:[1,813,0];
  if(!fromAlbum())jump(homeStation);
  if(search.has('light'))lighting(Number.isInteger(startLight)&&startLight>=0&&startLight<modes.length?startLight:0);
  else lighting(-1,homeSky);

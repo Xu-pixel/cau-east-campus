@@ -19,9 +19,9 @@ export function curbSnow({surface:{sample,material}},edges,inlets,emit){
   for(let j=.16+r()*1.72;j<span-.92;j+=1.25+r()*3.41){
    const len=min(span-j-.08,.84+r()*3.31);
    const X=x+(j+len*.5)*ax,Z=z+(j+len*.5)*az;
-   if(r()>.43+.19*sin(.17*X+.24*Z))continue;
+   if(r()>.69+.16*sin(.17*X+.24*Z))continue;
    if(inlets.some(([px,pz])=>(X-px)**2+(Z-pz)**2<(len*.5+.53)**2))continue;
-   const lift=.07+.087*r(),width=.134+lift*.93+r()*.079;
+   const lift=.155+.146*r(),width=.167+lift*.94+r()*.09;
    const resolution=ceil(len/.32),offset=P.length/3;
    const strip=[];
    let valid=true;
@@ -39,7 +39,7 @@ export function curbSnow({surface:{sample,material}},edges,inlets,emit){
     const [px,pz,m,h,w]=strip[i];
     for(let k=0;k<=4;k++){
      const f=k/4,a=f*1.57,d=k===0?-.015:sin(a)*w;
-     const offsetY=h*cos(a)-.013+(r()-.5)*h*.133;
+     const offsetY=h*(cos(a)+(r()-.5)*.133*(1-f))-.013;
      P.push(px+nx*d,m+offsetY,pz+nz*d);
      const side=sin(a)*.72,n=hypot(side,cos(a));
      N.push(round(127*side*nx/n),round(127*cos(a)/n),round(127*side*nz/n));

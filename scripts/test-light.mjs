@@ -5,8 +5,9 @@ import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
 
 const [file='seasons/东校区漫游·光影优化.html',comparison]=process.argv.slice(2);
-const nature=process.argv[4]==='nature'||file.includes('风与雪');
-const out=nature?'seasons-check/nature-ui/':'seasons-check/light-ui/';
+const snow=file.includes('厚雪');
+const nature=snow||process.argv[4]==='nature'||file.includes('风与雪');
+const out=snow?'seasons-check/snow-ui/':nature?'seasons-check/nature-ui/':'seasons-check/light-ui/';
 mkdirSync(out,{recursive:true});
 const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'msedge',headless:true,
  args:['--force-high-performance-gpu','--use-angle=d3d11','--disable-background-networking']});
@@ -61,7 +62,8 @@ try{
   assert(await p.locator('#calendar').isHidden());
   console.log(id,await p.textContent('#sunLabel'))
  };
- if(nature)await check(67,'08:25',2,0);
+ if(snow)await check(70,'17:57',3,3);
+ else if(nature)await check(67,'08:25',2,0);
  else await check(1,'06:23',2,0);
  assert.equal(await p.inputValue('#quality'),'auto');
  assert.deepEqual(await p.locator('#view').evaluate(c=>[c.width,c.height]),[2133,1200]);
@@ -99,12 +101,18 @@ try{
    await p.click('[data-moment="'+(id===42?'snow':id)+'"]');await wait(32);
    await check(id,t,y,w)
   }
+  if(snow){
+   for(const [id,t] of [[69,'11:11'],[70,'17:57']]){
+    await p.keyboard.press('l');await p.click('[data-moment="'+id+'"]');await wait(18);
+    await check(id,t,3,3)
+   }
+  }
   console.log('Wind controls, seasonal cover and nature cameras OK')
  }
  await p.keyboard.press('c');
  const saved=p.waitForEvent('download',{timeout:90000});
  await p.click('#save4');
- const path=out+(nature?'ginkgo.png':'twilight.png');
+ const path=out+(snow?'snow.png':nature?'ginkgo.png':'twilight.png');
  await (await saved).saveAs(path);
  const bytes=readFileSync(path);
  assert.deepEqual([bytes.readUInt32BE(16),bytes.readUInt32BE(20)],[3840,2160]);

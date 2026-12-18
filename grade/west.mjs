@@ -11,7 +11,7 @@ export function westCorner(api,layout){
  };
  const bed=(l,n,r,s,c=0x87814a)=>{
   flat(c,grass,(l+r)*.5,.040,(n+s)*.5,r-l,s-n);
-  map.push([(l+r)*.5,(n+s)*.5,r-l,s-n,1]);
+  map.push([(l+r)*.5,(n+s)*.5,r-l,s-n,1,.04]);
   block((l+r)*.5,(n+s)*.5,r-l,s-n,0)
  };
  const M=(width,...points)=>layout.ways.push({kind:'lane',points,width});

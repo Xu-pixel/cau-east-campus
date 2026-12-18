@@ -161,7 +161,7 @@ dd{margin:0;text-align:right;font-size:13px;color:var(--dim)}
 #calendarToggle svg{color:#ffdd98;width:21px;height:21px}
 #calendarToggle kbd{font-size:11px}
 #sunLabel{font-variant-numeric:tabular-nums}
-#calendar{transform:none;width:min(352px,calc(100vw - var(--left) - var(--right)));padding:17px 19px 16px;max-height:calc(100dvh - 40px);background:linear-gradient(140deg,#152127ec,#131925e6);border-color:#ffffff38}
+#calendar{z-index:2;transform:none;width:min(352px,calc(100vw - var(--left) - var(--right)));padding:17px 19px 16px;max-height:calc(100dvh - 40px);background:linear-gradient(140deg,#152127ec,#131925e6);border-color:#ffffff38}
 #calendar h2{margin:0;font-size:17px;font-weight:580;letter-spacing:.12em}
 #calendar .sectionHead{display:flex;align-items:center;gap:8px;margin:15px 0 9px;color:#e1e6edbf;letter-spacing:.13em;font-size:12px}
 #calendar .sectionHead b{color:#fff;font-size:13px;margin-left:auto}
@@ -196,7 +196,8 @@ dd{margin:0;text-align:right;font-size:13px;color:var(--dim)}
 #quickViews summary{color:#d3d8e0;min-height:33px;font-size:12px}
 #cameraBox .reticle{font:11px/1.5 Segoe UI;letter-spacing:.13em;color:#becbd6}
 #captureStatus{position:fixed;inset:0;display:grid;place-content:center;color:white;background:#10161bb5;letter-spacing:.15em;font-size:15px;z-index:12}
-@media(max-height:625px){#calendar{padding:11px 15px;max-height:calc(100dvh - 30px);top:12px}#calendar .sectionHead{margin-top:6px}#calendar .foot{margin-top:10px;padding-top:6px}}
+@media(max-height:890px){#hud:has(#calendar:not([hidden])) #tools{visibility:hidden}}
+@media(max-height:810px){#calendar{padding:11px 15px;max-height:calc(100dvh - 30px);top:12px}#calendar .sectionHead{margin-top:6px}#calendar .foot{margin-top:10px;padding-top:6px}}
 @media(max-width:680px){#calendarToggle{padding:9px 13px;gap:8px;font-size:13px}#calendarToggle kbd{display:none}#calendar{max-height:calc(100dvh - 124px)}}
 </style>
 </head>

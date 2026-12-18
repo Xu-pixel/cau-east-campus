@@ -43,9 +43,12 @@ test('Snowbanks follow a slope, skip duplicate curb edges and keep drains open',
  const single=curbSnow(testSite,[edge],[[7,0]],b=>mesh=b);
  assert(single>0);assert.equal(curbSnow(testSite,[edge,edge],[[7,0]],()=>{}),single);
  assert(mesh.name.includes('融雪'));
+ let peak=0;
  for(let i=0;i<mesh.position.length;i+=3){
   const [x,h,z]=mesh.position.subarray(i,i+3);
   assert(Math.abs(x-7)>.5);
-  assert(h>=x*.02-.025&&h<x*.02+.19&&z<.52)
+  peak=Math.max(peak,h-x*.02);
+  assert(h>=x*.02-.025&&h<x*.02+.34&&z<.65)
  }
+ assert(peak>.195)
 });

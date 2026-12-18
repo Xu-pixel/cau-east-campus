@@ -4,8 +4,22 @@ import {dirname,resolve} from 'node:path';
 import {clock,months,weathers} from '../seasons/daylight.mjs';
 
 const nature=process.argv[5]==='nature';
-const title=nature?'风与雪':'光影';
-const shots=nature?[
+const snow=process.argv[5]==='snow';
+const title=snow?'厚雪与灯位':nature?'风与雪':'光影';
+const initial=snow?64:44;
+const shots=snow?[
+ ['70.3_1077_3','灯位','雪径东望'],
+ ['70.3_728_3','步道','雪径东望'],
+ ['70.1_748_0','夏日','花园东望'],
+ ['69.3_671_3','绿篱','水畔园路'],
+ ['58.3_768_3','花坛','水渠草坪'],
+ ['60.3_841_3','午后','水畔花园'],
+ ['42.3_668_3','路缘','工院南路'],
+ ['42.3_1018_3','路灯','工院南路'],
+ ['2.3_1020_3','广场','中轴西望'],
+ ['67.3_920_3','树下','银杏近枝'],
+ ['3.3_1090_3','雪夜','图书馆前']
+]:nature?[
  ['67.2_505_0','扇叶','银杏近枝'],
  ['68.0_588_0','叶脉','水畔树荫'],
  ['58.1_542_0','夏草','水渠草坪'],
@@ -64,7 +78,7 @@ svg{color:var(--gold);display:block}
 button{color:inherit;background:none;border:none;font:inherit;cursor:pointer;touch-action:manipulation;padding:0}
 button:focus-visible,.stage:focus-within{outline:2px solid var(--gold);outline-offset:3px}
 button:hover{color:white;background:#ffffff0c}
-figure{margin:0;position:relative;overflow:hidden;border-radius:12px;isolation:isolate;aspect-ratio:16/9;background:#090d12;--pos:44%;user-select:none;-webkit-user-select:none}
+figure{margin:0;position:relative;overflow:hidden;border-radius:12px;isolation:isolate;aspect-ratio:16/9;background:#090d12;--pos:${initial}%;user-select:none;-webkit-user-select:none}
 figure img{position:absolute;inset:0;object-fit:cover;width:100%;height:100%;pointer-events:none}
 #old{clip-path:inset(0 calc(100% - var(--pos)) 0 0)}
 .tags{position:absolute;top:17px;left:18px;right:18px;justify-content:space-between}
@@ -95,7 +109,7 @@ footer{padding:12px 0 0}footer small{color:#a4aeb7}
 <img id="current" alt="优化版"><img id="old" alt="原版">
 <div class="tags"><span id="beforeTag">原版</span><span id="afterTag">优化版</span></div>
 <div id="split"><b>↔</b></div>
-<input aria-label="原版画面占比" id="slider" type="range" min="0" max="100" step="1" value="44">
+<input aria-label="原版画面占比" id="slider" type="range" min="0" max="100" step="1" value="${initial}">
 </figure>
 <section><div id="meta" aria-live="polite"><h2 id="scene"></h2><p id="detail"></p></div>
 <div class="tools"><button id="prev" aria-label="上一组">‹</button>
@@ -143,7 +157,7 @@ window.addEventListener('keydown',e=>{
  if(e.target===slider||e.altKey||e.metaKey||e.ctrlKey)return;
  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();choose(active+(e.key==='ArrowLeft'?-1:1))}
 });
-choose(0);split(44);
+choose(0);split(${initial});
 </script></body></html>`;
 mkdirSync(dirname(dest),{recursive:true});
 writeFileSync(dest,html);

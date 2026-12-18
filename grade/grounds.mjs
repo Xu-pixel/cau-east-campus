@@ -270,7 +270,7 @@ export function grounds(api){
   const w=22,d=12;
   box(0xc5b9a8,stone,x,-.083,z,w,.151,d);
   box(0x86934f,grass,x,.068,z,w-.28,.032,d-.28);
-  block(x,z,w,d,0);api.map.push([x,z,w,d,1]);
+  block(x,z,w,d,0);api.map.push([x,z,w,d,1,.10]);
   for(let a of [-7,0,7]){
    tree(x+a,z,6.4,2.68,0);box(0x536936,hedge,x+a,.102,z,6.34,.44,2.99)
   }

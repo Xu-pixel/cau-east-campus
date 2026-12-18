@@ -107,9 +107,10 @@ export function winterSite(api){
   const x=-29.501;
   for(let j=0;j<17;j++)box(iron,frame,x,2.26+j*.058,z,.06,.028,1.17);
  }
- const parkLamp=(x,z,h=3.47)=>{
-   post(0x444342,metal,x,.008,z,.105,.496,12,.076);
-   post(0x525252,metal,x,.489,z,.048,h-.487,10,.038);
+ const parkLamp=(x,z,base=0)=>{
+   const h=3.47+base;
+   post(0x444342,metal,x,base-.01,z,.105,.514,12,.076);
+   post(0x525252,metal,x,base+.489,z,.048,h-base-.487,10,.038);
    post(iron,frame,x,h,z,.074,.118,16,.129);
    post(0x8a9092,metal,x,h+.115,z,.138,.074,16);
    post(0x94988a,lantern,x,h+.191,z,.084,.367,14);
@@ -120,14 +121,21 @@ export function winterSite(api){
    post(iron,frame,x,h+.569,z,.327,.025,28);
    post(0x52504e,metal,x,h+.594,z,.329,.087,28,.112);
    post(iron,metal,x,h+.678,z,.119,.071,12);
-   halo(x,z,4.78,4.3,.52);info.push([x,h+.39,z,.76]);block(x,z,.22,.22,.61);
+   halo(x,z,4.78,4.3,.52,true);info.push([x,h+.39,z,.76]);block(x,z,.22,.22,.61);
  };
  group('09 小品/圆顶庭院灯');
- for(let [x,z] of [[22.05,4.89],[13.55,-10.15],[-31.65,-24.4],[-38.25,-40.58],[-37.51,-71.48],[-32.52,-122.37],[52.031,-38.17],[56.75,4.81],[-23.43,4.472],[12.95,16.62]])parkLamp(x,z);
+ // Anchor the lanterns and service box in the planting strips.
+ // The paving bands at z=5.08 and z=16.88 must stay clear across the plaza.
+ const service=[21.64,7.13],turf=.177;
+ for(const [x,z] of [service,[16.28,-12.12],[56.6,7.04],[-29.55,7.08],[16.52,13.5],
+   [-33.78,-25.62],[-37.41,-41.47],[-37.43,-73.88],[54.35,-41.63]])parkLamp(x,z,turf);
+ parkLamp(-32.193,-123.28,.04); // Flush north-west bed in west.mjs
  group('09 小品/灯杆检修箱');
- box(0x797971,metal,21.923,.028,4.538,.312,.725,.161);
- box(0x9e9e90,metal,21.923,.753,4.538,.329,.027,.186);
- box(0x777979,frame,22.091,.083,4.538,.026,.565,.134);
+ const bx=service[0]-.127,bz=service[1]-.352;
+ box(0x797971,metal,bx,turf+.028,bz,.312,.725,.161);
+ box(0x9e9e90,metal,bx,turf+.753,bz,.329,.027,.186);
+ box(0x777979,frame,bx+.168,turf+.083,bz,.026,.565,.134);
+ block(bx,bz,.36,.186,.35);
  group('23 冬季/水渠休眠期');
  box(0x7d7b71,worn,30.4,.017,23.5,15.91,.143,2.62);flat(0x746f63,tile,30.4,.164,23.5,15.55,2.32);
  group('23 冬季/绿篱融雪、长凳积雪与场边雪堆');

@@ -11,7 +11,9 @@ fn radiance(p:vec3f,n0:vec3f,tint:vec4f,f:vec4f,st:vec2f,eye:vec3f,sun:vec3f,key
  let ng=n;
  let dir=abs(n);
  let top=dir.y>.61;
- let axes=select(select(p.xy,p.zy,dir.x>dir.z),p.xz,top);
+ // Keep continuous derivatives over snow shoulders. Changing projection at
+ // the lip would select a coarse light-map mip and draw a dotted seam.
+ let axes=select(select(select(p.xy,p.zy,dir.x>dir.z),p.xz,top),p.xz+p.y*vec2f(.32,.47),k==38);
  let dx=dpdx(axes);let dy=dpdy(axes);
  let footprint=max(length(dx),length(dy));
  let texWidth=max(vec2f(.0002),abs(dx)+abs(dy));
@@ -91,7 +93,7 @@ fn radiance(p:vec3f,n0:vec3f,tint:vec4f,f:vec4f,st:vec2f,eye:vec3f,sun:vec3f,key
  let zenith=clamp(.51+.49*ng.y,0.,1.);
  let ambient=sky*(.338+.451*zenith)*mix(vec3f(1.),vec3f(1.08,1.018,.994),look.y);
  let occlusion=mix(1.,map.r,exp(-max(0.,p.y-.3)*1.18));
- let contact=mix(.47,1.,smoothstep(-.28,1.63,p.y))*select(1.,1.12,top);
+ let contact=mix(.47,1.,smoothstep(-.28,1.63,p.y))*select(1.,1.12,top||k==38);
  let mortar=vec3f(.607,.538,.463);
  var albedo=pow(max(vec3f(.025),tint.rgb),vec3f(2.2));
  var rough=.78;
@@ -267,9 +269,9 @@ fn radiance(p:vec3f,n0:vec3f,tint:vec4f,f:vec4f,st:vec2f,eye:vec3f,sun:vec3f,key
   }else if(k==16||k==35){
    powder=.931*smoothstep(.26,.763,lift+.65*(clump-.45));
   }else if(flatGround&&k!=13&&abs(localH)<.28){
-   let windrow=byEdge*.83-flow*.34+.80*(clump-.51)+.32*(dust-.54);
+   let windrow=byEdge*1.08-flow*.29+.93*(clump-.5)+.44*(dust-.51);
    let slush=smoothstep(.14,.46,windrow);
-   powder=.921*smoothstep(.26,.63,windrow);
+   powder=.975*smoothstep(.185,.56,windrow);
    let damp=clamp(.28+.33*slush+.41*clump+.43*(t0.g-.44),.12,.92);
    albedo*=vec3f(.8,.864,.92)*(1.-.41*damp);
    wet=(.048+.166*damp)*(1.-powder);
@@ -395,7 +397,7 @@ fn radiance(p:vec3f,n0:vec3f,tint:vec4f,f:vec4f,st:vec2f,eye:vec3f,sun:vec3f,key
    let wash=(.17+max(0.,dot(n,normalize(flank))))/(1.+r3*.047);
    col+=albedo*(vec3f(1.08,.78,.425)*strength+vec3f(.354,.31,.247)*wash);
   }
-  let groundLight=map.g*exp(-max(p.y-.42,.0)*.396);
+  let groundLight=map.g*exp(-max(p.y-.42,.0)*.396)*select(1.,.62+.28*zenith,k==38);
   col+=vec3f(1.22,.738,.344)*albedo*groundLight*3.15;
   if(k==11||k==19||k==22||k==30||k==55){fill+=select(vec3f(6.9,4.45,2.25),vec3f(8.,9.,10.),k==30)*select(1.,4.,k==22||k==11);}
   if(flatGround&&p.x>=-30.&&p.z>47.&&p.z<70.){

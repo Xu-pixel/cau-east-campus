@@ -38,7 +38,7 @@ let seed=11092019;
 function rnd(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
 let R=(a,b)=>mix(a,b,rnd()),pick=a=>a[floor(rnd()*a.length)];
 let customPlanting=false;
-const obstacles=[],ao=[],lights=[],signs=[],plants=[],info=[],map=[];
+const obstacles=[],ao=[],lights=[],signs=[],plants=[],info=[],map=[],snowSupports=[];
 const {plain,stone,glass,frame,pave,strip,brick,hedge,grass,leaf,metal,light,window,water,road,spandrel,bark,city,slat,glow,wood,lit,lantern,tile}=K;
 let P=[],N=[],C=[],UV=[],I=[],Q=[],name='',shadow=true;
 function flush(){
@@ -106,7 +106,11 @@ function oval(c,k,x,y,z,w,h,d,n=7,m=5,jitter=0){
  if(j)for(let i=0;i<n;i++){let l=(i+1)%n;if(j===1)face(c,k,row[i],next[i],next[l]);else if(j===m)face(c,k,row[l],row[i],next[i]);else face(c,k,row[l],row[i],next[i],next[l])}row=next}
 }
 function block(x,z,w,d,fade=.65,depth=.53){obstacles.push([x-w/2,z-d/2,x+w/2,z+d/2]);if(fade)ao.push([x,z,w,d,fade,depth])}
-function halo(x,z,w,d,a=.7){lights.push([x,z,w,d,a])}
+function halo(x,z,w,d,a=.7,anchor=false){
+ const span=[x,z,w,d,a];
+ if(anchor)span.anchor=true;
+ lights.push(span)
+}
 function sign(text,x,y,z,w,h,dir='s',color='#f1e5c7',style=''){signs.push({text,x,y,z,w,h,dir,color,style})}
 const white=0xeae7df,sand=0xd8d1c4,lt=0xe0dcd1,rail=0x596169,iron=0x343d43,ink=0x24323a,crystal=0x476474,bronze=0x935938,limestone=0xe5dfd0,plant=0x678241;
 const L=-29.4,E=49.4,F=-40,B=-133,H=36.6;
@@ -387,18 +391,20 @@ function planter(x,z,w,d,h=.52,border=false){
  }
  block(x,z,w,d,.64,.57);map.push([x,z,w,d,0,h,border,c]);
 }
-function lawn(x,z,w,d){box(0xb7b4a5,stone,x,.022,z,w,.108,d);box(pick([0x81914d,0x8d9b58,0x79904f]),grass,x,.13,z,w-.17,.047,d-.17);map.push([x,z,w,d,1]);ao.push([x,z,w,d,.42,.23])}
+function lawn(x,z,w,d){box(0xb7b4a5,stone,x,.022,z,w,.108,d);box(pick([0x81914d,0x8d9b58,0x79904f]),grass,x,.13,z,w-.17,.047,d-.17);map.push([x,z,w,d,1,.177]);ao.push([x,z,w,d,.42,.23])}
 function bench(x,z,len=3.9,along=true){
  function b(c,k,dy,height,D,a=0,t=0,l=len){box(c,k,x+(along?a:t),dy,z+(along?t:a),along?l:D,height,along?D:l)}
  b(0x87817a,K.worn,.018,.377,.405,0,0,len-.23);
  b(0x423a33,frame,.373,.036,.421,0,0,len-.13);
  for(let i=-1;i<=1;i++)b(i?0x896447:0x967961,wood,.406,.063,.154,0,i*.166);
  for(let a of [-1,1])for(let i=-1;i<=1;i++)post(0x4a4640,metal,x+(along?a*(len*.5-.19):i*.166),.468,z+(along?i*.166:a*(len*.5-.19)),.011,.004,6);
+ snowSupports.push([x,z,along?len:.486,along?.486:len,.469,'seat']);
  block(x,z,along?len:.7,along?.7:len,.76);halo(x,z,along?len+1:1.51,along?1.51:len+1,.56)
 }
 function screen(x,z,len=8.5){
  box(0x604232,wood,x,.04,z,.23,1.32,len);box(0xffd49c,light,x,1.21,z,.43,.076,len+.04);
  for(let j=0;j<len/.225;j++)box(0x9d6442,wood,x,.028,z-len/2+j*.225,.395,1.39,.117);
+ snowSupports.push([x,z,.395,len,1.418,'screen']);
  block(x,z,.41,len,.67);halo(x,z,1.73,len+.7,.43)
 }
 group('08 景观/中轴花箱与西街口');
@@ -473,9 +479,15 @@ group('09 小品/路灯与导视牌');
 for(let z=-126;z<141;z+=18.5)if(abs(z)>6&&abs(z-47)>5){lamp(-42.6,z,6.62,-1.25);lamp(58.26,z,6.56,1.11)}
 // The planted verge and streetlights on the westward arm are constructed together in teaching.mjs.
 for(let x=-34.8;x<58;x+=18.76)lamp(x,42.3,5.99,.21);
-for(let x of [-25.84,13.05,31.82,52.3])for(let z of [-10.28,14.94,32.15]){
- box(rail,metal,x,0,z,.36,.74,.32);box(0xffe19d,lantern,x,.74,z,.33,.144,.31);box(rail,metal,x,.88,z,.388,.058,.352);
- block(x,z,.36,.32,.42);halo(x,z,2.8,2.76,.61);
+// Short path lights sit within the planted corners, off the north/south shortcuts.
+for(const [x,z] of [
+ [-30.21,-11.42],[15.4,-11.98],[35.37,-11.25],[51.62,-11.87],
+ [-29.52,15.02],[13.79,15.11],[35.09,15.04],[50.14,15.04],
+ [-34.64,32.42],[15.4,32.42],[34.11,32.42],[50.87,32.42]
+]){
+ const y=.177;
+ box(rail,metal,x,y,z,.36,.74,.32);box(0xffe19d,lantern,x,y+.74,z,.33,.144,.31);box(rail,metal,x,y+.88,z,.388,.058,.352);
+ block(x,z,.36,.32,.42);halo(x,z,2.8,2.76,.61,true);
 }
 for(let [x,z,t] of [[-24.8,-12,'图书馆  ↑'],[15.9,7.06,'奥运体育馆  ↓'],[-40.6,-9.92,'工学院  ←'],[56.13,-40.81,'图书馆  ←']]){
  box(iron,metal,x,0,z,.92,1.87,.133);box(0x835846,metal,x,1.87,z,.92,.31,.133);
@@ -514,14 +526,14 @@ videoSite({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pi
 seed=seedBeforeVideo;
 // Ground luminaires stay in their original beds when a planting is removed.
 const emptyBeds=[];
-const sharedApi={vacantBed:()=>emptyBeds.push(plants.length),planting:v=>customPlanting=v,engineeringFootprint,box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R,rnd,K,info,blender,map,plants,...fleet,lawn,bench,planter};
+const sharedApi={snowSupports,vacantBed:()=>emptyBeds.push(plants.length),planting:v=>customPlanting=v,engineeringFootprint,box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R,rnd,K,info,blender,map,plants,...fleet,lawn,bench,planter};
 seed=204915;
 winterSite(sharedApi);
 seed=seedBeforeVideo;
 // Keep entrance collisions, lights, trees, shelters, bikes and the map on
 // the same grid as the building, including the two small service wings.
 function courtSpan(){
- const rows=[obstacles,ao,lights,signs,info,map],counts=rows.map(a=>a.length),n=plants.length;
+ const rows=[obstacles,ao,lights,signs,info,map,snowSupports],counts=rows.map(a=>a.length),n=plants.length;
  return ()=>{
   rows.forEach((a,k)=>{for(let i=counts[k];i<a.length;i++)a[i].court=true});
   for(let i=n;i<plants.length;i++){
@@ -556,7 +568,7 @@ for(let j=0;j<plants.length;j++){
 flush();
 grove({plants,blender,emit,group,face,oval,tone,K});
 flush();const surface=terrain?.finish(face,group);flush();
-const data=fitData({obstacles,ao,lights,signs,plants,info,map,bounds,layout});
+const data=fitData({obstacles,ao,lights,signs,plants,info,map,snowSupports,bounds,layout});
 if(terrain){
  data.surface=surface;
  for(const t of data.signs)t.y+=altitude(t.x,t.z);

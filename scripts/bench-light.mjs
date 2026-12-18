@@ -9,7 +9,11 @@ const [label='current',width='1600',height='900',quality='auto',root='.',suite='
 if(!/^[\w-]+$/.test(label)||!['smooth','auto','fine','ultra'].includes(quality))throw Error('label or quality');
 const out=resolve('seasons-check/bench');
 mkdirSync(out,{recursive:true});
-const views=suite==='nature'?[
+const views=suite==='snow'?[
+ [70,[5.609,1.699,18.9501],[15.609,.5572,20.0729],54.6645,[3,1077,3]],
+ [69,[17.34,2.49,35.62],[11.72,2.8,18.71],49,[3,671,3]],
+ [42,[-58.3,1.67,-.84],[-89,3.62,1.63],48,[3,668,3]]
+]:suite==='nature'?[
  [67,[22.92,2.29,13.45],[22.682,2.89,12.03],46,[2,505,0]],
  [68,[22.86,3.15,35.13],[21.85,4.06,32.3],50,[0,588,0]],
  [58,[20.534,1.67,38.421],[23.346,-.41,34.286],47,[1,555,0]],

@@ -3,6 +3,7 @@
 import * as T from 'three/webgpu';
 import * as N from 'three/tsl';
 import {HDRLoader} from 'three/addons/loaders/HDRLoader.js';
+import {snowPack} from './snowpack.mjs';
 import {curbSnow} from './drifts.mjs';
 import {canopy,sway} from './canopy.mjs';
 import {undergrowth,boxwood} from './planting.mjs';
@@ -119,6 +120,7 @@ export async function init(canvas,quality='fine'){
  const data=build({emit:b=>{use.collect(b);crowns.collect(b);if(planting.collect(b))emit(patchGeometry(b))},webLOD:true});
  use.inlets.push(...roadInlets(data,use.markings,b=>emit(patchGeometry(b))));
  curbSnow(data,use.edges,use.inlets,b=>emit(patchGeometry(b)));
+ snowPack(data,b=>emit(patchGeometry(b)));
  fallenLeaves(data,use.edges,b=>emit(patchGeometry(b)));
  for(const m of parts){
   const attrs=m.geometry.attributes;

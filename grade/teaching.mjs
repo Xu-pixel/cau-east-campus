@@ -290,7 +290,7 @@ function landscape(api,plan){
    box(tone(grassC,.966+.081*hash(x,z)),grass,x,.09,z,w-.22,.042,d-.22);
    if(bush)shrub(x,z,w-.42,d-.42,.41);
    else block(x,z,w,d,.35,.13);
-   api.map.push([...span(x,z,w,d),1]);
+   api.map.push([...span(x,z,w,d),1,.132]);
  };
  function plant(x,z,h,r,style=0){
    api.tree(DX(x),DZ(z),h,r,style);
@@ -314,6 +314,7 @@ function landscape(api,plan){
    for(let i=-1;i<=1;i++)box(i===0?0x9f7655:0x8b6042,wood,x,.373,z+i*.169,w+.035,.059,.154);
    for(let a of [-1,1])box(0xffdaac,lantern,x,.304,z+a*.239,w-.27,.041,.036);
    halo(x,z,w+.39,2.032,.65);
+   api.snowSupports.push([...span(x,z,w+.035,.492),.432,'seat']);
    block(x,z,w,.535,.55)
  }
  function wayfinding(x,z,caption,small=false){
@@ -367,7 +368,8 @@ function landscape(api,plan){
  }
  for(let j=0;j<10;j++){
    const x=-68.62-15.18*j;
-   if(j!==6)lamp(x,-4.37,1,5.77,1.45);
+   // The fifth interval lands on a junction flare. Set it back on the verge.
+   if(j!==6)lamp(j===5?x+1.14:x,-4.37,1,5.77,1.45);
    if(j!==5)lamp(x-3.55,3.714,-1,5.421,1.032)
  }
  for(let j=0;j<4;j++){
