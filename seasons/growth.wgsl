@@ -1,4 +1,4 @@
-fn sprout(v:vec3f,root:vec4f,axis:vec4f,eye:vec3f,climate:vec4f,age:f32,edge:f32)->vec3f{
+fn sprout(v:vec3f,root:vec4f,axis:vec4f,eye:vec3f,climate:vec4f,age:f32,edge:f32,weather:vec4f)->vec3f{
  let hedge=axis.w>=1.;
  let t=v.x;
  let d=length(root.xyz-eye);
@@ -31,6 +31,8 @@ fn sprout(v:vec3f,root:vec4f,axis:vec4f,eye:vec3f,climate:vec4f,age:f32,edge:f32
    let tilt=(r.w-.5)*1.02+.3*(t-.5);
    offset=twig+len*(u*(t+.01)+n*arc)+((sideways+n*tilt)*v.y+n*fold)*taper*width;
    offset+=.012*(along*sin(id*4.07)+right*cos(id*6.16));
+   let breeze=air(root.xyz,weather);
+   offset+=breeze*(.007*t*t+.0024)*weather.w;
    return root.xyz+offset*scale-.004*n;
  }
  let tuft=.5+.25*sin(root.x*3.1+root.z*1.4)+.25*cos(root.z*5.6-root.x*2.7);
@@ -40,10 +42,13 @@ fn sprout(v:vec3f,root:vec4f,axis:vec4f,eye:vec3f,climate:vec4f,age:f32,edge:f32
  let len=(.046+.064*r.x)*lengthScale*(.65+.44*tuft+.37*fract(root.w*42.17));
  let lean=(.18+r.w*.641);
  let width=(.00122+.00179*r.z)*(1.-t*t*.982)*(1.+.72*smoothstep(4.,12.,d));
- let wind=vec2f(.23,.13)*len*(.19+.81*tuft+compress*.75);
+ let breeze=air(root.xyz,weather);
+ let wave=sin(weather.x*5.1-root.x*2.66-root.z*.92+.85*r.z);
+ let wind=vec2f(.23,.13)*len*(.19+.81*tuft+compress*.75)
+    +len*weather.w*(breeze.xz*(.386+.16*tuft)+dir*wave*.044*weather.y);
  let twist=(r.x-.5)*2.2*t;
  let perp=vec2f(-sin(a+twist),cos(a+twist));
  let lateral=dir*(.035*r.z+t*(.28+.72*t)*lean*len)+perp*width*v.y+t*t*wind;
- let lift=t*len*(1.-t*t*.44*lean);
+ let lift=t*len*(1.-t*t*(.44*lean+.063*weather.w*dot(breeze,breeze)));
  return root.xyz+vec3f(lateral.x,lift,lateral.y)*scale-vec3f(0.,.005,0.);
 }

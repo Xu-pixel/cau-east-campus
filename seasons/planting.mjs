@@ -6,6 +6,7 @@ import {altitude} from '../grade/relief.mjs';
 import leaves from './sprigs.wgsl';
 import surface from './bladeNormals.wgsl';
 import growth from './growth.wgsl';
+import breeze from './wind.wgsl';
 export function undergrowth(){
  const cells=new Map(),backdrop=new Map(),cache=new Map(),sz=3;
  const wide=sz*16;
@@ -13,6 +14,18 @@ export function undergrowth(){
  let id=1;
  function collect(b){
   const {name,index:ind,position:p,color,normal}=b;
+  if(name.startsWith('23 冬季/地被细节')){
+   // Remove old diamond clippings and fallen leaves that would puncture
+   // the snow cap. Keep the woody cut shoots, straw and curved hedge skin.
+   const limit=b.lodCount;let n=0,lod=0;
+   for(let i=0;i<ind.length;i+=3){
+    const k=color[ind[i]*4+3];if(k===0||k===39)continue;
+    ind[n++]=ind[i];ind[n++]=ind[i+1];ind[n++]=ind[i+2];
+    if(i<limit)lod=n
+   }
+   b.index=ind.subarray(0,n);b.lodCount=lod;
+   return n>0
+  }
   const hedge=name.startsWith('08 景观/地被细节');
   if(hedge){
    // Keep only the continuous shrub core. All old triangle tufts and
@@ -100,7 +113,7 @@ export function undergrowth(){
   }
   const result=Float32Array.from(out);cache.set(key,result);return result
  }
- function attach(scene,uniforms,shadowFunctions,paving,wear,imprint){
+ function attach(scene,uniforms,shadowFunctions,paving,wear,imprint,wind){
   const influence=attribute('imprint','vec3');
   // Read the same metric atlas as the paving. Only submitted roots are
   // sampled, once per instance update, never once per blade vertex.
@@ -113,7 +126,7 @@ export function undergrowth(){
   }
   const socket=attribute('socket','vec4'),axis=attribute('axis','vec4');
   const mat=new T.NodeMaterial();
-  mat.positionNode=wgslFn(growth)(positionLocal,socket,axis,cameraPosition,uniforms[4],wear,influence.x);
+  mat.positionNode=wgslFn(growth+"\n"+breeze)(positionLocal,socket,axis,cameraPosition,uniforms[4],wear,influence.x,wind);
   const face=varying(wgslFn(surface)(attribute('profile','vec3'),socket,axis));
   mat.fragmentNode=wgslFn(leaves+'\n'+shadowFunctions)(positionWorld,uv(),face,socket,axis,cameraPosition,...uniforms,wear,influence);
   mat.toneMapped=false;mat.side=T.DoubleSide;
@@ -150,7 +163,7 @@ export function undergrowth(){
   const frustum=new T.Frustum(),vp=new T.Matrix4(),orient=new T.Quaternion();
   const bounds=new T.Box3();
   let field=0,aspect=0;
-  function prepare(camera,disabled){
+  function prepare(camera,disabled,cold){
    const eye=camera.position;
    hide();
    if(disabled||Math.abs(eye.y)>21)return;
@@ -196,7 +209,7 @@ export function undergrowth(){
      }
     }
    }
-   for(const {blades,count} of layers)blades.visible=count>0
+   for(const {blades,count} of layers)blades.visible=count>0&&(!cold||blades===lawn.blades)
   }
   return {prepare,hide}
  }

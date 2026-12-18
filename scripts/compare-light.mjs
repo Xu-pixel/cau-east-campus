@@ -3,7 +3,21 @@ import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {dirname,resolve} from 'node:path';
 import {clock,months,weathers} from '../seasons/daylight.mjs';
 
-const shots=[
+const nature=process.argv[5]==='nature';
+const title=nature?'风与雪':'光影';
+const shots=nature?[
+ ['67.2_505_0','扇叶','银杏近枝'],
+ ['68.0_588_0','叶脉','水畔树荫'],
+ ['58.1_542_0','夏草','水渠草坪'],
+ ['42.2_447_0','远冠','工院南路'],
+ ['60.2_408_0','晨风','水畔花园'],
+ ['42.3_668_3','松雪','工院南路'],
+ ['58.3_768_3','雪层','水渠草坪'],
+ ['69.3_671_3','冬枝','水畔园路'],
+ ['42.3_1018_3','灯影','工院南路'],
+ ['2.3_1020_3','雪暮','中轴西望'],
+ ['67.3_920_3','落尽','银杏近枝']
+]:[
  ['1.2_383_0','初曙','图书馆广场'],
  ['60.2_408_0','水镜','水畔花园'],
  ['42.2_447_0','金叶','工院南路'],
@@ -32,7 +46,7 @@ const captures=shots.map(([id,tag,name])=>{
 const html=`<!doctype html>
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>东校区 · 光影对照</title>
+<title>东校区 · ${title}对照</title>
 <style>
 *{box-sizing:border-box}
 :root{color-scheme:dark;--gold:#f3d098;--pale:#f6f2e9;--text:#aeb5bc}
@@ -76,7 +90,7 @@ footer{padding:12px 0 0}footer small{color:#a4aeb7}
 </style></head>
 <body><main>
 <header><div><svg aria-hidden="true" viewBox="0 0 36 28" width="34" height="28" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 19h32m-28 4h24m-18 4h11M8 19a10 10 0 1 1 20 0M18 1v4M6 6l3 3m21-3-3 3M2 13l4 1m28-1-4 1"/></svg>
-<h1>东校区 · 光影对照</h1></div><p>同一机位　同一时刻　1600 × 900</p></header>
+<h1>东校区 · ${title}对照</h1></div><p>同一机位　同一时刻　1600 × 900</p></header>
 <figure class="stage" id="stage">
 <img id="current" alt="优化版"><img id="old" alt="原版">
 <div class="tags"><span id="beforeTag">原版</span><span id="afterTag">优化版</span></div>

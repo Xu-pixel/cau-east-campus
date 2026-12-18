@@ -5,11 +5,17 @@ import {chromium} from 'playwright-core';
 import {resolve} from 'node:path';
 import {mkdirSync,unlinkSync,writeFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
-const [label='current',width='1600',height='900',quality='auto',root='.']=process.argv.slice(2);
+const [label='current',width='1600',height='900',quality='auto',root='.',suite='campus']=process.argv.slice(2);
 if(!/^[\w-]+$/.test(label)||!['smooth','auto','fine','ultra'].includes(quality))throw Error('label or quality');
 const out=resolve('seasons-check/bench');
 mkdirSync(out,{recursive:true});
-const views=[
+const views=suite==='nature'?[
+ [67,[22.92,2.29,13.45],[22.682,2.89,12.03],46,[2,505,0]],
+ [68,[22.86,3.15,35.13],[21.85,4.06,32.3],50,[0,588,0]],
+ [58,[20.534,1.67,38.421],[23.346,-.41,34.286],47,[1,555,0]],
+ [42,[-58.3,1.67,-.84],[-89,3.62,1.63],48,[3,668,3]],
+ [69,[17.34,2.49,35.62],[11.72,2.8,18.71],49,[3,671,3]]
+]:[
  [42,[-58.3,1.67,-.84],[-89,3.62,1.63],48,[2,447,0]],
  [3,[-5.7,1.67,-9.128],[-.2,11,-41.82],73,[0,984,0]],
  [58,[20.534,1.67,38.421],[23.346,-.41,34.286],47,[1,555,0]],
@@ -47,7 +53,8 @@ try{
   for(const [id,start,target,fov,light] of views){
    c.position.set(...start);c.fov=fov;c.lookAt(...target);c.updateProjectionMatrix();e.setMode(-1,light);
    e.discontinuity();e.render(1/60,true,true);await e.ready();
-   const n=10,times=[],passes=[];
+   const n=10,times=[],passes=[],cutoffs=[],counts=[];
+   const shoots=e.scene.children.filter(m=>m.name.includes("几何叶片"));
    for(let j=-2;j<7;j++){
     mirrors=0;
     const t=performance.now();
@@ -57,10 +64,13 @@ try{
      c.lookAt(...target);c.rotateY(.085*Math.sin(a));e.render(1/60,true,true)
     }
     await e.ready();
-    if(j>=0){times.push(+((performance.now()-t)/n).toFixed(2));passes.push(mirrors/n)}
+    if(j>=0){
+     if(e.windState){cutoffs.push(e.windState[2]);counts.push(shoots.reduce((n,m)=>n+(m.visible?m.geometry.instanceCount:0),0))}
+     times.push(+((performance.now()-t)/n).toFixed(2));passes.push(mirrors/n)}
    }
    const mean=a=>a.reduce((a,b)=>a+b,0)/a.length;
-   results.push({id,light,ms:median(times),mirror:+mean(passes).toFixed(2),times});
+   results.push({id,light,ms:median(times),mirror:+mean(passes).toFixed(2),times,
+     ...(counts.length?{minRadius:+Math.min(...cutoffs).toFixed(2),maxShoots:Math.max(...counts)}:{})});
   }
   return {gpu:e.gpu,width,height,quality,results};
  },{views,quality});

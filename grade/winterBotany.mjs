@@ -117,7 +117,7 @@ export function winterPlantTexture(T){
      if(r()<.54){
       pip(b,z,0,4.77,5.46,ink(0x72452a));
       pip(b+1,z+1,0,2.21,2.36,ink(0x99683d))
-     }else leaf(b,z,-3+r(-1.4,1.6),r(5.55,9.92),r(7,11.67),pick([0x916039,0xad753d,0x70452d]))
+     }
     }
     if(brush&&order<=1&&r()<.051){
      const c=pick([0x775634,0x7f6c54,0x6c6a3c,0x925638,0x826448]);
@@ -127,11 +127,11 @@ export function winterPlantTexture(T){
    }
    if(brush&&r()<.22)pip(x,y,dir,2.53,4.21,ink(0x9b3522));
   }
-  const count=brush?6:dense?5:sparse?1:tile%2?2:3;
+  const count=brush?6:dense?6:sparse?2:tile%2?3:4;
   for(let i=0;i<count;i++){
    const t=count===1?0:i/(count-1)-.5;
    sprout(256+(brush?r(-28,28):0),22,t*(brush?.726:.857)+r(-.12,.12),
-     r(361,463)*(1.-.36*abs(t)),brush?r(3.8,6.42):r(7.14,11.308),dense?3:2)
+     r(361,463)*(1.-.29*abs(t)),brush?r(3.8,6.42):r(7.14,11.308),dense?3:2)
   }
   g.restore()
  }

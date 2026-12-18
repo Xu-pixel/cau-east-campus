@@ -92,7 +92,10 @@ stations.push(
  ['岩壁俯瞰',[187,23,58,166,10,38.2,50],[172.87,1.67,46.2,166.5,7.14,39.77,72]],
  ['东侧岩道',[188.82,5.92,38.8,167.94,8.11,38,52],[186.33,1.67,46.7,168.78,7.7,37.12,55]],
  ['南翼拱廊',null,[160.74,1.67,60.32,166.62,8.03,40.11,59]],
- ['北馆侧梯',null,[11.69,1.67,56.65,12.34,1.71,78.65,50.24]]
+ ['北馆侧梯',null,[11.69,1.67,56.65,12.34,1.71,78.65,50.24]],
+ ['银杏近枝',[22.92,2.29,13.45,22.682,2.89,12.03,46],[23.15,1.67,14.22,22.37,3.09,11.78,51]],
+ ['水畔树荫',[22.86,3.15,35.13,21.85,4.06,32.3,50],[22.6,1.67,35.97,21.66,4.31,32.27,54]],
+ ['水畔园路',[17.34,2.49,35.62,11.72,2.8,18.71,49],[17.36,1.67,35.62,11.72,2.52,18.71,53]]
 );
 const atGym=i=>i===4||i===10||(i>=47&&i<=50);
 const northTrail=[[-112.1,-330.42],...[[ -118.2,-357.8],[-126.3,-382.2],[-155.8,-438],[-173.5,-482.8],[-193.1,-530.9]].map(metric)];
@@ -110,7 +113,8 @@ const exitIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M
 const touch=matchMedia('(pointer:coarse)').matches;
 function fail(e){$('loader').style.opacity=1;$('loader').hidden=false;$('status').innerText=e.message||'请开启浏览器图形加速后重试。';$('progress').hidden=true;$('fallback').hidden=false;console.error(e)}
 async function start(){
- const lightEntry=document.documentElement.dataset.start==='light';
+ const windEntry=document.documentElement.dataset.start==='wind';
+ const lightEntry=document.documentElement.dataset.start==='light'||windEntry;
  const defaultQuality=lightEntry?recommendedQuality():'fine';
  $('quality').value=defaultQuality;
  const engine=await init(view,defaultQuality),{cam,data,T}=engine,nav=navigation(data);
@@ -326,7 +330,7 @@ async function start(){
  });
  const groups=[
   ['公寓与路', [61,62,63,64,65,52,53,54,9,17,12,40,55,56,57,18]],
-  ['图书馆', [58,59,60,3,8,7,1,2,16,4,19,20,21,22,13,14,23,24,26,28,29,32,33]],
+  ['图书馆', [67,68,69,58,59,60,3,8,7,1,2,16,4,19,20,21,22,13,14,23,24,26,28,29,32,33]],
   ['体育馆', [5,48,49,11,50,51,46,66,30,27,10,31]],
   ['教学区等', [41,42,43,44,45,47,6,25,34,35,36,37,38,39,15]]
  ];
@@ -350,6 +354,8 @@ async function start(){
  const switchYear=[...document.querySelectorAll('[data-year]')],switchWeather=[...document.querySelectorAll('[data-weather]')];
  function updateCalendar(){
   const [y,t,w]=calendar;
+  $('wind').disabled=y===3||mode===2;
+  $('windLevel').textContent=$('wind').disabled?'静止':+$('wind').value?$('wind').value+'%':'无风';
   $('clockSlider').value=t;$('clockSlider').setAttribute('aria-valuetext',clock(t));$('hours').value=clock(t);
   $('sunLabel').textContent=months[y]+'　'+clock(t)+'　'+(mode===2?'白模':weathers[w]);
   switchYear.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===y)));
@@ -362,7 +368,10 @@ async function start(){
   clearRate();engine.setMode(m,custom);sound.ambience(evening(m));changed=true;updateCalendar()
  }
  function changePart(i,value){
-  const values=calendar.slice();values[i]=value;lighting(-1,values)
+  const values=calendar.slice();values[i]=value;
+  if(i===2&&value===3)values[0]=3;
+  if(i===0&&value!==3&&values[2]===3)values[2]=0;
+  lighting(-1,values)
  }
  switchYear.forEach((b,i)=>b.onclick=()=>changePart(0,i));
  switchWeather.forEach((b,i)=>b.onclick=()=>changePart(2,i));
@@ -382,17 +391,21 @@ async function start(){
  // A shortcut always changes the view and the calendar together.
  for(const [name,id,y,t,w] of [
    ['水畔晨光',60,2,408,0],['林间夕照',42,0,1072,0],
-   ['中轴暮色',2,2,1096,0],['广场雪夜',3,3,1090,3]
+   ['中轴暮色',2,2,1096,0],['广场雪夜',3,3,1090,3],
+   ['银杏近枝',67,2,505,0],['水畔树荫',68,0,588,0],
+   ['夏日草浪',58,1,542,0],['雪后灯影',42,3,1018,3]
  ]){
    const b=document.createElement('button'),time=document.createElement('small');
-   b.type='button';b.dataset.moment=id;b.textContent=name;
+   b.type='button';b.dataset.moment=id===42&&w===3?'snow':id;b.textContent=name;
    time.textContent=months[y][0]+' '+clock(t);b.append(time);
    b.title=stations[id-1][0]+' · '+months[y]+' '+clock(t)+' · '+weathers[w];
    b.onclick=()=>{jump(id-1);lighting(-1,[y,t,w])};
    $('moments').append(b)
  }
  $('wear').oninput=e=>setWear(+e.target.value);
- $('resetSky').onclick=()=>{setWear(100);lighting(-1,homeSky)};
+ function setWind(v){$('wind').value=v;engine.setWind(v/100);updateCalendar();changed=true}
+ $('wind').oninput=e=>setWind(+e.target.value);
+ $('resetSky').onclick=()=>{setWear(100);setWind(82);lighting(-1,homeSky)};
  $('meadow').onclick=()=>jump(57);
  $('calendarToggle').onclick=toggleSky;
  $('openSky').onclick=toggleSky;
@@ -885,13 +898,13 @@ async function start(){
  const search=new URLSearchParams(location.search);
  const wallEntry=document.documentElement.dataset.start==='climb';
  const autumnEntry=document.documentElement.dataset.start==='autumn';
- const homeStation=lightEntry?0:autumnEntry?65:wallEntry?60:57;
- const homeSky=lightEntry?[2,383,0]:autumnEntry?[2,388,0]:wallEntry?[0,561,0]:[1,813,0];
+ const homeStation=windEntry?66:lightEntry?0:autumnEntry?65:wallEntry?60:57;
+ const homeSky=windEntry?[2,505,0]:lightEntry?[2,383,0]:autumnEntry?[2,388,0]:wallEntry?[0,561,0]:[1,813,0];
  if(!fromAlbum())jump(homeStation);
  if(search.has('light'))lighting(Number.isInteger(startLight)&&startLight>=0&&startLight<modes.length?startLight:0);
  else lighting(-1,homeSky);
  addEventListener('hashchange',()=>{if(!fromAlbum())jump(homeStation)});
- let adaptUntil=0,film=null,shot=-1;
+ let lastAir=0,adaptUntil=0,film=null,shot=-1;
  function drawStory(seconds,dt,still=0){
   const {pose:[x,y,z,X,Y,Z,angle],light,ev,k}=frameAt(seconds,nav),cut=shot!==k||still>0;
   shot=k;
@@ -924,7 +937,7 @@ async function start(){
  addEventListener('wheel',e=>{if(film){e.stopPropagation();endStory()}},true);
  addEventListener('hashchange',endStory,true);
  function loop(now){
-  if(busy){requestAnimationFrame(loop);return}
+  if(busy||document.hidden){lastAir=0;requestAnimationFrame(loop);return}
   const dt=clamp((now-prev)*.001,.001,.14);prev=now;
   if(film){
    film.origin??=now;
@@ -937,8 +950,10 @@ async function start(){
   let count=Math.ceil(dt*90);
   for(let i=0;i<count;i++)update(dt/count);
   if(changed){settled=0;adaptUntil=now+2020}
-  if(capture||changed||settled<32||(!optics.lock&&now<adaptUntil)){
-   position();engine.render(dt,walk,changed,capture);sampleRate(now,changed&&!capture);settled++;changed=false;
+  const animate=engine.inBreeze()&&now-lastAir>=1000/30-1;
+  if(capture||changed||animate||settled<32||(!optics.lock&&now<adaptUntil)){
+   const elapsed=lastAir?Math.max(0,now-lastAir)*.001:dt;lastAir=now;
+   position();engine.render(dt,walk,changed,capture,elapsed);sampleRate(now,changed&&!capture);settled++;changed=false;
    if(capture)saveFrame();
   }
   requestAnimationFrame(loop)

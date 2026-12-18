@@ -79,9 +79,38 @@ export function leafTexture(T,flowering=false,resolution=1){
    g.lineTo(x+vx*.87,y+vy*.87);g.stroke()
   }
  }
+ // The fourth tile is reserved for conifers. Render short, tapering
+ // needles onto the branch once, before generating filtered mip levels.
+ function conifer(){
+  const pick=series(518312);
+  for(let i=-3;i<=3;i++){
+   const dx=i*61+pick(-12,12),dy=418-15*i*i+pick(-22,10),bow=pick(-18,18);
+   const x=t=>256+dx*t+4*t*(1-t)*bow;
+   const y=t=>26+dy*t;
+   twig(256,26,x(1),y(1),bow,4.8);
+   for(let j=0;j<24;j++){
+    const t=.05+.94*(j+pick(.24,.72))/24,sgn=j%2?1:-1;
+    const az=Math.atan2(dy,dx)+sgn*pick(.44,1.36);
+    const size=pick(63,128)*(1.24-.68*t);
+    const a=x(t),b=y(t),u=min(470,max(42,a+cos(az)*size)),v=min(469,max(78,b+sin(az)*size));
+    twig(a,b,u,v,0,2.8);
+    const tone=pick(.25,.63)+.099*t;
+    for(let k=0;k<31;k++){
+     const f=(k+pick(0,1))/31,sign=k%2===0?1:-1;
+     const px=a+(u-a)*f,py=b+(v-b)*f;
+     const theta=Math.atan2(v-b,u-a)+sign*pick(.35,1.31)*(1.23-.56*f);
+     const len=pick(11,30),tx=cos(theta),ty=sin(theta),w=pick(.94,2.5);
+     g.fillStyle=ink(tone+.11*f+pick(-.11,.16),.5+.3*tx,.5+.25*ty);
+     g.beginPath();g.moveTo(px-ty*w,py+tx*w);g.lineTo(px+tx*len,py+ty*len);
+     g.lineTo(px+ty*w,py-tx*w);g.fill()
+    }
+   }
+  }
+ }
  for(let j=0;j<4;j++){
   // Top row of the canvas maps to the higher V coordinates in WebGL.
   g.setTransform(resolution,0,0,-resolution,(j&1)*size*resolution,(j<2?1024:512)*resolution);
+  if(j===3&&!flowering){conifer();continue}
   const total=[7,7,6,9][j],dense=[7,7,7,9][j],wide=[.70,.65,.551,.77][j];
   for(let k=0;k<total;k++){
    const f=(k+.5)/total*2-1;
@@ -211,6 +240,7 @@ export function grove({plants,blender,emit,group,face,oval,tone,K}){
     const radial=[(root[0]-x)/radius,(root[1]-baseY)/length-.38,(root[2]-z)/radius];
     const open=min(1,hypot(...radial)*.89+max(0,radial[1])*.66);
     const nr=unit(add([cos(az)*.67,.28+.52*upD[1],sin(az)*.67],radial,.85));
+    if(leafKind===K.needles)variant=3;else if(variant===3)variant=0;
     const u=variant%2*129,v=floor(variant/2)*129;
     const a=sin(az*41.6)>0?u:u+126,b=u*2+126-a;
     const c0=tone(c,.64+.20*open),c1=tone(c,.968+.18*open);

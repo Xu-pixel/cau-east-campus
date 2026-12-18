@@ -59,7 +59,9 @@ fn develop(uv:vec2f,src:texture_2d<f32>,history:texture_2d<f32>,lin:sampler,px:v
   }
  }
  let taps=16./f32(count);
- let ao=exp(-light*mix(.155,.282,confidence)*agree*taps);
+ // Do not mistake gaps between nearby moving leaves for deep cavities.
+ let isolation=1.-smoothstep(.027,.29,(abs(left-right)+abs(top-bottom))/(z+.31));
+ let ao=exp(-light*mix(.155,.282,confidence)*agree*taps*mix(.48,1.,isolation));
  var color=centerVal.rgb*mix(.17,1.,ao)+bounce*(.0057*agree*taps);
  // Integrate single scattering only at low sun and toward the light.
  // The opaque depth limits every segment. The cached light-space depth
@@ -102,6 +104,15 @@ fn develop(uv:vec2f,src:texture_2d<f32>,history:texture_2d<f32>,lin:sampler,px:v
  }
  if(prev.w<=.0||any(prevUV<vec2f(0.))||any(prevUV>vec2f(1.))){weight=0.;}
  if(params.z<.5){previous=textureLoad(history,pix,0).rgb;weight=params.y;}
+ if(params.z< -.5){
+  // Moving silhouettes in a still shot must reject old foliage, without
+  // throwing away the accumulated detail of stationary stone and sky.
+  let change=abs(previous-color);
+  let reactive=max(smoothstep(.006,.062,diff/(.31+centerVal.w)),
+    smoothstep(.035,.22,max(change.r,max(change.g,change.b))));
+  weight=min(weight,mix(.95,.48,reactive));
+  previous=clamp(previous,lo-envelope,hi+envelope);
+ }
  let smoothColor=mix(color,min(previous,vec3f(62.)),weight);
  // Capture soft, short shutter streaks for a moving eye, rejecting depth discontinuities.
  if(params.z>.5&&speed>2.&&centerVal.w<750.){

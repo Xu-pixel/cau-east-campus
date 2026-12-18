@@ -58,7 +58,9 @@ fn radiance(p:vec3f,n0:vec3f,tint:vec4f,f:vec4f,st:vec2f,eye:vec3f,sun:vec3f,key
     pigment=mix(vec3f(.427,.133,.008),vec3f(.93,.567,.052),health);
     pigment*=vec3f(1.,.98+.143*ginkgo,.94+.37*ginkgo);
    }
-   let powder=select(.0,.77*smoothstep(-.41,.7,crown.y+.3*(clusterTone-.5)),frost);
+   // The exposed shelves hold snow. Undersides and some tips stay green.
+   let load=crown.y+1.44*(clusterTone-.5)+.87*(blade.r-.58);
+   let powder=select(.0,.977*smoothstep(.014,.53,load),fir&&frost);
    var al=mix(twig,pigment*shade,paper);
    al=mix(al,vec3f(.701,.769,.893),powder);
    let facing=dot(sun,leafN);
@@ -98,7 +100,7 @@ fn radiance(p:vec3f,n0:vec3f,tint:vec4f,f:vec4f,st:vec2f,eye:vec3f,sun:vec3f,key
  var edge=1.;
  var fill=vec3f(0.);
  var wet=0.;
- let live=climate.y>=2.;
+ let live=climate.y==2.;
  let region=p.x>77.&&p.x<171.&&p.z> -46.4&&p.z<41.;
  let panelColor=hash2(floor(axes/vec2f(1.8,3.16)));
  let hash=hash2(floor(axes/vec2f(3.22,3.11)));
@@ -247,10 +249,38 @@ fn radiance(p:vec3f,n0:vec3f,tint:vec4f,f:vec4f,st:vec2f,eye:vec3f,sun:vec3f,key
   wet=clamp(.22+weatherFilm+.91*smoothstep(.44,.63,t0.g*.73+t1.r*.27),0.,1.);
   albedo*=1.-.42*wet;rough=mix(rough,.148,wet);gloss+=wet*.17;
  }
- if(frost&&(plant||ng.y>.6||bed)&&!glazing){
-  let w=select(.712,select(1.,.237,street||walk||k==0),ng.y>.6);
-  let powder=select(smoothstep(.31,.561,t0.r*.6+t1.r*.4),.81,plant)*w;
-  albedo=mix(albedo,vec3f(.739,.806,.952),powder);relief*=1.-powder*.67;
+ if(frost&&!glazing){
+  // Cleared paving in Beijing, with meltwater and windrows at the edges.
+  // All masks stay in site metres, including the narrow melt line.
+  let clump=clamp(.49*t0.r+.39*t1.g+.12*fine.a,.0,1.);
+  let dust=clamp(.48*t1.r+.27*t0.g+.25*fine.r,.0,1.);
+  let lift=normalize(n0).y;
+  var powder=0.;
+  if(k==8){
+   powder=clamp(.98+.063*(clump-.5)-.035*(1.-occlusion),.83,1.);
+  }else if(k==7){
+   powder=.95*smoothstep(.19,.78,ng.y+.72*(dust-.45));
+  }else if(k==38){
+   powder=.89+.11*smoothstep(.02,.113,localH);
+  }else if(k==36||k==37){
+   powder=.85*smoothstep(.26,.69,dust+.4*(clump-.44));
+  }else if(k==16||k==35){
+   powder=.931*smoothstep(.26,.763,lift+.65*(clump-.45));
+  }else if(flatGround&&k!=13&&abs(localH)<.28){
+   let windrow=byEdge*.83-flow*.34+.80*(clump-.51)+.32*(dust-.54);
+   let slush=smoothstep(.14,.46,windrow);
+   powder=.921*smoothstep(.26,.63,windrow);
+   let damp=clamp(.28+.33*slush+.41*clump+.43*(t0.g-.44),.12,.92);
+   albedo*=vec3f(.8,.864,.92)*(1.-.41*damp);
+   wet=(.048+.166*damp)*(1.-powder);
+   rough=mix(rough,.435,damp);gloss+=.032*damp;
+  }else if(ng.y>.38&&k!=13&&k!=63&&k!=64){
+   powder=.951*smoothstep(.42,.89,ng.y+.68*(dust-.51))*smoothstep(.22,.485,clump);
+  }
+  let crust=vec3f(.776,.838,.929)*(.91+.159*clump+.097*(dust-.46));
+  albedo=mix(albedo,crust,powder);
+  relief=mix(relief,(t1.gb-.5)*.101+(fine.gb-.5)*.093,powder);
+  rough=mix(rough,.894,powder);gloss=mix(gloss,.018,powder);
  }
  if(m==2.){albedo=select(vec3f(.73,.71,.67),vec3f(.354,.372,.39),plant||glazing||flatGround);rough=.91;gloss=.018;}
  n=normalize(n+select(select(vec3f(relief,0.),vec3f(0.,relief.yx),dir.x>dir.z),vec3f(relief.x,0.,relief.y),top));
@@ -292,6 +322,7 @@ fn radiance(p:vec3f,n0:vec3f,tint:vec4f,f:vec4f,st:vec2f,eye:vec3f,sun:vec3f,key
    let city=vec3f(.27,.312,.369)*(.35+.329*h+.29*max(step(.91,trans),step(.89,strip)));
    var reflectance=mix(city*(ambient+.21*key),min(vec3f(4.),env),sil);
    reflectance*=.618+.382*smoothstep(-.23,.014,r.y);
+   if(frost&&wet>.0){reflectance=mix(.58*ambient,env,smoothstep(-.07,.39,r.y));}
    if(!capture){
     if((wet>.0||k==13)&&plane.x>.5){
       let q=waterVP*vec4f(p.x,plane.z,p.z,1.);

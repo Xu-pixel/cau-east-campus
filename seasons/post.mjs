@@ -82,7 +82,7 @@ export function postChain(renderer,hdr,cam,{lens,shared,exposure,look,sun,key,so
   resize(w,h){old.setSize(w,h);result.setSize(w,h);for(const {a,b,step} of levels){
     w=Math.max(2,Math.ceil(w/2));h=Math.max(2,Math.ceil(h/2));step.value.set(1/w,1/h);a.setSize(w,h);b.setSize(w,h)
   }},
-  prepare(cut,moving){
+  prepare(cut,moving,wind){
    if(cut){j=0;hold=0;previousEye.copy(cam.position)}
    if(moving)hold=0;
    eye.value.copy(cam.position);
@@ -96,7 +96,7 @@ export function postChain(renderer,hdr,cam,{lens,shared,exposure,look,sun,key,so
    now.multiplyMatrices(p,basis);it.value.copy(now).invert();
    if(cut)vp.value.copy(now);
    delta.value.copy(cam.position).sub(previousEye);
-   params.value.set(j%32,cut?0:moving?.807:hold/(hold+1),+moving,.5*Math.abs(p.elements[5])/px.value.y)
+   params.value.set(j%32,cut?0:moving?.807:hold/(hold+1),moving?1:wind?-1:0,.5*Math.abs(p.elements[5])/px.value.y)
   },
   render(dt,cut,moving,capture){
    prev.value=old.texture;fresh.value=result.texture;

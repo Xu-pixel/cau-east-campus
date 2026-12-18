@@ -1,6 +1,6 @@
 {
   "name": "cau-east-seasons",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -12,6 +12,8 @@
     "test:assets": "node --test scripts/assets.test.mjs",
     "test:scene": "node trees-check.mjs && node weather-test.mjs && node access-test.mjs",
     "build": "node seasons/build.mjs",
+    "test:nature": "node --test scripts/nature.test.mjs && node scripts/test-light.mjs seasons/东校区漫游·风与雪.html nature",
+    "bench:nature": "node scripts/bench-light.mjs nature 1600 900 auto . nature",
     "test:light": "node scripts/test-light.mjs",
     "bench:light": "node scripts/bench-light.mjs",
     "compare:light": "node scripts/compare-light.mjs",

@@ -5,7 +5,8 @@ import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
 
 const [file='seasons/东校区漫游·光影优化.html',comparison]=process.argv.slice(2);
-const out='seasons-check/light-ui/';
+const nature=process.argv[4]==='nature'||file.includes('风与雪');
+const out=nature?'seasons-check/nature-ui/':'seasons-check/light-ui/';
 mkdirSync(out,{recursive:true});
 const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'msedge',headless:true,
  args:['--force-high-performance-gpu','--use-angle=d3d11','--disable-background-networking']});
@@ -22,7 +23,7 @@ p.on('console',e=>{if(e.type()==='error')errors.push(e.text().slice(0,300))});
 p.on('request',r=>{if(/^https?:/.test(r.url()))errors.push(r.url().slice(0,300))});
 try{
  await p.context().setOffline(true);
- if(comparison){
+ if(comparison&&comparison!=='nature'){
   await goto(comparison);
   assert.equal(await p.locator('#gallery button').count(),11);
   await shot('comparison');
@@ -60,7 +61,8 @@ try{
   assert(await p.locator('#calendar').isHidden());
   console.log(id,await p.textContent('#sunLabel'))
  };
- await check(1,'06:23',2,0);
+ if(nature)await check(67,'08:25',2,0);
+ else await check(1,'06:23',2,0);
  assert.equal(await p.inputValue('#quality'),'auto');
  assert.deepEqual(await p.locator('#view').evaluate(c=>[c.width,c.height]),[2133,1200]);
  await p.keyboard.press('c');
@@ -78,10 +80,31 @@ try{
   await p.click('[data-moment="'+id+'"]');await wait(34);
   await check(id,time,y,w)
  }
+ if(nature){
+  await p.keyboard.press('l');
+  await p.click('[data-weather="3"]');
+  assert.equal(await p.getAttribute('[data-year="3"]','aria-pressed'),'true');
+  assert(await p.isDisabled('#wind'));
+  await p.click('[data-year="1"]');
+  assert.equal(await p.getAttribute('[data-weather="0"]','aria-pressed'),'true');
+  assert(await p.isEnabled('#wind'));
+  await p.locator('#wind').focus();await p.keyboard.press('Home');
+  assert.equal(await p.textContent('#windLevel'),'无风');
+  await p.keyboard.press('End');assert.equal(await p.textContent('#windLevel'),'150%');
+  await p.locator('#wind').evaluate(b=>{b.value=82;b.dispatchEvent(new Event('input'))});
+  await p.keyboard.press('Escape');
+  for(const [id,t,y,w] of [[68,'09:48',0,0],[58,'09:02',1,0],[42,'16:58',3,3],[67,'08:25',2,0]]){
+   await p.keyboard.press('l');
+   if(id===42)await shot('wind');
+   await p.click('[data-moment="'+(id===42?'snow':id)+'"]');await wait(32);
+   await check(id,t,y,w)
+  }
+  console.log('Wind controls, seasonal cover and nature cameras OK')
+ }
  await p.keyboard.press('c');
  const saved=p.waitForEvent('download',{timeout:90000});
  await p.click('#save4');
- const path=out+'twilight.png';
+ const path=out+(nature?'ginkgo.png':'twilight.png');
  await (await saved).saveAs(path);
  const bytes=readFileSync(path);
  assert.deepEqual([bytes.readUInt32BE(16),bytes.readUInt32BE(20)],[3840,2160]);

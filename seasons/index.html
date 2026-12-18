@@ -180,9 +180,9 @@ dd{margin:0;text-align:right;font-size:13px;color:var(--dim)}
 #calendar .sunSteps{display:flex;justify-content:space-between;margin:0 -4px}
 #calendar .sunSteps button{color:#ffffffca;font-size:12px;padding:1px 6px;min-height:27px}
 #calendar .sunSteps button:hover{color:#ffe4a8;background:#ffffff1a}
-#calendar #wearLevel{color:#ffdda2;font-variant-numeric:tabular-nums;margin-left:auto;font-size:13px;letter-spacing:.02em}
+#calendar #wearLevel,#calendar #windLevel{color:#ffdda2;font-variant-numeric:tabular-nums;margin-left:auto;font-size:13px;letter-spacing:.02em}
 #calendar .surfaceScale{display:flex;gap:11px;align-items:center;font-size:11px;color:#dae3e9d1}
-#calendar #wear{margin:0;width:1px;flex:1;min-width:54px;height:21px;accent-color:#ffdea2;cursor:pointer}
+#calendar #wear,#calendar #wind{margin:0;width:1px;flex:1;min-width:54px;height:21px;accent-color:#ffdea2;cursor:pointer}
 #calendar .foot{margin-top:15px;padding-top:12px;border-top:1px solid #ffffff21;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#dfe2e6d9}
 #calendar .foot label{display:flex;align-items:center;gap:5px;cursor:pointer}
 #calendar .foot button,#openSky{color:#ffdda2}
@@ -218,6 +218,8 @@ dd{margin:0;text-align:right;font-size:13px;color:var(--dim)}
   <div class="switcher" role="group" aria-label="天气">
    <button data-weather="0">晴朗</button><button data-weather="1">阴天</button><button data-weather="2">雨后</button><button data-weather="3">积雪</button>
   </div>
+  <div class="sectionHead"><label for="wind">风力</label><output id="windLevel" for="wind">82%</output></div>
+  <div class="surfaceScale"><span>无风</span><input type="range" id="wind" min="0" max="150" value="82" step="1" aria-label="风力"><span>劲风</span></div>
   <div class="sectionHead">光影机位</div>
   <div id="moments" class="switcher" role="group" aria-label="跳转机位并同步光影"></div>
   <div class="sectionHead"><label for="wear">使用痕迹</label><output id="wearLevel" for="wear">100%</output></div>
