@@ -1,0 +1,109 @@
+import * as T from 'three/webgpu';
+import {Fn,wgslFn,vec2,vec3,vec4,uniform,texture,sampler,screenUV,float,mix,max,min,exp2,smoothstep,fract,sin,abs,dot,select} from 'three/tsl';
+import temporalSource from './temporal.wgsl';
+function target(){return new T.RenderTarget(4,4,{type:T.HalfFloatType,depthBuffer:false})}
+function quad(node){
+ const m=new T.NodeMaterial();
+ m.depthTest=m.depthWrite=m.toneMapped=false;m.fragmentNode=node;return new T.QuadMesh(m);
+}
+const develop=wgslFn(temporalSource);
+// Work in linear light. Each octave has an independent horizontal and vertical lobe.
+const diffuse=Fn(([map,step,cut])=>{
+ const uv=screenUV;
+ const c=map.sample(uv).rgb.mul(.227027).toVar();
+ for(let [f,w] of [[1.384615,.316216],[3.230769,.070270]]){
+  const d=step.mul(f);
+  c.addAssign(map.sample(uv.add(d)).rgb.add(map.sample(uv.sub(d)).rgb).mul(w))
+ }
+ const peak=max(c.r,max(c.g,c.b));
+ const a=smoothstep(cut.mul(.164),cut.add(.00001),peak);
+ return vec4(min(vec3(7.4),c).mul(a),1)
+});
+const film=Fn(([rgb])=>{
+ // Hue-linear highlight rolloff and a small shoulder desaturation.
+ const u=max(vec3(0),rgb.sub(.003)).toVar();
+ const y=dot(u,vec3(.2126,.7152,.0722));
+ const channel=u.mul(u.mul(2.51).add(.03)).div(u.mul(u.mul(2.43).add(.59)).add(.14));
+ const simple=u.div(y.add(.195)).mul(.66);
+ const c=mix(channel,simple,float(.076).mul(smoothstep(.07,1.4,y))).clamp(.0,1.).toVar();
+ const l=dot(c,vec3(.25,.65,.10));
+ c.assign(mix(vec3(l),c,float(1.047).sub(smoothstep(.56,1.,l).mul(.106))));
+ return max(c,vec3(0.))
+});
+export function postChain(renderer,hdr,cam,{lens,shared,exposure,look}){
+ let old=target(),result=target();
+ const tex=texture(hdr.texture),prev=texture(old.texture),fresh=texture(result.texture);
+ const it=uniform(new T.Matrix4()),vp=uniform(new T.Matrix4()),delta=uniform(new T.Vector3()),params=uniform(new T.Vector4());
+ const previousEye=new T.Vector3(),now=new T.Matrix4(),basis=new T.Matrix4();
+ const px=shared.px;
+ const clip=uniform(new T.Vector4());
+ const temporal=quad(develop(screenUV,tex,prev,sampler(tex),px,it,vp,delta,params,texture(hdr.depthTexture),clip));
+ const levels=[];
+ for(let j=0;j<4;j++){
+  const a=target(),b=target(),step=uniform(new T.Vector2());
+  const src=j?levels.at(-1).output:fresh;
+  const h=quad(diffuse(src,vec2(step.x,0),float(j?0:.92)));
+  const v=quad(diffuse(texture(a.texture),vec2(0,step.y),float(0)));
+  levels.push({a,b,h,v,step,output:texture(b.texture)})
+ }
+ const ev=uniform(0),noise=uniform(.6),strength=uniform(.63),tick=uniform(0),vignette=uniform(.7),focus=uniform(0);
+ const composite=quad(Fn(()=>{
+   const st=screenUV,ref=fresh.sample(st).toVar(),base=ref.rgb.toVar();
+   const inner=st.sub(.5);
+   const far=smoothstep(45,210,ref.a);
+   const coc=abs(float(1).div(max(.1,ref.a)).sub(1/23)).mul(4.8).min(2.24).mul(focus);
+   const near=vec3(0).toVar(),field=vec3(0).toVar();
+   for(let [x,y] of [[1,0],[-1,0],[0,1],[0,-1]]){
+    const d=vec2(x,y).mul(px);
+    near.addAssign(fresh.sample(st.add(d)).rgb.mul(.25));
+    field.addAssign(fresh.sample(st.add(d.mul(coc))).rgb.mul(.25))
+   }
+   const detail=base.sub(near).clamp(-.083,.083);
+   base.assign(mix(base,field,coc.mul(.4).min(.74)).add(detail.mul(float(.356).sub(far.mul(.21)))));
+   const bloom=vec3(0).toVar();
+   levels.forEach(({output},j)=>bloom.addAssign(output.sample(st).rgb.mul([.32,.29,.23,.16][j])));
+   base.addAssign(bloom.mul(strength).mul(mix(.086,.192,look.w)).mul(vec3(1.05,1,.94)));
+   const radius=dot(inner,inner);
+   const v=float(1).sub(smoothstep(.01,.578,radius).mul(vignette).mul(.448));
+   const lum=dot(base,vec3(.2126,.7152,.0722));
+   const low=float(1).sub(smoothstep(.02,.27,lum));
+   const split=mix(vec3(1.018,1.,.973),vec3(.939,1.008,1.073),low);
+   const c=film(base.mul(split).mul(ev.exp2()).mul(exposure).mul(v).mul(mix(.622,.862,look.w))).toVar();
+   const grain=fract(sin(dot(st.div(px),vec2(91.17,183.61)).add(tick)).mul(17325.23)).sub(.5).mul(noise);
+   c.addAssign(grain.mul(c.mul(c.oneMinus()).add(.052)).mul(.024));
+   return vec4(c.clamp(0,1),1)
+ })());
+ function draw(q,rt){renderer.setRenderTarget(rt);q.render(renderer)}
+ let j=0,hold=0;
+ const halton=(n,b)=>{let r=0,f=1/b;while(n>0){r+=(n%b)*f;n=Math.floor(n/b);f/=b}return r-.5};
+ return {
+  resize(w,h){old.setSize(w,h);result.setSize(w,h);for(const {a,b,step} of levels){
+    w=Math.max(2,Math.ceil(w/2));h=Math.max(2,Math.ceil(h/2));step.value.set(1/w,1/h);a.setSize(w,h);b.setSize(w,h)
+  }},
+  prepare(cut,moving){
+   if(cut){j=0;hold=0;previousEye.copy(cam.position)}
+   if(moving)hold=0;
+   const p=cam.projectionMatrix;
+   p.elements[8]+=2*halton(j%32+1,2)*px.value.x;
+   p.elements[9]+=2*halton(j%32+1,3)*px.value.y;
+   // The principal point follows both the off-axis lens and subpixel jitter.
+   clip.value.set(cam.near,cam.far,p.elements[8],p.elements[9]);
+   cam.projectionMatrixInverse.copy(p).invert();
+   basis.copy(cam.matrixWorldInverse).setPosition(0,0,0);
+   now.multiplyMatrices(p,basis);it.value.copy(now).invert();
+   if(cut)vp.value.copy(now);
+   delta.value.copy(cam.position).sub(previousEye);
+   params.value.set(j%32,cut?0:moving?.807:hold/(hold+1),+moving,.5*Math.abs(p.elements[5])/px.value.y)
+  },
+  render(dt,cut,moving,capture){
+   prev.value=old.texture;fresh.value=result.texture;
+   ev.value=lens.ev;noise.value=lens.grain;strength.value=lens.bloom??.67;
+   focus.value=lens.falloff??.22;vignette.value=lens.vignette??.73;tick.value=(j%53)*.721;
+   draw(temporal,result);
+   for(const {h,v,a,b} of levels){draw(h,a);draw(v,b)}
+   draw(composite,null);
+   previousEye.copy(cam.position);vp.value.copy(now);j++;hold=Math.min(32,hold+1);
+   [old,result]=[result,old]
+  }
+ }
+}

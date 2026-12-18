@@ -1,0 +1,140 @@
+import {SX,ZAt} from './survey.mjs';
+import {altitude,planeGrid,sampleKey} from './relief.mjs';
+import {omitted,chunks} from './generated/roadMesh.mjs';
+const {min,max,abs,floor,fround}=Math;
+const {ax,az,table}=planeGrid();
+// Cut every road triangle and overlapping stripe on exactly the same creases.
+// Adjacent paved areas and grass are cut here too, even for tall orthographic
+// views. No deformation or road lookup is performed in the render loop.
+function divide(parts,nx,nz,c){
+ const count=parts.length;
+ for(let k=0;k<count;k++){
+  const poly=parts[k],d=poly.map(p=>nx*p[0]+nz*p[2]-c);
+  if(Math.min(...d)>-1e-6||Math.max(...d)<1e-6)continue;
+  const a=[],b=[];
+  for(let j=0;j<poly.length;j++){
+   const i=(j+1)%poly.length,p=poly[j],q=poly[i],l=d[j],r=d[i];
+   if(l<=1e-9)a.push(p);
+   if(l>=-1e-9)b.push(p);
+   if((l< -1e-9&&r>1e-9)||(l>1e-9&&r< -1e-9)){
+    const t=l/(l-r),v=[p[0]+t*(q[0]-p[0]),p[1]+t*(q[1]-p[1]),p[2]+t*(q[2]-p[2])];
+    a.push(v);b.push(v)
+   }
+  }
+  if(a.length>=3&&b.length>=3){parts[k]=a;parts.push(b)}
+ }
+}
+function cell(axis,x){let j=0;while(j+2<axis.length&&x>axis[j+1])j++;return j}
+export function installGrade({blender,raw}){
+ const extra=[],grid=new Map(),dropped=new Set();
+ const key=(i,j)=>i+j*4096;
+ let cnt=0;
+ function index(a,b,c,kind){
+  if(blender)return;
+  const x=a[0],z=a[2],dx=b[0]-x,dz=b[2]-z,ux=c[0]-x,uz=c[2]-z;
+  const det=dx*uz-dz*ux;if(abs(det)<1e-7)return;
+  const row=[x,z,a[1],uz/det,-ux/det,-dz/det,dx/det,b[1]-a[1],c[1]-a[1],kind];
+  const r=floor(max(x,b[0],c[0])/6),s=floor(max(z,b[2],c[2])/6);
+  for(let j=floor(min(z,b[2],c[2])/6);j<=s;j++)
+   for(let i=floor(min(x,b[0],c[0])/6);i<=r;i++){
+    const id=key(i,j);
+    if(!grid.has(id))grid.set(id,[]);
+    grid.get(id).push(row)
+   }
+  cnt++
+ }
+ function query(x,z,surface){
+  const a=grid.get(key(floor(x/6),floor(z/6)));let y=-Infinity,k=-1;
+  if(a)for(let i=0;i<a.length;i++){
+   const t=a[i],u=x-t[0],v=z-t[1],m=u*t[3]+v*t[4],n=u*t[5]+v*t[6];
+   if(m>=-.000003&&n>=-.000003&&m+n<=1.000003){
+    const q=t[2]+m*t[7]+n*t[8];if(q>y){y=q;k=t[9]}
+   }
+  }
+  return surface?k:y
+ }
+ const sample=(x,z)=>query(x,z,false),material=(x,z)=>query(x,z,true);
+ // Extract only broad, horizontal source panels. Small thresholds, covers and
+ // vertical details remain in their own material groups.
+ function reserve(name,c,k,a,b,d,e){
+  if(a[1]>.081||a[1]<-.255||abs(b[1]-a[1])>.00009||abs(d[1]-a[1])>.00009||(e&&abs(e[1]-a[1])>.00009))return false;
+  if(k!==4&&k!==1&&k!==0&&k!==5&&k!==8&&k!==14&&k!==23&&k!==29&&k!==42)return false;
+  if(name.startsWith('11 ')||name.startsWith('15 ')||name.startsWith('14 ')||name.startsWith('23 ')||name.startsWith('24 ')||name.startsWith('12 体育馆/西立面 · 金属五环'))return false;
+  if(max(abs(b[0]-a[0]),abs(d[0]-a[0]),abs(b[2]-a[2]),abs(d[2]-a[2]))<.16)return false;
+  const points=(e?[a,b,d,e]:[a,b,d]).map(p=>{
+   const x=fround(p[0]),z=fround(p[2]);
+   return [fround(SX(x)),fround(p[1]),fround(ZAt(x,z))]
+  });
+  const id=sampleKey(points.flat(),0,points.length,k);
+  if(omitted.has(id)){dropped.add(id);return true}
+  const size=max(...points.map(p=>max(abs(p[0]-points[0][0]),abs(p[2]-points[0][2]))));
+  if(size<2.4||name.startsWith('25 校园/简化建筑')||name.startsWith('25 校园/南区与东区楼体'))return false;
+  // Do not turn an underside of a plinth into a walking surface.
+  if((points[1][0]-points[0][0])*(points[2][2]-points[0][2])>(points[1][2]-points[0][2])*(points[2][0]-points[0][0]))return false;
+  extra.push([c,k,points]);return true
+ }
+ function finish(face,group){
+  function draw(c,k,points,walk){
+   let x=1e8,z=1e8,r=-1e8,s=-1e8;
+   for(const p of points){x=min(x,p[0]);r=max(r,p[0]);z=min(z,p[2]);s=max(s,p[2])}
+   const pieces=[points];
+   for(const u of ax)if(u>x+.00001&&u<r-.00001)divide(pieces,1,0,u);
+   for(const v of az)if(v>z+.00001&&v<s-.00001)divide(pieces,0,1,v);
+   for(const poly of pieces){
+    let u=0,v=0;for(const p of poly){u+=p[0];v+=p[2]}
+    const i=cell(ax,u/poly.length),j=cell(az,v/poly.length),out=[poly];
+    if(abs(table[j][i]+table[j+1][i+1]-table[j][i+1]-table[j+1][i])>1e-7){
+     const a=az[j+1]-az[j],b=ax[i+1]-ax[i];
+     divide(out,a,b,ax[i+1]*a+az[j]*b)
+    }
+    for(const patch of out){
+     const p=patch.map(([x,y,z])=>[x,y+altitude(x,z),z]);
+     for(let j=1;j<p.length-1;j++){
+      const a=p[0],b=p[j],d=p[j+1];
+      const X=b[0]-a[0],Y=b[1]-a[1],Z=b[2]-a[2],U=d[0]-a[0],V=d[1]-a[1],W=d[2]-a[2];
+      if(max(abs(X*W-Z*U),abs(X*V-Y*U),abs(Y*W-Z*V))<.0000003)continue;
+      face(c,k,a,b,d);
+      if(walk)index(a,b,d,k)
+     }
+    }
+   }
+  }
+  group('29 地形/场地、草坪和铺地',false);
+  for(let [c,k,v] of extra)draw(c,k,v,k!==8);
+  extra.length=0;
+  for(const name in chunks){
+   group('29 地形/'+name,false);
+   const bytes=Uint8Array.from(atob(chunks[name]),x=>x.charCodeAt(0)),d=new DataView(bytes.buffer);
+   const walk=!['步道侧壁','车道路缘立面','行人过街带','黄色缘石','车道边线','中心虚线'].includes(name);
+   let pos=0;
+   while(pos<bytes.length){
+    const c=d.getUint32(pos,true),k=d.getUint8(pos+4),n=d.getUint8(pos+5),p=[];
+    pos+=6;
+    for(let i=0;i<n;i++){
+      p.push([d.getInt32(pos,true)*1e-4,d.getInt16(pos+4,true)*1e-4,d.getInt32(pos+6,true)*1e-4]);pos+=10
+    }
+    draw(c,k,p,walk&&k!==8)
+   }
+  }
+  return {sample,material,triangles:cnt,recut:dropped.size,missing:[...omitted].filter(id=>!dropped.has(id))}
+ }
+ function lift(b){
+  const p=b.position,name=b.name;
+  if(name.startsWith('29 地形'))return b;
+  let h=NaN;
+  if(name.startsWith('11 ')&&!name.includes('院前')||name.includes('三号公寓 · '))h=.34;
+  if(name.startsWith('12 体育馆/'))h=0;
+  if(name.startsWith('25 校园/单栋')){
+   const v=name.split('@')[1].split(',');h=altitude(+v[0],+v[1])
+  }
+  const ride=name==='15 交通/校道车辆'||name.includes('南停靠车辆');
+  if(Number.isFinite(h)){
+   if(h)for(let i=1;i<p.length;i+=3)p[i]+=h
+  }else for(let i=0;i<p.length;i+=3){
+    const x=p[i],z=p[i+2];
+    p[i+1]+=altitude(x,z)+(ride?name.includes('南停靠')?-.084:x>-65?-.034:0:0)
+  }
+  return b
+ }
+ return {reserve,lift,finish}
+}

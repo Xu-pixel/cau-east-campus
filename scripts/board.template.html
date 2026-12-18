@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>东校区漫游 · 协作地图</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f5f4ef,#172420);--paper:light-dark(#fffefa,#1e302b);--ink:light-dark(#17352d,#edf4ec);--note:light-dark(#50655e,#b3c9be);--line:light-dark(#d6dfd7,#3b514a);--brand:light-dark(#006350,#89dac2);--soft:light-dark(#ebf4ed,#203e34);--accent:light-dark(#a3441f,#f8bf85);--land:light-dark(#d6e3d2,#344c3d);--park:light-dark(#aecbaa,#44674c);--water:light-dark(#99cdd4,#386578);--pave:light-dark(#e9eadf,#47574c);--road:light-dark(#fffefa,#718779);--wall:light-dark(#bd9c80,#976f5d);--block:light-dark(#cbb89d,#827566);--track:light-dark(#c78f75,#945946);font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif}
+*{box-sizing:border-box}body,h1,h2,p{margin:0}body{background:var(--bg);color:var(--ink)}
+button,select{font:inherit;color:inherit;cursor:pointer}button{border:0;background:none}
+button:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+header,.row,nav,.overview{display:flex;align-items:center;gap:12px}header{padding:18px 3%;border-bottom:1px solid var(--line);background:var(--paper)}
+.mark{width:37px;color:var(--brand)}h1{font-size:21px;font-weight:650;letter-spacing:.03em}
+.version{font:600 12px ui-monospace,monospace;background:var(--soft);color:var(--brand);padding:5px 9px;border-radius:5px}
+.overview{margin-left:auto;color:var(--note);font-size:13px}.overview b{color:var(--ink);font:600 18px system-ui}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(370px,37%);max-width:1750px;margin:0 auto;height:calc(100dvh - 75px);min-height:620px}
+figure{display:flex;flex-direction:column;position:relative;margin:0;min-width:0}
+nav{padding:15px 5%;gap:5px;z-index:1}nav button,#clear{border:1px solid var(--line);border-radius:7px;padding:6px 15px;font-size:13px;background:var(--paper)}nav button[aria-pressed=true],#clear:hover{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.compass{margin-left:auto;font:bold 13px ui-monospace,monospace;color:var(--note)}
+#map{position:relative;flex:1;min-height:0;overflow:hidden}
+#map svg{display:block;position:absolute;inset:0;width:100%;height:100%}
+.pin{position:absolute;transform:translate(-50%,-50%);background:var(--paper);color:var(--ink);border-radius:5px;box-shadow:0 1px 4px #102f2c40;font-size:12px;font-weight:600;white-space:nowrap;padding:4px 7px;line-height:1.5}
+.pin:before{content:"";display:inline-block;vertical-align:2px;background:var(--brand);border-radius:50%;width:6px;height:6px;margin-right:5px}
+.pin:hover,.pin[aria-pressed=true]{background:var(--ink);color:var(--paper);z-index:3}
+.pin[aria-pressed=true]:before{background:var(--paper);border-radius:0;transform:rotate(45deg)}
+.pin.small{width:17px;height:17px;line-height:12px;padding:0;border-radius:50%}.pin.small:before{margin:0;vertical-align:0}
+figcaption{display:flex;align-items:center;gap:12px;padding:14px 5% 19px;font-size:12px;color:var(--note)}
+#scale{flex-shrink:0;display:block;min-width:30px;border:solid currentColor;border-width:0 1px 2px;line-height:16px;text-align:center;font-size:11px;font-variant-numeric:tabular-nums}
+aside{display:flex;flex-direction:column;min-height:0;background:var(--paper);border-left:1px solid var(--line)}
+#head{padding:20px 24px 14px;border-bottom:1px solid var(--line)}
+h2{font-size:18px;line-height:1.4}#head .row{justify-content:space-between;flex-wrap:wrap}#clear{padding:4px 10px;color:var(--brand)}
+#head p{font-size:13px;color:var(--note);margin-top:7px}
+#list{overflow:auto;padding:0 24px 20px;scrollbar-width:thin}
+.group{margin-top:21px;font-weight:600;letter-spacing:.08em;font-size:12px;color:var(--note);padding-bottom:8px}
+details{border-top:1px solid var(--line)}
+summary{font-size:14px;list-style:none;cursor:pointer;display:grid;align-items:center;grid-template-columns:61px 1fr 26px 12px;gap:7px;padding:13px 0;line-height:1.5}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"+";font-size:17px;color:var(--note)}details[open] summary:after{content:"−"}
+details[open] summary{color:var(--brand);font-weight:650}
+code,.id,.prio{font:12px/1.6 ui-monospace,Consolas,monospace}.id{color:var(--note)}
+.prio{font-weight:bold;color:var(--note)}.P0{color:var(--accent)}.done{color:var(--brand)}
+.detail{font-size:14px;line-height:1.7;padding:0 0 17px 0}.detail p{margin-bottom:9px}
+.check{padding:9px 12px;background:var(--soft);border-left:3px solid var(--brand);border-radius:0 5px 5px 0}
+.meta{font-size:12px;color:var(--note)}code{display:inline-block;margin:4px 6px 0 0;padding:1px 5px;background:var(--bg);border-radius:4px;overflow-wrap:anywhere;max-width:100%}
+@media(max-width:880px){main{grid-template-columns:1fr;min-height:0;height:auto}figure{height:clamp(390px,104vw,720px)}#list{overflow:visible}aside{border-left:none;border-top:1px solid var(--line)}header{padding:13px 5%;flex-wrap:wrap;gap:8px}h1{font-size:18px}.overview{font-size:12px;gap:8px}.overview b{font-size:14px}#head,#list{padding-inline:5%}.pin{font-size:11px;padding:3px 5px}figcaption{padding-block:8px 12px;font-size:11px}}
+@media(max-width:530px){.overview{width:100%;margin:0;justify-content:space-between}.mark{width:29px}.version{margin-left:auto}nav{padding-block:10px}.row{gap:6px}summary{font-size:13px;grid-template-columns:55px 1fr 22px 12px}}
+</style>
+<header>
+<svg class="mark" viewBox="0 0 42 42" aria-hidden="true"><path fill="currentColor" d="M2 4h38v34H26V24H16v14H2z"/><path stroke="var(--paper)" stroke-width="2" d="M7 4v34M12 4v34M17 4v15M22 4v15M27 4v15M32 4v34M37 4v34"/></svg>
+<h1>东校区漫游 · 协作地图</h1><span class="version"></span>
+<div class="overview" id="totals"></div>
+</header>
+<main>
+<figure>
+<nav aria-label="地图范围"><button id="campus" aria-pressed="true">主校区</button><button id="north" aria-pressed="false">北区</button><span class="compass">↑ N</span></nav>
+<div id="map"></div>
+<figcaption><span id="scale"></span>依据漫游模型的道路与建筑轮廓绘制，位置为估算值。</figcaption>
+</figure>
+<aside>
+<div id="head"><div class="row"><h2 id="title" aria-live="polite"></h2><button id="clear">全部任务</button></div><p id="hint"></p></div>
+<div id="list"></div>
+</aside>
+</main>
+<script>
+const m=/*MODEL*/;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const tasks=m.tasks, open=tasks.filter(t=>!t.done);
+document.querySelector('.version').textContent='TODO '+m.version;
+$('totals').innerHTML=[['待完成',open.length],['优先 P0',open.filter(t=>t.p==='P0').length],['已验收',tasks.length-open.length]].map(([s,n])=>'<span>'+s+' <b>'+n+'</b></span>').join('');
+let area='campus', pin='', focus='图书馆', active='LIB-01';
+const svg='<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="东校区建筑与道路">';
+const rect=([x,z,r,b],c,rx=0)=>'<rect x="'+x+'" y="'+z+'" width="'+(r-x)+'" height="'+(b-z)+'" rx="'+rx+'" fill="var(--'+c+')"/>';
+const line=(ps,c,w)=>'<polyline points="'+ps.join(' ')+'" stroke="var(--'+c+')" stroke-width="'+w+'" fill="none" stroke-linejoin="round" stroke-linecap="round"/>';
+const base=[m.center,m.upper].map(p=>'<polygon points="'+p.join(' ')+'" fill="var(--land)"/>').join('')+line(m.river,'water',18)+
+m.pads.map(p=>rect(p,'pave')).join('')+m.parks.concat(m.courts).map(p=>rect(p,'park')).join('')+
+m.ways.map(r=>line(r.points,r.kind==='street'?'line':'road',r.width)).join('')+
+m.buildings.map(p=>rect(p,p[4]===3?'block':'wall')).join('')+
+m.track.map((p,i)=>rect(p,i?'park':'track',(p[2]-p[0])/2)).join('');
+const zone=z=>z< -305?'north':'campus';
+function selected(){
+  document.querySelectorAll('.pin').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.place===focus)));
+}
+function draw(){
+  const map=$('map'), w=map.clientWidth, h=map.clientHeight;
+  const [cx,cz,dx,dz]=area==='campus'?[-92,71,935,790]:[-207,-507,470,570];
+  const s=Math.min(w/dx,h/dz);
+  $('north').setAttribute('aria-pressed',String(area==='north'));
+  $('campus').setAttribute('aria-pressed',String(area==='campus'));
+  $('scale').textContent='100 m';$('scale').style.width=(s*100)+'px';
+  map.innerHTML=svg.replace('role=', 'viewBox="'+[cx-w/(2*s),cz-h/(2*s),w/s,h/s].join(' ')+'" role=')+base+'</svg>';
+  const used=[], visible=m.pins.filter(p=>zone(p[2])===area);
+  for(const [name,x,z] of visible.sort((a,b)=>(b[0]===focus)-(a[0]===focus))){
+    const b=document.createElement('button');
+    b.type='button';b.className='pin';b.textContent=name;b.dataset.place=name;b.setAttribute('aria-label',name);
+    map.append(b);
+    const tx=(x-cx)*s+w/2,ty=(z-cz)*s+h/2;
+    function place(dx=0,dy=0){
+      const a=b.offsetWidth/2, d=b.offsetHeight/2;
+      const left=Math.max(a+2,Math.min(w-a-2,tx+dx*a)),top=Math.max(d+2,Math.min(h-d-2,ty+dy*d));
+      if(!b.classList.contains('small')){
+        if(visible.some(([n,u,v])=>n!==name&&Math.abs((u-cx)*s+w/2-left)<a+10&&Math.abs((v-cz)*s+h/2-top)<d+10))return false;
+        if(used.some(([X,Y,A,D])=>Math.abs(X-left)<A+a+2&&Math.abs(Y-top)<D+d+2))return false;
+      }
+      b.style.left=left+'px';b.style.top=top+'px';used.push([left,top,a,d]);return true;
+    }
+    if(!place()&&!place(.52,0)&&!place(-.52,0)&&!place(0,-.5)&&!place(0,.5)){
+      b.classList.add('small');b.textContent='';b.title=name;place()
+    }
+    b.onclick=()=>{pin=name;focus=name;active=tasks.find(t=>t.pin===pin).id;list();selected()};
+  }
+  selected()
+}
+function list(){
+  const rows=tasks.filter(t=>!pin||t.pin===pin);
+  $('title').textContent=(pin||'全部任务')+' · '+rows.length;
+  $('clear').hidden=!pin;
+  $('hint').textContent=pin?'按 C 选择机位，在任务清单中认领。':'点选地点查看分工，展开任务可定位到地图。';
+  let html='',group='';
+  for(const t of rows){
+    if(group!==t.group){group=t.group;html+='<div class="group">'+esc(group)+'</div>'}
+    html+='<details data-id="'+t.id+'" '+(active===t.id?'open':'')+'><summary><span class="id">'+t.id+'</span>'+esc(t.name)+'<span class="prio '+(t.done?'done':t.p)+'">'+(t.done?'✓':t.p)+'</span></summary><div class="detail">'+
+    '<p class="meta">'+[t.owner,t.pin,t.camera,t.dep].filter(Boolean).map(esc).join(' · ')+'</p><p>'+esc(t.work)+'</p><p class="check"><strong>验收</strong> '+esc(t.check)+'</p>'+t.source.map(f=>'<code>'+esc(f)+'</code>').join('')+'</div></details>';
+  }
+  $('list').innerHTML=html;
+  const all=[...$('list').querySelectorAll('details')];
+  for(const d of all)d.ontoggle=()=>{
+    if(!d.open||d.dataset.id===active||!d.isConnected)return;
+    active=d.dataset.id;
+    for(const other of all)if(other!==d)other.open=false;
+    focus=tasks.find(t=>t.id===active).pin;
+    const location=m.pins.find(p=>p[0]===focus);
+    if(location)area=zone(location[2]);
+    draw();
+    if(innerWidth>880)requestAnimationFrame(()=>d.scrollIntoView({block:'nearest'}));
+  };
+  $('list').scrollTop=0;
+}
+function reset(next){area=next;focus='';pin='';active='';draw();list()}
+$('clear').onclick=()=>reset(area);
+$('campus').onclick=()=>reset('campus');
+$('north').onclick=()=>reset('north');
+list();new ResizeObserver(draw).observe($('map'));
+</script>
+</html>

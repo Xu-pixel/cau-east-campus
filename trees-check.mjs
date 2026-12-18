@@ -1,0 +1,20 @@
+import {build,K} from './grade/site.mjs';
+import {navigation} from './grade/nav.mjs';
+import assert from 'node:assert/strict';
+const counts=new Map();
+const d=build({emit:({name,color})=>{
+ if(!name.startsWith('14 '))return;
+ for(let i=3;i<color.length;i+=4)counts.set(color[i],(counts.get(color[i])||0)+1);
+}});
+assert(!counts.get(K.blossom));
+for(const k of [K.leaf,K.ginkgo,K.needles])assert(counts.get(k)>0);
+const crowns=d.plants.filter(t=>t[4]===3).map(t=>t[0]);
+assert.deepEqual(crowns,[-88.36,-99.77]);
+const lost=(x,z)=>Math.hypot(x+77.38,z-4.68)<.46;
+assert(!d.plants.some(([x,z])=>lost(x,z)));
+assert(!d.obstacles.some(([x,z,X,Z])=>lost((x+X)/2,(z+Z)/2)&&X-x<.65&&Z-z<.65));
+const nav=navigation(d);
+assert(nav.open(11.69,56.65));
+const route=nav.route([11.69,56.65],[13.52,70.12]);
+assert(route.length);
+console.log('Foliage meshes, planting and stairs approach OK',d.plants.length,counts.get(K.ginkgo),counts.get(K.needles));

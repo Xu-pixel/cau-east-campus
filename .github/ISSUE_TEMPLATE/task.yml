@@ -1,0 +1,30 @@
+name: 认领或提出任务
+description: 记录校园区域、代码边界和可复测的结果
+title: "[任务编号] 地点或系统"
+body:
+  - type: input
+    id: task
+    attributes:
+      label: 清单版本与任务编号
+      placeholder: "v1 · EDU-01"
+    validations:
+      required: true
+  - type: textarea
+    id: work
+    attributes:
+      label: 改动范围与交界
+      description: 写明楼栋、道路、涉及文件和需要配合的任务。
+    validations:
+      required: true
+  - type: textarea
+    id: verification
+    attributes:
+      label: 复查方式
+      description: 写明机位、季节、时分、天气和预期结果。补充哪些尺寸仍为估计。
+    validations:
+      required: true
+  - type: textarea
+    id: assets
+    attributes:
+      label: 素材与依据
+      description: 可填已获授权的版本化链接和 SHA-256。请勿附上凭证或私人照片。
