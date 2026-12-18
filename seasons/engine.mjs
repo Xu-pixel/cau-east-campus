@@ -8,11 +8,7 @@ import {curbSnow} from './drifts.mjs';
 import {canopy,sway} from './canopy.mjs';
 import {undergrowth,boxwood} from './planting.mjs';
 import {presets,skyRig} from './daylight.mjs';
-import grassColor from './assets/grass_ground_diff_4k.jpg';
-import grassNormal from './assets/grass_ground_nor_gl_2k.jpg';
-import crackedFile from './assets/asphalt_02_diff_1k.jpg';
-import dayFile from './assets/kloofendal_48d_partly_cloudy_puresky_2k.hdr';
-import duskFile from './assets/qwantani_sunset_puresky_1k.hdr';
+import {resources} from './resources.ts';
 import {build,K} from '../grade/site.mjs';
 import {campusMeshes,viewFilter} from '../grade/visibility.mjs';
 import {winterPlantTexture} from '../grade/winterBotany.mjs';
@@ -25,6 +21,7 @@ import weathering from './wear.wgsl';
 import {useFields,fallenLeaves,roadInlets} from './wear.mjs';
 const lightingSource=radiance.replace('// @wear',weathering);
 import {postChain} from './post.mjs';
+import {CampusCamera,reverseDepth,drawPerspective} from './depth.mjs';
 const {Fn,vec3,vec4,uniform,attribute,texture,uv,cameraPosition,positionWorld,normalLocal,select,mix,If,float,normalize,sampler,wgslFn}=N;
 const v=(...a)=>new T.Vector3(...a);
 const label=document.getElementById('status');
@@ -63,6 +60,7 @@ export function recommendedQuality(){
 }
 export async function init(canvas,quality='fine'){
  if(!navigator.gpu)throw Error('这里没有可用的 WebGPU。请用开启图形加速的 Edge 或 Chrome 打开，或使用离线包里的流畅版。');
+ const {grassColor,grassNormal,crackedFile,dayFile,duskFile}=await resources();
  const renderer=new T.WebGPURenderer({canvas,alpha:false,antialias:false,powerPreference:'high-performance',trackTimestamp:false});
  await renderer.init();
  if(!renderer.backend.isWebGPUBackend)throw Error('浏览器没有提供原生 WebGPU，请开启硬件加速或打开流畅版。');
@@ -72,8 +70,7 @@ export async function init(canvas,quality='fine'){
  renderer.onDeviceLost=()=>canvas.dispatchEvent(new Event('gpucontextlost'));
  const gpu='WebGPU · '+[device.adapterInfo?.vendor,device.adapterInfo?.architecture,'TSL'].filter(Boolean).join(' · ');
  await progress('正在建立地形与建筑');
- const scene=new T.Scene(),cam=new T.PerspectiveCamera(56,1,.14,1290);
- cam.coordinateSystem=T.WebGPUCoordinateSystem;
+ const scene=new T.Scene(),cam=new CampusCamera(56,1,.14,1290);
  renderer.setClearColor(0xffffff,1);renderer.outputColorSpace=T.SRGBColorSpace;
  const lens={lock:false,ev:0,grain:1},shared={px:uniform(new T.Vector2())};
  const sun=uniform(v()),key=uniform(v()),sky=uniform(v()),look=uniform(new T.Vector4()),season=uniform(0),climate=uniform(new T.Vector4()),exposure=uniform(1);
@@ -110,6 +107,9 @@ export async function init(canvas,quality='fine'){
   const size=i?4096:4096,rt=new T.RenderTarget(size,size,{type:T.UnsignedByteType,depthBuffer:true});
   rt.texture.magFilter=rt.texture.minFilter=T.NearestFilter;
   const camera=new T.OrthographicCamera(-span/2,span/2,span/2,-span/2,1,2200);
+  // Anchor the solar grid to the polar axis. A vertical up vector rotates
+  // the shadow texels rapidly when the sun passes overhead.
+  camera.up.set(0,.642788,-.766044);
   camera.coordinateSystem=T.WebGPUCoordinateSystem;
   return {span,rt,camera,matrix:uniform(new T.Matrix4()),tex:texture(rt.texture),center:v(1e4,0,1e4)}
  });
@@ -117,7 +117,7 @@ export async function init(canvas,quality='fine'){
  const {parts,emit}=campusMeshes(scene,primary),visibility=viewFilter(parts);
  const use=useFields(),patina=uniform(1),planting=undergrowth(),crowns=canopy();
  const wind=uniform(new T.Vector4(0,.82,0,0));
- const data=build({emit:b=>{use.collect(b);crowns.collect(b);if(planting.collect(b))emit(patchGeometry(b))},webLOD:true});
+ const data=build({emit:b=>{use.collect(b);crowns.collect(b);if(planting.collect(b))emit(patchGeometry(b))},webLOD:true,filteredJoints:true});
  use.inlets.push(...roadInlets(data,use.markings,b=>emit(patchGeometry(b))));
  curbSnow(data,use.edges,use.inlets,b=>emit(patchGeometry(b)));
  snowPack(data,b=>emit(patchGeometry(b)));
@@ -167,7 +167,8 @@ export async function init(canvas,quality='fine'){
  })());
  const env=wgslFn(lightingSource);
  const capturePlane=uniform(new T.Vector4()),surfacePlane=uniform(new T.Vector4());
- const liquid=new T.RenderTarget(4,4,{type:T.HalfFloatType}),facade=new T.RenderTarget(4,4,{type:T.HalfFloatType});
+ const mirrorTarget=()=>new T.RenderTarget(4,4,{type:T.HalfFloatType,depthTexture:new T.DepthTexture(4,4,T.FloatType)});
+ const liquid=mirrorTarget(),facade=mirrorTarget();
  const waterVP=uniform(new T.Matrix4()),wallVP=uniform(new T.Matrix4());
  const fake=texture(granite.value),waterMap=texture(liquid.texture),wallMap=texture(facade.texture);
  const shade=(point,normal,base,mask,st,secondary=false)=>env(
@@ -193,9 +194,15 @@ export async function init(canvas,quality='fine'){
  dome.material.side=T.BackSide;dome.material.depthWrite=false;dome.renderOrder=5;dome.frustumCulled=false;
  scene.add(dome);
  const sunlight=[sun,key,sky,look,climate,shadowCams[0].matrix,shadowCams[1].matrix,shadowCams[0].tex,shadowCams[1].tex];
- const shadowFunctions=lightingSource.slice(lightingSource.indexOf('fn hash2('),lightingSource.indexOf('fn coverage('))+lightingSource.slice(lightingSource.indexOf('fn filterSun('));
- const branches=crowns.attach(scene,wind,sunlight,shadowFunctions);
+ const hashSource=lightingSource.slice(lightingSource.indexOf('fn hash2('),lightingSource.indexOf('fn coverage('));
+ const shadowFunctions=hashSource+lightingSource.slice(lightingSource.indexOf('fn filterSun('));
+ const branches=crowns.attach(scene,wind,sunlight,hashSource,lightingSource.slice(lightingSource.indexOf('fn leafShadow(')));
  const garden=planting.attach(scene,sunlight,shadowFunctions,data.surface.sample,patina,occ.value.image.data,wind);
+ // Include instanced vegetation, the dome and signed polygon offsets, but
+ // leave the shadow override and screen-space passes outside this set.
+ const materials=new Set([reflected]);
+ scene.traverse(o=>{if(o.isMesh)materials.add(o.material)});
+ materials.forEach(reverseDepth);
  // Keep the four MSAA samples accessible to the contact pass. Resolving
  // half-float radial distance before differentiating it creates visible rings.
  const depthTexture=new T.DepthTexture(4,4,T.FloatType);
@@ -262,9 +269,9 @@ export async function init(canvas,quality='fine'){
    const {span,rt,camera,matrix,center}=shadowCams[i];
    if(i&&!dirty)continue;
    if(i)center.set(-89,8,-38);
-   else{
-    cam.getWorldDirection(center).multiplyScalar(31).add(cam.position);
-    center.set(Math.round(center.x/13)*13,Math.min(42,Math.max(7,center.y)),Math.round(center.z/13)*13)
+   else if(center.distanceToSquared(cam.position)>24**2){
+    // Keep the same pivot on consecutive time-of-day updates and head turns.
+    center.copy(cam.position).round()
    }
    camera.position.copy(sun.value).multiplyScalar(1024).add(center);camera.lookAt(center);camera.updateMatrixWorld();camera.updateProjectionMatrix();
    matrix.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
@@ -273,7 +280,7 @@ export async function init(canvas,quality='fine'){
   }
   scene.overrideMaterial=null;dome.visible=signs.visible=true;dirty=false;visibility.restore(active)
  }
- const mirror=new T.PerspectiveCamera();
+ const mirror=new CampusCamera();
  let cached=false;
  function mirrorScene(axis,offset,side,dst,mat){
   mirror.copy(cam);mirror.position[axis]=offset*2-cam.position[axis];
@@ -284,7 +291,7 @@ export async function init(canvas,quality='fine'){
   capturePlane.value.set(axis==='x'?side:0,axis==='y'?side:0,axis==='z'?side:0,-offset*side);
   dome.position.copy(mirror.position);
   visibility.select(mirror,cam.position,!fullDetail,axis==='y'?1:axis==='x'?3:2,capturePlane.value);
-  renderer.setRenderTarget(dst);renderer.render(scene,mirror)
+  drawPerspective(renderer,dst,scene,mirror)
  }
  // Tight receiver extents in the surveyed coordinates, including the 17.43 m
  // channel. Wet paving uses a separate reference height on rainy days.
@@ -310,7 +317,7 @@ export async function init(canvas,quality='fine'){
  }
  function reflectViews(moving){
   const {x,y,z}=cam.position;
-  frustum.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse),cam.coordinateSystem);
+  frustum.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse),cam.coordinateSystem,cam.reversedDepth);
   const visible=b=>frustum.intersectsBox(b);
   const wet=calendar[2]===2&&visible(ground);
   const pool=calendar[0]!==3&&y>.17&&channel.distanceToPoint(cam.position)<108&&visible(channel);
@@ -339,7 +346,7 @@ export async function init(canvas,quality='fine'){
   wind.value.w=activeWind?1:0;
   garden.hide();branches.hide();cam.updateMatrixWorld();cam.updateProjectionMatrix();
   const q=shadowCams[0].center;
-  if(dirty||Math.hypot(q.x-cam.position.x,q.z-cam.position.z)>65)bake();
+  if(dirty||q.distanceToSquared(cam.position)>24**2)bake();
   if(cut||moving||!cached||capture)reflectViews(moving&&!capture);
   cached=!moving;
   post.prepare(cut,moving,activeWind&&!capture&&!frozen);
@@ -348,7 +355,7 @@ export async function init(canvas,quality='fine'){
   const cold=calendar[0]===3||calendar[2]===3;
   garden.prepare(cam,mode===2||calendar[2]===3,cold);
   branches.prepare(cam,cold||mode===2?0:fullDetail?11:quality==='smooth'?6.5:quality==='auto'?8.2:9.5,fullDetail?1050:quality==='smooth'?330:quality==='auto'?590:800);
-  renderer.setRenderTarget(hdrTarget);renderer.render(scene,cam);
+  drawPerspective(renderer,hdrTarget,scene,cam);
   post.render(dt,cut,moving,capture);frames++;cut=false
  }
  resize();

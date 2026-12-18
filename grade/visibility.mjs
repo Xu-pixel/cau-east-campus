@@ -109,7 +109,7 @@ export function viewFilter(parts){
  }
  function select(camera,eye,fast,pass,clip=null){
   const reflection=pass!==0,facade=pass>=2;
-  frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),camera.coordinateSystem);
+  frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),camera.coordinateSystem,camera.reversedDepth);
   const zoom=Math.max(1,Math.min(1.75,.74/Math.tan(camera.fov*Math.PI/360)));
   for(const m of parts){
    const d=m.userData,box=d.box;

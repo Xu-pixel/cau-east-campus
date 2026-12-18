@@ -87,14 +87,17 @@ export function postChain(renderer,hdr,cam,{lens,shared,exposure,look,sun,key,so
    if(moving)hold=0;
    eye.value.copy(cam.position);
    const p=cam.projectionMatrix;
-   p.elements[8]+=2*halton(j%32+1,2)*px.value.x;
-   p.elements[9]+=2*halton(j%32+1,3)*px.value.y;
-   // The principal point follows both the off-axis lens and subpixel jitter.
-   clip.value.set(cam.near,cam.far,p.elements[8],p.elements[9]);
-   cam.projectionMatrixInverse.copy(p).invert();
+   // History lives on the output pixel grid. Using either frame's Halton
+   // offset here would turn sampling jitter into apparent camera motion.
    basis.copy(cam.matrixWorldInverse).setPosition(0,0,0);
    now.multiplyMatrices(p,basis);it.value.copy(now).invert();
    if(cut)vp.value.copy(now);
+   const spread=moving?.38:1;
+   p.elements[8]+=2*spread*halton(j%32+1,2)*px.value.x;
+   p.elements[9]+=2*spread*halton(j%32+1,3)*px.value.y;
+   // The principal point follows both the off-axis lens and subpixel jitter.
+   clip.value.set(cam.near,cam.far,p.elements[8],p.elements[9]);
+   cam.projectionMatrixInverse.copy(p).invert();
    delta.value.copy(cam.position).sub(previousEye);
    params.value.set(j%32,cut?0:moving?.807:hold/(hold+1),moving?1:wind?-1:0,.5*Math.abs(p.elements[5])/px.value.y)
   },

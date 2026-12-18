@@ -17,7 +17,7 @@ export const sway=wgslFn(`fn sway(p:vec3f,k:f32,st:vec2f,wind:vec4f,eye:vec3f)->
 
 export function canopy(){
  const index=shootIndex();
- function attach(scene,wind,sunlight,shadowFunctions){
+ function attach(scene,wind,sunlight,hashSource,leafShadow){
   index.seal();
   const root=attribute('socket','vec4'),across=attribute('across','vec3'),axis=attribute('shoot','vec3');
   const bark=attribute('dye','vec3');
@@ -31,7 +31,12 @@ export function canopy(){
     let rock=select(0.,wind.w*wind.y*.131*sin(phase),seed>.0);
     return normalize(normal+rock*cross(side+.47*tip,normal));
   }`)(normalLocal,across,axis,root,bend.w,wind));
-  mat.fragmentNode=wgslFn(surface+'\n'+shadowFunctions)(positionWorld,facing,uv(),bark,root,varying(bend.w),cameraPosition,...sunlight,wind);
+  // Hash the socket before interpolation. A tiny reconstruction error in
+  // world coordinates must not give the same leaf a new pigment each frame.
+  const identity=varying(wgslFn(`fn leafIdentity(root:vec4f,seed:f32)->vec2f{
+    return vec2f(seed,hash2(root.xz+root.y));
+  }\n`+hashSource)(root,bend.w));
+  mat.fragmentNode=wgslFn(surface+'\n'+leafShadow)(positionWorld,facing,uv(),bark,root,identity,cameraPosition,...sunlight,wind);
   mat.side=T.DoubleSide;mat.toneMapped=false;
   const capacity=1050;
   const layers=Array.from({length:4},(_,i)=>{
@@ -62,7 +67,7 @@ export function canopy(){
      lens!==cam.fov||aspect!==cam.aspect||range!==radius||limit!==budget){
     lens=cam.fov;aspect=cam.aspect;range=radius;limit=budget;
     last.copy(eye);dir.copy(cam.quaternion);
-    frustum.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse),cam.coordinateSystem);
+    frustum.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse),cam.coordinateSystem,cam.reversedDepth);
     // A conservative margin covers bowed leaves, view turns, wind and
     // short steps so a visible card cannot lose its replacement.
     const rows=[];

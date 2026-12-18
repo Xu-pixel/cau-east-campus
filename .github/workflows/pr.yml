@@ -41,6 +41,7 @@ jobs:
           npm ci
           npm run assets:import -- "$RUNNER_TEMP/campus.zip"
           npm run build
+          npm run test:web
           npm run test:scene
           node --test scripts/nature.test.mjs scripts/snow.test.mjs
       - name: Report limited coverage

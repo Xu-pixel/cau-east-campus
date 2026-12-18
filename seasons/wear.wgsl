@@ -11,7 +11,6 @@
  let flow=trace.y*bedHeight;
  // Convert UV distances back to metres per independent face, so planks
  // and glazing collect dust only at their own lips and joints.
- let su=dpdx(st);let sv=dpdy(st);
  let areaUV=max(.0000000001,abs(su.x*sv.y-su.y*sv.x));
  let sizeST=min(vec2f(300.),vec2f(length(dx*sv.y-dy*su.y),length(dy*su.x-dx*sv.x))/areaUV);
  let rimST=max(vec2f(0.),min(st,1.-st)*sizeST);

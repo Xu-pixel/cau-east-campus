@@ -4,6 +4,7 @@
 !*.md
 !*.yml
 !*.mjs
+!*.ts
 !*.py
 !*.wgsl
 !*.json
@@ -14,7 +15,6 @@
 !/seasons/index.html
 !/scripts/board.template.html
 !/compare.html
-!/autumn-compare.html
 
 # Toolchains, binary inputs, generated base64 modules, test reports and exports.
 node_modules/

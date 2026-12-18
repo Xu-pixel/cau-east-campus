@@ -172,7 +172,7 @@ export function undergrowth(){
    if(eye.distanceToSquared(last)>.7*.7||1-Math.abs(orient.dot(camera.quaternion))>.00125||
        Math.abs(camera.fov-field)>2||camera.aspect!==aspect){
     orient.copy(camera.quaternion);field=camera.fov;aspect=camera.aspect;
-    frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),camera.coordinateSystem);
+    frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),camera.coordinateSystem,camera.reversedDepth);
     lawn.count=buxus.count=0;last.copy(eye);
     const tiles=[],keep=new Set();
     const cx=Math.floor(eye.x/sz),cz=Math.floor(eye.z/sz);

@@ -983,4 +983,4 @@ async function start(){
  view.addEventListener('gpucontextlost',e=>{e.preventDefault();fail(Error('图形设备已断开，恢复后请重新加载页面。'))});
  /* DEV */
 }
-requestAnimationFrame(()=>{start().catch(fail)});
+export function boot(){requestAnimationFrame(()=>{start().catch(fail)})}

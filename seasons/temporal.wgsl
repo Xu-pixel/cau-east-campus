@@ -36,7 +36,7 @@ fn develop(uv:vec2f,src:texture_2d<f32>,history:texture_2d<f32>,lin:sampler,px:v
  let normal=normalize(cross(v,h)+vec3f(1.e-11));
  let confidence=(1.-smoothstep(2.,5.5,max(length(h),length(v))/max(.0001,footprint)));
  // One projected depth step, plus a fraction of a pixel of surface bias.
- let slack=.00036+.085*z/focal+z*z*9.e-8/clip.x;
+ let slack=.00036+.085*z/focal+z*2.e-7;
  let phase=fract(52.982*fract(dot(coord,vec2f(.06711,.00584)))+params.x*.61803);
  let angle=phase*6.283185;
  let r=clamp(1.53*focal/z,2.5,62.);
@@ -98,7 +98,7 @@ fn develop(uv:vec2f,src:texture_2d<f32>,history:texture_2d<f32>,lin:sampler,px:v
  let envelope=(hi-lo)*.166+.013;
  var previous=joined.rgb;
  if(params.z>.5){
-  weight=min(weight,.713-.217*smoothstep(7.,46.,speed));
+  weight=min(weight,.805-.301*smoothstep(5.,45.,speed));
   weight*=1.-smoothstep(.017,.121,diff/(.47+centerVal.w));
   previous=clamp(joined.rgb,lo*.73-envelope,hi+envelope);
  }
@@ -110,8 +110,9 @@ fn develop(uv:vec2f,src:texture_2d<f32>,history:texture_2d<f32>,lin:sampler,px:v
   let change=abs(previous-color);
   let reactive=max(smoothstep(.006,.062,diff/(.31+centerVal.w)),
     smoothstep(.035,.22,max(change.r,max(change.g,change.b))));
-  weight=min(weight,mix(.95,.48,reactive));
-  previous=clamp(previous,lo-envelope,hi+envelope);
+  let windRange=1.-smoothstep(39.,83.,distance);
+  weight=min(weight,mix(.96,.48,reactive*windRange));
+  previous=mix(previous,clamp(previous,lo-envelope,hi+envelope),windRange);
  }
  let smoothColor=mix(color,min(previous,vec3f(62.)),weight);
  // Capture soft, short shutter streaks for a moving eye, rejecting depth discontinuities.
@@ -139,9 +140,9 @@ fn gradient(a:vec3f,b:vec3f,l:f32,r:f32,z:f32,scale:f32)->vec3f{
  return mix((a+b)*.5,sided,smoothstep(uncertainty,uncertainty*3.,abs(l+r-2.*z)));
 }
 
-// WebGPU forward Z in [0,1]. This form avoids subtracting two far-plane
-// products. clip.xy is supplied per frame, including tour/architectural cuts.
+// Float reversed Z in [0,1]. Invert the finite WebGPU perspective projection
+// directly, without subtracting far-plane values from 1.
 fn viewZ(surface:texture_depth_multisampled_2d,at:vec2i,clip:vec4f)->f32{
  let d=textureLoad(surface,at,0);
- return (clip.x*clip.y)/(clip.x+(1.-d)*(clip.y-clip.x));
+ return (clip.x*clip.y)/(clip.x+d*(clip.y-clip.x));
 }

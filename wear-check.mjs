@@ -1,54 +1,17 @@
-import {chromium} from 'playwright-core';
-import {readFileSync,writeFileSync,mkdirSync,statSync} from 'node:fs';
-import {pathToFileURL} from 'node:url';
-import {resolve} from 'node:path';
 import assert from 'node:assert/strict';
-const dst='seasons-check/proof/';mkdirSync(dst,{recursive:true});
-const b=await chromium.launch({executablePath:'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true,args:['--force-high-performance-gpu','--use-angle=d3d11','--disable-background-timer-throttling','--disable-background-networking']});
-const p=await b.newPage({viewport:{width:1600,height:900},acceptDownloads:true});
-const report={errors:[],remote:[],tests:[]};
-const test=(ok,msg)=>{assert(ok,msg);report.tests.push(msg);console.log(msg)};
-const frame=async (n=3)=>p.evaluate(n=>new Promise(r=>{const a=()=>--n<=0?r():requestAnimationFrame(a);requestAnimationFrame(a)}),n);
-const press=async k=>{await p.keyboard.press(k);await frame(3)};
-const visible=async s=>p.locator(s).isVisible();
-const shot=async name=>p.screenshot({path:dst+name+'.jpg',quality:95});
-const goto=async u=>p.goto(pathToFileURL(resolve(u)).href,{timeout:120000});
-p.setDefaultTimeout(25000);
-p.on('pageerror',e=>{console.warn(e.message.slice(0,265));report.errors.push(e.stack)});
-p.on('console',e=>{if(e.type()==='error'){console.warn(e.text().slice(0,140));report.errors.push(e.text().slice(0,550))}});
-p.on('request',r=>{if(/^http/.test(r.url()))report.remote.push(r.url())});
-try{
- await p.context().setOffline(true);
+import {checkScene} from './scripts/scene-check.mjs';
+
+await checkScene({folder:'proof',name:'check'},async ({
+  p,goto,frame,press,visible,shot,active,capture,setView,test,report
+})=>{
  await goto(process.argv[2]||'seasons/cinema.html');
- await p.waitForSelector('#loader[hidden]',{state:'attached',timeout:120000});
-
- const gpu=await p.locator('#device').textContent();test(gpu.includes('WebGPU'),gpu);
- const sun=()=>p.locator('#sunLabel').textContent(),active=async sel=>await p.getAttribute(sel,'aria-pressed')==='true';
- const hidden=()=>p.evaluate(()=>document.body.classList.contains('hide'));
- async function capture(tag){
-  await press('c');await frame(3);
-  if(tag==='summer')await shot('camera');
-  const get=p.waitForEvent('download',{timeout:90000});await p.click('#save4');
-  const item=await get,where=dst+tag+'.png';await item.saveAs(where);
-  const bytes=readFileSync(where);
-  test(bytes.readUInt32BE(16)===3840&&bytes.readUInt32BE(20)===2160&&bytes.length>900000,'4K capture '+tag+' '+bytes.length);
-  await p.waitForSelector('#captureStatus',{state:'hidden'});await frame(6);
-  assert.deepEqual(await p.locator('#view').evaluate(o=>[o.width/o.height>1.77,o.width/o.height<1.79]),[true,true]);
- }
-
  const wear=async (pct)=>{
   if(!await visible('#calendar'))await press('l');
   await p.fill('#wear',String(pct));await frame(4);
   assert.equal(await p.textContent('#wearLevel'),pct+'%');
   await press('Escape');await frame(23);
  };
- async function setView(id,y,t,w){
-  await p.evaluate(n=>document.querySelector('[data-place="'+n+'"]').click(),id);
-  await press('l');
-  await p.click('[data-year="'+y+'"]');await p.click('[data-weather="'+w+'"]');
-  await p.fill('#clockSlider',String(t));await press('Escape');await frame(27);
-  assert(await active('[data-place="'+id+'"]'));assert.equal(await p.inputValue('#clockSlider'),String(t))
- }
+
  await frame(38);
  test(await active('[data-place="58"]')&&await p.inputValue('#wear')==='100','Garden and standard wear at launch');
  await press('l');await shot('panel');await press('Escape');
@@ -74,4 +37,4 @@ try{
  await press('Escape');await press('k');await frame(6);
  test(await active('[data-place="61"]'),'K opens wall');await press('b');test(await active('[data-place="58"]'),'B opens lawn');
  test(!report.errors.length&&!report.remote.length,'Offline, zero rendering errors');
-}finally{writeFileSync(dst+'check.json',JSON.stringify(report,null,2));await b.close()}
+});

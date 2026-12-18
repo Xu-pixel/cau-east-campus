@@ -19,7 +19,7 @@ import {addProps} from './props.mjs';
 import {kerb} from './kerb.mjs';
 import {portal} from './portal.mjs';
 import {videoSite} from './videoSite.mjs';
-export const K={plain:0,stone:1,glass:2,frame:3,pave:4,strip:5,brick:6,hedge:7,grass:8,leaf:9,metal:10,light:11,window:12,water:13,road:14,spandrel:15,bark:16,city:17,slat:18,glow:19,wood:20,lit:21,lantern:22,tile:23,curtain:24,entry:25,inlay:26,tartan:27,turf:28,paint:29,flood:30,plaster:31,lobby:32,ac:33,wrap:34,plane:35,twig:36,straw:37,snow:38,dryleaf:39,perforated:40,wintercoat:41,worn:42,cedar:43,terrazzo:44,wire:45,fabric:46,gymNorth:47,gymGrille:48,gymSouth:49,blossom:50,gymClerestory:51,gymRoof:52,gymPearl:53,gymGraphite:54,gymDiffuser:55,gymBadge:56,gymEnd:57,gymReturn:58,rockPanel:59,resin:60,crashPad:61,gripBolt:62,needles:65,ginkgo:66};
+export const K={plain:0,stone:1,glass:2,frame:3,pave:4,strip:5,brick:6,hedge:7,grass:8,leaf:9,metal:10,light:11,window:12,water:13,road:14,spandrel:15,bark:16,city:17,slat:18,glow:19,wood:20,lit:21,lantern:22,tile:23,curtain:24,entry:25,inlay:26,tartan:27,turf:28,paint:29,flood:30,plaster:31,lobby:32,ac:33,wrap:34,plane:35,twig:36,straw:37,snow:38,dryleaf:39,perforated:40,wintercoat:41,worn:42,cedar:43,terrazzo:44,wire:45,fabric:46,gymNorth:47,gymGrille:48,gymSouth:49,blossom:50,gymClerestory:51,gymRoof:52,gymPearl:53,gymGraphite:54,gymDiffuser:55,gymBadge:56,gymEnd:57,gymReturn:58,rockPanel:59,resin:60,crashPad:61,gripBolt:62,needles:65,ginkgo:66,panel:67,wideJoint:68};
 export const bounds=[SX(-550),SX(373),SZ(-766),SZ(464)];
 const {PI,sin,cos,sqrt,max,min,abs,floor,round,ceil}=Math, TAU=2*PI;
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -31,7 +31,10 @@ const mul=(a,b)=>[a[0]*b,a[1]*b,a[2]*b];
 const zN=[0,0,1],zS=[0,0,-1],xP=[1,0,0],xM=[-1,0,0],top=[0,1,0],btm=[0,-1,0];
 import {altitude} from './relief.mjs';
 import {installGrade} from './terrain.mjs';
-export function build({blender=false,emit=()=>{},webLOD=false,undraped=false}={}){
+export function build({blender=false,emit=()=>{},webLOD=false,undraped=false,filteredJoints=false}={}){
+// WebGPU can integrate the true panel joints over a pixel. The editable
+// meshes and legacy shaders still need physical gaps and solid tiles.
+const panelFaces=filteredJoints&&!blender;
 const terrain=undraped?null:installGrade({blender}),output=emit;
 emit=b=>{b=fitMesh(b);output(terrain?terrain.lift(b):b)};
 let seed=11092019;
@@ -155,16 +158,24 @@ function panels(x,w,y,h,z,d,idx){
  let lo=x-w/2+dw*i,hi=lo+dw;
  if(i>0)lo+=.204*dw*Math.sin(j*2.217+i*3.733);
  if(i<nx-1)hi+=.204*dw*Math.sin(j*2.217+(i+1)*3.733);
- let px=(lo+hi)/2;
  let rowgap=j%4===0&&idx===0?.052:.015;
  let color=tone(grey,R(.966,1.022)),gapY=rowgap;
+ function clad(c,a,b,gap){
+  if(panelFaces){
+   const t=y+dh*(j+1),f=z+.002;
+   face(c,gapY>.03?K.wideJoint:K.panel,[a,y0,f],[b,y0,f],[b,t,f],[a,t,f],zN)
+  }else box(c,stone,(a+b)*.5,y0+gapY,z-.043,b-a-gap,dh-gapY,.09)
+ }
  if((j*13+i*5+idx*17)%4===1&&hi-lo>.74){
   let divider=lo+.245*(hi-lo);
-  box(tone(color,.976),stone,(lo+divider)*.5,y0+gapY,z-.043,divider-lo-.011,dh-gapY,.09);
-  box(color,stone,(hi+divider)*.5,y0+gapY,z-.043,hi-divider-.011,dh-gapY,.09);
- }else box(color,stone,px,y0+gapY,z-.043,hi-lo-.014,dh-gapY,.09);
+  clad(tone(color,.976),lo,divider,.011);
+  clad(color,divider,hi,.011);
+ }else clad(color,lo,hi,.014);
  }
- for(let s of [-1,1])box(tone(grey,.936),stone,x+s*(w/2-.022),y0+.018,z-(d+.08)/2,.043,dh-.021,d-.085)
+ for(let s of [-1,1]){
+  const lip=panelFaces?.081:0;
+  box(tone(grey,.936),stone,x+s*(w/2-.022),y0+.018,z-(d+.08-lip)/2,.043,dh-.021,d-.085+lip)
+ }
  }
 }
 function fold(x,w,start,end,k,c){
@@ -260,8 +271,16 @@ for(let s of [-1,1]){
  group('05 '+side+'立面/错动的书架板块');
  function stack(l,r,y,h,offset){
  let n=max(1,round((r-l)/1.17)),m=max(1,round(h/1.18)),w=(r-l)/n,dh=h/m;
- at(offset-.46,y,(l+r)/2+B,.83,h,r-l,0xa7a496,plain);
- for(let j=0;j<m;j++)for(let i=0;i<n;i++)at(offset-.043,y+j*dh,B+l+(i+.5)*w,.093,dh-.017,w-.017,tone(limestone,R(.943,1.026)),stone);
+ const lip=panelFaces?.045:0;
+ at(offset-.46+lip/2,y,(l+r)/2+B,.83+lip,h,r-l,0xa7a496,plain);
+ for(let j=0;j<m;j++)for(let i=0;i<n;i++){
+  const c=tone(limestone,R(.943,1.026));
+  if(panelFaces){
+   const x=X+s*(offset+.0035),b=y+j*dh,t=y+(j+1)*dh;
+   const a=B+l+(s<0?i:i+1)*w,d=B+l+(s<0?i+1:i)*w;
+   face(c,K.panel,[x,b,a],[x,b,d],[x,t,d],[x,t,a],s<0?xM:xP)
+  }else at(offset-.043,y+j*dh,B+l+(i+.5)*w,.093,dh-.017,w-.017,c,stone)
+ }
  }
  for(let j=0;j<5;j++){
  let y=10.84+j*4.76,h=j===4?H-y:4.68;

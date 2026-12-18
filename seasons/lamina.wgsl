@@ -1,9 +1,11 @@
-fn leafLight(p:vec3f,n0:vec3f,st:vec2f,pigment:vec3f,root:vec4f,seed:f32,eye:vec3f,sun:vec3f,key:vec3f,sky:vec3f,look:vec4f,climate:vec4f,m1:mat4x4f,m2:mat4x4f,a:texture_2d<f32>,b:texture_2d<f32>,wind:vec4f)->vec4f {
+fn leafLight(p:vec3f,n0:vec3f,coords:vec2f,pigment:vec3f,root:vec4f,identity:vec2f,eye:vec3f,sun:vec3f,key:vec3f,sky:vec3f,look:vec4f,climate:vec4f,m1:mat4x4f,m2:mat4x4f,a:texture_2d<f32>,b:texture_2d<f32>,wind:vec4f)->vec4f {
  let view=normalize(eye-p);
  let range=length(eye-p);
  let n=normalize(n0);
  let fan=root.w>1.5;
- let phase=hash2(root.xz+root.y);
+ let seed=identity.x;
+ let phase=identity.y;
+ let st=clamp(coords,vec2f(0.),vec2f(1.));
  let angle=dot(n,sun);
  let up=.53+.47*n.y;
  let height=clamp(dot(p-root.xyz,vec3f(.23,.53,.14))+.47,.03,1.);
@@ -11,7 +13,7 @@ fn leafLight(p:vec3f,n0:vec3f,st:vec2f,pigment:vec3f,root:vec4f,seed:f32,eye:vec
  let gene=.5+.5*sin(seed*2.51+phase*6.28);
  let shade=(.531+.653*vigor)*(.73+.45*gene);
  let fall=climate.x==2.;
- let stem=st.y<0.;
+ let stem=seed==0.;
  var base=mix(vec3f(.043,.092,.024),vec3f(.217,.328,.082),vigor*vigor);
  if(climate.x==0.){base*=vec3f(1.24,1.16,1.03);}
  if(fall){
@@ -29,7 +31,7 @@ fn leafLight(p:vec3f,n0:vec3f,st:vec2f,pigment:vec3f,root:vec4f,seed:f32,eye:vec
  let ridge=select(.0,cos(stripe*1.63+seed)*.057*(1.-smoothstep(.16,1.26,width)),fan);
  base*=shade*(.786+.273*st.y+.421*rib+.241*veins+ridge);
  if(stem){base=select(vec3f(.103,.082,.034),vec3f(.256,.135,.034),fall);}
- let visibility=cineShadow(p,n,sun,a,b,m1,m2,range);
+ let visibility=leafShadow(p,n,sun,a,m1,3);
  let back=pow(max(0.,dot(-view,sun)),3.5);
  let transmit=select(.23+.44*back+.15*max(.0,-angle),.0,stem);
  let wrap=.096+.57*smoothstep(-.76,.89,angle);

@@ -1,0 +1,86 @@
+// Test the actual WebGPU render paths without adding debug hooks to the app.
+// A moving lens shift pans the scene exactly one pixel per frame. Read back
+// the same piece of wall each time to exclude real motion from the metric.
+import {build} from 'esbuild';
+import {chromium} from 'playwright-core';
+import assert from 'node:assert/strict';
+import {mkdirSync,writeFileSync,unlinkSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+
+const out=resolve('seasons-check/facade');
+mkdirSync(out,{recursive:true});
+const file=resolve(out,'probe-'+process.pid+'.html');
+const {outputFiles:[bundle]}=await build({
+ stdin:{contents:"import {init} from './seasons/engine.mjs';window.boot=init(document.querySelector('canvas'),'auto');",resolveDir:resolve('.')},
+ bundle:true,write:false,format:'iife',target:'es2022',minify:true,keepNames:true,
+ loader:{'.hdr':'binary','.jpg':'binary','.wgsl':'text'}
+});
+const views=[
+ ['工学院晨窗',[93,24.9,-4.6],[-72,24.2,6],43,[0,271,0],[858,345,105,64]],
+ ['图书馆夜景',[60,23,37],[-5,12,-34],49,[3,1140,3],[805,177,411,172]],
+ ['图书馆南面',[10,2.1,28],[10,16,-44],42,[2,1000,0],[238,127,504,166]]
+];
+const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'msedge',headless:true,
+ args:['--force-high-performance-gpu','--use-angle=d3d11','--disable-background-networking']});
+let generated=false;
+try{
+ writeFileSync(file,'<!doctype html><meta charset="utf-8"><style>body{margin:0}</style><canvas></canvas><span id="status" hidden></span><script>'+bundle.text.replace(/<\/script/gi,'<\\/script')+'</script>',{flag:'wx'});
+ generated=true;
+ const page=await browser.newPage({viewport:{width:1280,height:720},deviceScaleFactor:1});
+ const errors=[];
+ page.on('pageerror',error=>errors.push(error.message.slice(0,280)));
+ page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,280))});
+ await page.context().setOffline(true);
+ await page.goto(pathToFileURL(file).href,{timeout:90000});
+ const results=await page.evaluate(async views=>{
+  const e=await window.boot,c=e.cam,view=document.querySelector('canvas');
+  const temp=document.createElement('canvas'),ctx=temp.getContext('2d',{alpha:false});
+  const results=[];
+  e.lens.grain=0;e.setWind(0);
+  for(const [name,eye,target,angle,date,[x,y,w,h]] of views){
+   c.clearViewOffset();c.position.set(...eye);c.fov=angle;c.lookAt(...target);e.setMode(-1,date);
+   temp.width=w;temp.height=h;
+   function read(offset){
+    c.setViewOffset(view.width,view.height,offset,0,view.width,view.height);
+    e.render(1/30,true,true);
+    ctx.drawImage(view,x-offset,y,w,h,0,0,w,h);
+    const rgb=ctx.getImageData(0,0,w,h).data;
+    const y709=new Float32Array(w*h);
+    for(let i=0;i<y709.length;i++){
+     y709[i]=.2126*rgb[4*i]+.7152*rgb[4*i+1]+.0722*rgb[4*i+2]
+    }
+    return y709
+   }
+   function diff(a,b){
+    let sum=0,large=0;
+    for(let i=0;i<a.length;i++){
+     const d=Math.abs(a[i]-b[i]);
+     sum+=d;if(d>25)large++
+    }
+    return {mean:sum/(w*h),large}
+   }
+   c.near=.064;e.discontinuity();const a=read(0);
+   c.near=1.1;e.discontinuity();const b=read(0);
+   let low=255,high=0;
+   for(const value of a){low=Math.min(low,value);high=Math.max(high,value)}
+   c.near=.064;e.discontinuity();
+   let prev,delta=0,spikes=0;
+   for(let n=0;n<20;n++){
+    const frame=read(n);
+    if(n>=8){const d=diff(frame,prev);delta+=d.mean;spikes+=d.large}
+    prev=frame
+   }
+   await e.ready();
+   results.push({name,range:high-low,depth:diff(a,b),motion:delta/12,spikes:spikes/(w*h*12)})
+  }
+  return results
+ },views);
+ console.log(JSON.stringify(results,null,2));
+ assert.deepEqual(errors,[]);
+ for(const v of results){
+  assert(v.range>55,v.name+' 缺少明暗细节');
+  assert(v.depth.mean<.08&&v.depth.large<6,v.name+' 切换裁剪面后有遮挡冲突');
+  assert(v.motion<2.5&&v.spikes<.01,v.name+' 移动过程中亮度跳变过大')
+ }
+}finally{await browser.close();if(generated)unlinkSync(file)}
