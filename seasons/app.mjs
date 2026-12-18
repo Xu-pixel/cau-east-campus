@@ -161,7 +161,7 @@ async function start(){
   const open=$('calendar').hidden;
   closePanels();
   if(!open){focusView();return}
-  if(lockMouse())document.exitPointerLock();
+  releaseForPanel();
   document.body.classList.remove('hide');
   resetKeys();$('calendar').hidden=false;
   $('calendarToggle').setAttribute('aria-expanded','true');
@@ -239,14 +239,24 @@ async function start(){
   $('quality').value=defaultQuality;engine.setQuality(defaultQuality);engine.resetExposure();clearRate();personalFov=handheld().optics.fov;
   Object.assign(optics,handheld().optics,filmDefaults);controls.forEach(f=>f());$('lock').checked=false;changed=true
  };
- let requesting=false,mouseTap=null;
+ // Browsers require a real gesture. The first movement key can both
+ // start walking and capture the mouse. Esc keeps it free until a click or P.
+ let requesting=false,mouseTap=null,lockOnMove=!touch;
+ function releaseForPanel(){
+  if(lockMouse()){lockOnMove=!touch;document.exitPointerLock()}
+ }
+ function lookHint(){
+  $('lookHint').textContent=touch?'拖动环视':lockMouse()?'Esc 释放鼠标':
+   lockOnMove?'起步或单击锁定鼠标':'单击或按 P 锁定鼠标'
+ }
  function dragFallback(){
-  requesting=false;
+  requesting=false;lockOnMove=false;lookHint();
   hint('浏览器未开启鼠标锁定，可按住画面拖动环视',2700)
  }
  async function pointer(){
   if(lockMouse()){document.exitPointerLock();return}
   if(requesting)return;
+  lockOnMove=false;
   closePanels();focusView();requesting=true;
   try{await view.requestPointerLock()}catch{dragFallback()}
  }
@@ -257,7 +267,7 @@ async function start(){
   touches.clear();tap=null;releaseStick();
   if(!locked){resetKeys();mouseTap=null}
   $('aim').hidden=!locked;
-  $('lookHint').textContent=locked?'Esc 释放鼠标':'单击后移动鼠标环视';
+  lookHint();
   hint(locked?'移动鼠标环视　·　Esc 释放鼠标':'已释放鼠标',1500)
  });
  document.addEventListener('mousemove',e=>{
@@ -606,12 +616,17 @@ async function start(){
   }
   if(e.target.tagName==='INPUT'&&k.startsWith('Arrow'))return;
   if(movingKeys.includes(k)){
-   e.preventDefault();enterOnFoot();cancelPath();keys.add(k);return
+   const captureMouse=lockOnMove&&!e.repeat&&!lockMouse()&&!requesting&&
+    $('calendar').hidden&&$('cameraBox').hidden&&$('mapBox').hidden&&
+    !e.target.closest('input,select,button,summary,[contenteditable]');
+   e.preventDefault();enterOnFoot();cancelPath();keys.add(k);
+   if(captureMouse)pointer();
+   return
   }
   if(e.repeat)return;
   keys.add(k);
   if(k==='KeyC'){
-   if(lockMouse())document.exitPointerLock();
+   releaseForPanel();
    document.body.classList.remove('hide');
    cameraMenu()
   }
@@ -627,7 +642,7 @@ async function start(){
   if(/^Digit[0-9]$/.test(k))jump((Number(k.slice(-1))+9)%10);
   if(k==='KeyH'){closePanels();focusView();document.body.classList.toggle('hide')}
   if(k==='KeyF')full();
-  if(k==='KeyM'){if(lockMouse())document.exitPointerLock();document.body.classList.remove('hide');mapToggle()}
+  if(k==='KeyM'){releaseForPanel();document.body.classList.remove('hide');mapToggle()}
  });
  addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>{resetKeys();if(lockMouse())document.exitPointerLock()});
  addEventListener('resize',()=>{if(busy)return;engine.resize();clearRate();changed=true});
@@ -903,10 +918,12 @@ async function start(){
  const autumnEntry=document.documentElement.dataset.start==='autumn';
  const homeStation=snowEntry?69:windEntry?66:lightEntry?0:autumnEntry?65:wallEntry?60:57;
  const homeSky=snowEntry?[3,1077,3]:windEntry?[2,505,0]:lightEntry?[2,383,0]:autumnEntry?[2,388,0]:wallEntry?[0,561,0]:[1,813,0];
- if(!fromAlbum())jump(homeStation);
+ // Explicit photo links keep their exact orbit framing.
+ if(!fromAlbum())jump(homeStation,true);
+ lookHint();
  if(search.has('light'))lighting(Number.isInteger(startLight)&&startLight>=0&&startLight<modes.length?startLight:0);
  else lighting(-1,homeSky);
- addEventListener('hashchange',()=>{if(!fromAlbum())jump(homeStation)});
+ addEventListener('hashchange',()=>{if(!fromAlbum())jump(homeStation,true)});
  let lastAir=0,adaptUntil=0,film=null,shot=-1;
  function drawStory(seconds,dt,still=0){
   const {pose:[x,y,z,X,Y,Z,angle],light,ev,k}=frameAt(seconds,nav),cut=shot!==k||still>0;

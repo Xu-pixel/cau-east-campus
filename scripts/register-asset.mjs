@@ -1,7 +1,7 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { basename } from 'node:path';
 import {
-  readManifest, validateManifest, manifestPath, downloadURL, fileId, verify, sha256,
+  readManifest, validateManifest, manifestPath, downloadURL, fileId, verify, candidate,
   buildInput, cacheFile, writeAtomic
 } from './asset-lib.mjs';
 
@@ -11,17 +11,13 @@ const doc = readManifest();
 const i = doc.assets.findIndex(a => a.id === id);
 if (!path || !view || i < 0) throw Error('用法 npm run assets:register -- 素材ID 本地文件 Drive查看链接');
 const old = doc.assets[i], file = basename(path);
-const version = file.match(/-v(\d+\.\d+\.\d+)\.[a-z]+$/)?.[1];
-const next = version?.split('.').map(Number);
-const before = old.version.split('.').map(Number);
-const k = next?.findIndex((n,j) => n !== before[j]);
-if (!version || k < 0 || next[k] <= before[k] || !next.every(Number.isSafeInteger)) {
-  throw Error('请使用高于 ' + old.version + ' 的文件版本，格式为 名称-vX.Y.Z.扩展名');
-}
 if (doc.assets.some(a => fileId(a.view) === fileId(view))) throw Error('请上传为独立新文件，禁止覆盖旧 Drive ID');
 const bytes = readFileSync(path);
-const entry = {id,version,file,bytes:bytes.length,sha256:sha256(bytes),view,url:downloadURL(view,file)};
+const entry = {...candidate(old,file,bytes),view,url:downloadURL(view,file)};
 doc.assets[i] = entry;
+// A new manifest publishes a separate read-only snapshot, even for one changed file.
+const [major,minor,patch] = doc.bundleVersion.split('.').map(Number);
+doc.bundleVersion = [major,minor,patch+1].join('.');
 validateManifest(doc);
 buildInput(entry, bytes);
 const token = process.env.GOOGLE_DRIVE_ACCESS_TOKEN;
@@ -38,4 +34,4 @@ if (token) {
 if (existsSync(cacheFile(entry))) verify(entry, readFileSync(cacheFile(entry)));
 else writeAtomic(cacheFile(entry), bytes);
 writeAtomic(manifestPath, Buffer.from(JSON.stringify(doc,null,2) + '\n'));
-console.log(id, old.version, '→', version, entry.sha256);
+console.log(id, old.version, '→', entry.version, entry.sha256, '素材包 v'+doc.bundleVersion);

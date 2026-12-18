@@ -32,7 +32,7 @@ export function downloadURL(view, name) {
 
 export function validateManifest(doc) {
   const ids = new Set(Object.keys(targets)), files = new Set(), urls = new Set();
-  if (doc.schema !== 1 || !Array.isArray(doc.assets)) throw Error('清单格式错误');
+  if (doc.schema !== 1 || typeof doc.bundleVersion !== 'string' || !/^\d{1,8}\.\d{1,8}\.\d{1,8}$/.test(doc.bundleVersion) || !Array.isArray(doc.assets)) throw Error('清单格式错误');
   for (const a of doc.assets) {
     const ext = ['roadMesh','insignia'].includes(a.id) ? 'bin' : targets[a.id]?.split('.').pop();
     if (!ids.delete(a.id) || files.has(a.file) || urls.has(fileId(a.view)) ||
@@ -51,6 +51,20 @@ export function validateManifest(doc) {
 }
 
 export const readManifest = () => validateManifest(JSON.parse(readFileSync(manifestPath, 'utf8')));
+
+// Contributors can build a candidate locally without inventing a Drive ID.
+export function candidate(old, file, bytes) {
+  const match = /^([a-zA-Z0-9][a-zA-Z0-9_-]*)-v(\d+\.\d+\.\d+)\.(bin|jpg|hdr)$/.exec(file);
+  const version = match?.[2];
+  const next = version?.split('.').map(Number);
+  const before = old.version.split('.').map(Number);
+  const k = next?.findIndex((n,j) => n !== before[j]);
+  if (!version || k < 0 || next[k] <= before[k] || !next.every(Number.isSafeInteger) ||
+      !old.file.endsWith('.'+match[3]) || !bytes.length) {
+    throw Error('请使用高于 ' + old.version + ' 的同类型素材，格式为 名称-vX.Y.Z.扩展名');
+  }
+  return {id:old.id,version,file,bytes:bytes.length,sha256:sha256(bytes)};
+}
 
 export function verify(a, bytes) {
   if (bytes.length !== a.bytes || sha256(bytes) !== a.sha256) {
@@ -74,8 +88,8 @@ export function writeAtomic(path, bytes) {
 // The signed-in browser link is never fetched as a binary file. Only send credentials
 // to the fixed Drive API origin. The URL fragment carries the human-readable filename.
 export async function download(a, token, request = fetch) {
-  if (!token) throw Error('请下载 ' + a.view + ' 至 ' + cacheFile(a) +
-    '，或在本地提供临时 GOOGLE_DRIVE_ACCESS_TOKEN');
+  if (!token) throw Error('缺少 ' + a.file + '。协作者可运行 npm run assets:import -- 素材包.zip。' +
+    '维护者可下载 ' + a.view + ' 至 ' + cacheFile(a) + '，或在本地提供临时 GOOGLE_DRIVE_ACCESS_TOKEN');
   const url = downloadURL(a.view, a.file);
   if (url !== a.url) throw Error('下载地址与清单不符');
   const response = await request(url, {

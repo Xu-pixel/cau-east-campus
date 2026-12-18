@@ -1,9 +1,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {buildInput,download,readManifest,sections,sha256,validateManifest,verify} from './asset-lib.mjs';
+import {buildInput,candidate,download,readManifest,sections,sha256,validateManifest,verify} from './asset-lib.mjs';
 
 test('manifest includes exactly one pin per build input',()=>{
   const m=readManifest();
+  for (const bundleVersion of [null,'../1.0.0','latest','1.0','1.0.0.zip'])
+    assert.throws(()=>validateManifest({...m,bundleVersion}));
   assert.throws(()=>validateManifest({...m, assets:m.assets.slice(1)}));
   assert.throws(()=>validateManifest({...m, assets:[...m.assets,m.assets[0]]}));
   for(const patch of [{file:'../bad-v1.0.0.jpg'},{version:'99.0.0'},{sha256:'?'},{bytes:-1}]){
@@ -50,4 +52,14 @@ test('geometry payloads reject truncated, duplicate, and extra sections',()=>{
   assert.throws(()=>sections(make([['x',2]],'123')));
   const road=readManifest().assets.find(a=>a.id==='roadMesh');
   assert.throws(()=>buildInput(road,a),/路网/);
+});
+
+test('candidate metadata is portable, versioned and independent of Drive',()=>{
+  const old={id:'grassColor',version:'1.0.0',file:'grass-v1.0.0.jpg'};
+  const bytes=Buffer.from('fixture');
+  const file='green-v1.1.0.jpg';
+  assert.deepEqual(candidate(old,file,bytes),{id:old.id,version:'1.1.0',file,bytes:7,sha256:sha256(bytes)});
+  for (const name of ['grass-v1.0.0.jpg','grass-v0.8.0.jpg','grass-v2.0.0.hdr','../grass-v2.0.0.jpg'])
+    assert.throws(()=>candidate(old,name,bytes));
+  assert.throws(()=>candidate(old,file,Buffer.alloc(0)));
 });

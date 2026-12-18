@@ -1,24 +1,26 @@
 # 中国农业大学东校区漫游
 
-基于 Three.js、WebGPU、TSL 与 WGSL 的校园漫游。**1.5.1** 将花园灯具移入绿地，加厚花坛、座椅和路缘积雪。六个离线入口共用同一份校园几何和材质。
+基于 Three.js、WebGPU、TSL 与 WGSL 的校园漫游。**1.5.2** 默认进入第一人称行走，支持用独立素材包构建。六个离线入口共用同一份校园几何和材质。
 
 **[认领 Todo v1](docs/todo/v1.md)** · [任务版本记录](TODO.md) · [分工与验收](CONTRIBUTING.md) · [素材清单与版本更新](docs/assets.md)
 
 ## 第一次构建
 
-使用 Node.js 22 或更新版本及 npm。下载 [Drive 素材目录](https://drive.google.com/drive/folders/1Zu5cLhUn4Yy89iEm1BVDGt4QSyE0YsAX) 中的七个文件，放在仓库旁的 `outputs/CAU-East-Campus-Assets/v1.0.0/`。如果已有其他缓存路径，见[素材说明](docs/assets.md)。需要素材目录的读取权限。
+使用 Node.js 22 或更新版本及 npm。协作者从项目的 GitHub Releases 或维护者手中获取对应版本素材包，无需申请 Google Drive 权限。本版需要 `cau-east-assets-v1.0.0.zip`，下例将它放在仓库旁的 `outputs/` 中。已校验过七项素材的工作目录可跳过导入。
 
 ```text
 工作目录/
 ├── cau-east-campus/                  ← 在这里运行命令
 │   ├── package.json
 │   └── assets/manifest.json
-└── outputs/CAU-East-Campus-Assets/
-    └── v1.0.0/                       ← 七个版本化文件
+└── outputs/
+    ├── cau-east-assets-v1.0.0.zip    ← 只读素材包
+    └── CAU-East-Campus-Assets/       ← 导入后自动创建的缓存
 ```
 
 ```sh
 npm ci
+npm run assets:import -- ../outputs/cau-east-assets-v1.0.0.zip
 npm run build
 npm run board
 ```
@@ -37,7 +39,7 @@ npm run board
 
 ## 漫游与测试
 
-用支持 WebGPU 且开启硬件加速的 Edge 或 Chrome 打开漫游。单击锁定鼠标，移动鼠标环视，WASD 行走，Esc 释放鼠标。空格切换自动步行，H 隐藏界面。
+用支持 WebGPU 且开启硬件加速的 Edge 或 Chrome 打开漫游。普通入口默认在地面行走。首次按 WASD、方向键或单击画面即锁定鼠标，移动鼠标环视。Esc 释放后可单击或按 P 恢复。带机位编号的链接保留拍照构图。[浏览器要求先有用户操作](https://developer.mozilla.org/en-US/docs/Web/API/Element/requestPointerLock#security)。空格切换自动步行，H 隐藏界面。
 
 | 快捷键 | 功能 |
 | --- | --- |

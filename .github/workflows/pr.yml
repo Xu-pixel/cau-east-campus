@@ -1,0 +1,48 @@
+name: Campus PR
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      # Enable only after the first approved bundle is attached to a Release.
+      # Read the manifest as data. Never execute PR scripts in this step.
+      - name: Download approved release assets
+        if: vars.CAU_ASSET_RELEASES == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(jq -er '.bundleVersion | strings' assets/manifest.json)"
+          [[ "$version" =~ ^[0-9]{1,8}\.[0-9]{1,8}\.[0-9]{1,8}$ ]] || exit 1
+          gh release download "assets-v$version" --repo "$GITHUB_REPOSITORY" \
+            --pattern "cau-east-assets-v$version.zip" --output "$RUNNER_TEMP/campus.zip"
+      - name: Check tracked files and asset manifest
+        run: |
+          npm run check:git
+          npm run test:assets
+      - name: Build from a verified read-only snapshot
+        if: vars.CAU_ASSET_RELEASES == 'true'
+        env:
+          CAU_ASSET_DIR: ${{ runner.temp }}/campus-cache
+        run: |
+          npm ci
+          npm run assets:import -- "$RUNNER_TEMP/campus.zip"
+          npm run build
+          npm run test:scene
+          node --test scripts/nature.test.mjs scripts/snow.test.mjs
+      - name: Report limited coverage
+        if: vars.CAU_ASSET_RELEASES != 'true'
+        run: echo 'Asset Releases are disabled. No scene build was run.' >> "$GITHUB_STEP_SUMMARY"

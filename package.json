@@ -1,10 +1,13 @@
 {
   "name": "cau-east-seasons",
-  "version": "1.5.1",
+  "version": "1.5.2",
   "private": true,
   "type": "module",
   "scripts": {
     "assets:fetch": "node scripts/assets.mjs fetch",
+    "assets:preview": "node scripts/assets.mjs preview",
+    "assets:pack": "node scripts/asset-pack.mjs pack",
+    "assets:import": "node scripts/asset-pack.mjs import",
     "assets:check": "node scripts/assets.mjs check",
     "assets:register": "node scripts/register-asset.mjs",
     "prebuild": "node scripts/assets.mjs prepare",
@@ -12,6 +15,7 @@
     "test:assets": "node --test scripts/assets.test.mjs",
     "test:scene": "node trees-check.mjs && node weather-test.mjs && node access-test.mjs",
     "build": "node seasons/build.mjs",
+    "test:walk": "node scripts/test-walk.mjs",
     "test:snow": "node --test scripts/nature.test.mjs scripts/snow.test.mjs && node scripts/test-light.mjs seasons/东校区漫游·厚雪.html",
     "test:nature": "node --test scripts/nature.test.mjs && node scripts/test-light.mjs seasons/东校区漫游·风与雪.html nature",
     "bench:nature": "node scripts/bench-light.mjs nature 1600 900 auto . nature",
