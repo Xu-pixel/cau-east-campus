@@ -12,6 +12,8 @@ for (const {id,file,sha256} of inputs) {
   assert.equal(createHash('sha256').update(read('dist/assets/'+name)).digest('hex'),sha256)
   assert(scripts.includes('/assets/'+name),name)
 }
+const {outputDirectory} = JSON.parse(read('vercel.json'))
+assert.equal(outputDirectory, 'dist', 'Vercel must publish the Vite output directory')
 const root = readdirSync(new URL('../dist/', import.meta.url)).sort()
 assert.deepEqual(root, ['assets','index.html'])
 assert(files.every(f => /-[a-zA-Z0-9_-]+\.(js|css|jpg|hdr)$/.test(f)))
