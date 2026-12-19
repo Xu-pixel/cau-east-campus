@@ -1,6 +1,6 @@
 # 晨昏光影与移动性能 · 1.4.0
 
-打开 `seasons/东校区漫游·光影优化.html` 会看到秋季 06:23 的图书馆广场。这个入口和原来的三个入口使用同一套着色器。保留建筑、路网和碰撞数据，沿用 [v1.0.0 的七项素材](assets.md)。
+打开 `/?start=light` 会看到秋季 06:23 的图书馆广场。保留建筑、路网和碰撞数据，沿用 [v1.0.0 的七项素材](assets.md)。
 
 ## 看哪里
 
@@ -58,16 +58,16 @@ npm run bench:light -- movie 1600 900 fine
 npm run test:light
 ```
 
-基准结果写在 `dist/checks/bench/`，每个标签一份 JSON。若旁边有已构建的旧版源码目录，可把路径作为最后一个参数传给当前的基准脚本，如 `npm run bench:light -- old 1600 900 fine ../baseline`。两版使用相同分辨率，分开运行，尽量保持显卡负载和功耗模式一致。
+基准结果写在 `artifacts/checks/bench/`，每个标签一份 JSON。若旁边有已构建的旧版源码目录，可把路径作为最后一个参数传给当前的基准脚本，如 `npm run bench:light -- old 1600 900 fine ../baseline`。两版使用相同分辨率，分开运行，尽量保持显卡负载和功耗模式一致。
 
-若要生成对照页，准备好原版离线文件并把下面的 `../baseline/seasons/cinema.html` 换成其路径。在 PowerShell 中运行以下命令。
+若要生成对照页，准备好原版离线文件并把下面的 `../baseline/archived.html` 换成其路径。在 PowerShell 中运行以下命令。
 
 ```powershell
 $views = '1.2_383_0,60.2_408_0,42.0_1072_0,42.2_447_0,2.1_1125_0,2.2_1096_0,8.2_1106_0,3.3_1090_3,58.1_555_0,66.2_388_0,52.3_1245_0'
-node scripts/seasons-check.mjs before $views 1600 900 ../baseline/seasons/cinema.html
-node scripts/seasons-check.mjs after $views 1600 900 "seasons/东校区漫游·光影优化.html"
+node scripts/seasons-check.mjs before $views 1600 900 ../baseline/archived.html
+node scripts/seasons-check.mjs after $views 1600 900 light
 npm run compare:light
-npm run test:light -- "seasons/东校区漫游·光影优化.html" "dist/校园光影·同机位对照.html"
+npm run test:light -- light "artifacts/校园光影·同机位对照.html"
 ```
 
-截图、离线包和测试报告保留在本地。图片取自浏览器内相同机位、时刻与天气的实际画面。对照页内嵌 11 组图，无需 WebGPU 即可查看。
+截图、对照页和测试报告保留在本地。图片取自浏览器内相同机位、时刻与天气的实际画面。对照页内嵌 11 组图，无需 WebGPU 即可查看。

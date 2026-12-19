@@ -44,9 +44,9 @@ const shots=snow?[
  ['52.3_1245_0','灯下','男生楼西南侧'],
  ['66.2_388_0','阶前','体育馆北侧']
 ];
-const [old='before',current='after',dest='dist/校园光影·同机位对照.html']=process.argv.slice(2);
+const [old='before',current='after',dest='artifacts/校园光影·同机位对照.html']=process.argv.slice(2);
 if(![old,current].every(k=>/^[\w-]+$/.test(k))||old===current)throw Error('Choose two separate capture labels.');
-const dir=resolve('dist/checks');
+const dir=resolve('artifacts/checks');
 function picture(label,id){
  const bytes=readFileSync(resolve(dir,label,id+'.jpg'));
  return 'data:image/jpeg;base64,'+bytes.toString('base64')

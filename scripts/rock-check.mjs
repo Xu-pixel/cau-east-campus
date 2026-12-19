@@ -3,7 +3,7 @@ import {checkScene} from './scene-check.mjs';
 await checkScene({folder:'test',name:'rock'},async ({
   p,goto,frame,press,shot,sun,active,period,capture,test,report
 })=>{
- await goto(process.argv[2]||'seasons/东校区漫游·攀岩墙.html');
+ await goto(process.argv[2]||'climb');
  await frame(40);await shot('home-rock');
  test(await active('[data-place="61"]')&&await p.inputValue('#clockSlider')==='561'&&await active('[data-year="0"]'),'Start at wall, spring 09:21');
  await press('c');await shot('camera-rock');await press('Escape');
@@ -23,5 +23,5 @@ await checkScene({folder:'test',name:'rock'},async ({
  await press('k');await period(3,1250,3);await frame(26);await press('h');await shot('snow');await press('h');
  await press('l');await p.click('#resetSky');await press('Escape');
  test((await sun()).includes('09:21'),'Reset original sky');
- test(!report.errors.length&&!report.remote.length,'No rendering errors, offline');
+ test(!report.errors.length&&!report.remote.length,'No rendering errors, local assets');
 });

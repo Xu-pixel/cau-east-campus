@@ -1,7 +1,7 @@
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {build} from '../grade/site.mjs';
 import {lowPad,sampleKey,planeGrid} from '../grade/relief.mjs';
-mkdirSync('dist/roads', {recursive: true});
+mkdirSync('artifacts/roads', {recursive: true});
 const surfaces=[];
 let faces=0,pts=0;
 const data=build({webLOD:true,undraped:true,emit:b=>{
@@ -18,4 +18,4 @@ const data=build({webLOD:true,undraped:true,emit:b=>{
  }
  if(k!==p.length)console.log('indexed',name,k,p.length);
 }});
-writeFileSync('dist/roads/scan.json',JSON.stringify({...data,grid:planeGrid(),surfaces}));console.log(faces,pts,surfaces.length,data.layout.ways.length,data.bounds);
+writeFileSync('artifacts/roads/scan.json',JSON.stringify({...data,grid:planeGrid(),surfaces}));console.log(faces,pts,surfaces.length,data.layout.ways.length,data.bounds);

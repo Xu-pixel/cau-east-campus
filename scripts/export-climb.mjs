@@ -64,6 +64,6 @@ scene.traverse(o=>{
 });
 const size=new T.Box3().setFromObject(scene).getSize(new T.Vector3());
 assert(checked===tri&&checked>100000&&size.y>15&&size.y<19);
-if (!process.argv[2]) mkdirSync('dist',{recursive:true});
-writeFileSync(process.argv[2]||'dist/攀岩墙.glb',new Uint8Array(bytes));
+if (!process.argv[2]) mkdirSync('artifacts',{recursive:true});
+writeFileSync(process.argv[2]||'artifacts/攀岩墙.glb',new Uint8Array(bytes));
 console.log('GLB verified',checked,'triangles,',items.size,'groups,',size.toArray(),'m,',bytes.byteLength,'bytes');

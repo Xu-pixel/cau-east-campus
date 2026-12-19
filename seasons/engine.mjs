@@ -59,7 +59,7 @@ export function recommendedQuality(){
  return innerWidth*innerHeight*Math.max(devicePixelRatio,1.26)**2>3400000?'auto':'fine'
 }
 export async function init(canvas,quality='fine'){
- if(!navigator.gpu)throw Error('这里没有可用的 WebGPU。请用开启图形加速的 Edge 或 Chrome 打开，或使用离线包里的流畅版。');
+ if(!navigator.gpu)throw Error('这里没有可用的 WebGPU。请用开启图形加速的 Edge 或 Chrome 打开，或切换至 WebGL 流畅版。');
  const {grassColor,grassNormal,crackedFile,dayFile,duskFile}=await resources();
  const renderer=new T.WebGPURenderer({canvas,alpha:false,antialias:false,powerPreference:'high-performance',trackTimestamp:false});
  await renderer.init();

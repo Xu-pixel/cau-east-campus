@@ -4,7 +4,7 @@ import {checkScene} from './scene-check.mjs';
 await checkScene({folder:'story',name:'tour',viewport:{width:1280,height:720}},async ({
   p,goto,frame,press,visible,shot,sun,test,report
 })=>{
- await goto(process.argv[2]||'seasons/cinema.html');
+ await goto(process.argv[2]||'cinema');
  await press("b");await press("l");await p.click('[data-year="2"]');await p.fill('#clockSlider','961');await p.check('#follow');await press("l");await frame(12);
  const before=await sun();test(before.includes('秋季')&&before.includes('16:01'),before);
  await press('t');
@@ -25,5 +25,5 @@ await checkScene({folder:'story',name:'tour',viewport:{width:1280,height:720}},a
  if(locked)console.log('pointer lock',locked);
  await p.mouse.move(621,481,{steps:14});await p.keyboard.down('w');await frame(24);await p.keyboard.up('w');await frame(14);await press('l');await frame(9);
  test(await visible('#calendar'),'Open controls after mouse look and walk');
- test(!report.errors.length&&!report.remote.length,'WebGPU offline tour');
+ test(!report.errors.length&&!report.remote.length,'WebGPU tour with local assets');
 });

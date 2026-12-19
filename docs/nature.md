@@ -1,8 +1,8 @@
 # 风与雪 · 1.5.1
 
-`seasons/东校区漫游·厚雪.html` 从 70 号机位「雪径东望」开始，时间为冬季 17:57。按 **L** 可以回到这个机位，也能切换到 69 号「雪后园路」看白天的雪层。
+漫游首页从 70 号机位「雪径东望」开始，时间为冬季 17:57。按 **L** 可以回到这个机位，也能切换到 69 号「雪后园路」看白天的雪层。
 
-用开启硬件加速的 Edge 或 Chrome 打开 `seasons/东校区漫游·风与雪.html`。按 **L** 选择「银杏近枝」「水畔树荫」「夏日草浪」或「雪后灯影」。按 **C** 可另外选择 69 号「水畔园路」，在同一位置切换晴天、雨后、积雪。选择积雪会自动切到冬季，换到春夏秋会清除积雪。冬季可以切回晴天看无雪的枝架。
+用开启硬件加速的 Edge 或 Chrome 打开 `/?start=wind`。按 **L** 选择「银杏近枝」「水畔树荫」「夏日草浪」或「雪后灯影」。按 **C** 可另外选择 69 号「水畔园路」，在同一位置切换晴天、雨后、积雪。选择积雪会自动切到冬季，换到春夏秋会清除积雪。冬季可以切回晴天看无雪的枝架。
 
 ## 风动和细节
 
@@ -50,10 +50,10 @@ npm run bench:nature
 node scripts/bench-light.mjs nature-fine 1600 900 fine . nature
 ```
 
-性能日志位于 `dist/checks/bench/`。静态对照的 67–69 号机位在旧版中没有预设，复测时需要把三个相机坐标附加到旧版的本地测试副本，保持其渲染代码不变。用 `scripts/seasons-check.mjs` 分别生成两组 1600 × 900 的同名截图后，可运行下面的命令生成离线对照页。
+性能日志位于 `artifacts/checks/bench/`。静态对照的 67–69 号机位在旧版中没有预设，复测时需要把三个相机坐标附加到旧版的本地测试副本，保持其渲染代码不变。用 `scripts/seasons-check.mjs` 分别生成两组 1600 × 900 的同名截图后，可运行下面的命令生成离线对照页。
 
 ```sh
-node scripts/compare-light.mjs nature-before nature-after "dist/校园风雪·同机位对照.html" nature
+node scripts/compare-light.mjs nature-before nature-after "artifacts/校园风雪·同机位对照.html" nature
 ```
 
 ### 复测厚雪
@@ -72,6 +72,6 @@ node scripts/compare-light.mjs nature-before nature-after "dist/校园风雪·�
 npm run build
 npm run test:snow
 node scripts/bench-light.mjs snow-deep 1600 900 auto . snow
-node scripts/seasons-check.mjs depth-release "70.3_1077_3,70.3_728_3,70.1_748_0,69.3_671_3,58.3_768_3,60.3_841_3,42.3_668_3,42.3_1018_3,2.3_1020_3,67.3_920_3,3.3_1090_3" 1600 900 "seasons/东校区漫游·厚雪.html"
-node scripts/compare-light.mjs depth-original depth-release "dist/厚雪与灯位·同机位对照.html" snow
+node scripts/seasons-check.mjs depth-release "70.3_1077_3,70.3_728_3,70.1_748_0,69.3_671_3,58.3_768_3,60.3_841_3,42.3_668_3,42.3_1018_3,2.3_1020_3,67.3_920_3,3.3_1090_3" 1600 900 snow
+node scripts/compare-light.mjs depth-original depth-release "artifacts/厚雪与灯位·同机位对照.html" snow
 ```

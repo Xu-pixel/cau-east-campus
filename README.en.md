@@ -2,7 +2,7 @@
 
 [简体中文](README.md) · **English** · [Explore the campus](https://cau-3d.vercel.app/)
 
-Version **1.6.0** opens in first-person walking mode. The walkthrough uses Three.js, WebGPU, TSL and WGSL. All six offline pages share the same campus geometry and materials.
+Version **1.6.0** opens in first-person walking mode. The walkthrough uses Three.js, WebGPU, TSL and WGSL. Switch seasons, time and viewpoints on the same page.
 
 **[Claim a v1 task](docs/todo/v1.md)** · [Task history](TODO.md) · [Contributing and review](CONTRIBUTING.md) · [Asset versions](docs/assets.md)
 
@@ -18,7 +18,7 @@ The first run installs dependencies, downloads the seven [pinned assets](assets/
 
 - `npm run assets:fetch` prepares the assets without starting Vite. It uses only built-in Node.js modules.
 - `npm run assets:check` checks the cache offline. See [asset management](docs/assets.md) for cache paths and version updates.
-- `npm run build` creates the website and six standalone HTML pages. Run `npm ci` first if you skipped the development server.
+- `npm run build` creates one deployable site in `dist/`. Run `npm ci` first if you skipped the development server.
 
 ## Submitting changes
 
@@ -38,31 +38,17 @@ Drag attachments into the PR description or a comment. For models or assets alon
 
 Keep models, textures, screenshots and build outputs outside Git. Maintainers verify submissions, archive files, record versions and update the asset manifest. See the [contribution guide](CONTRIBUTING.md).
 
-## Development and deployment
+## Build and deploy
 
-- Run `npm run dev` to start Vite. The root page opens in deep snow. Other routes are `/wind/`, `/light/`, `/autumn/`, `/climb/` and `/cinema/`.
-- `npm run build:web` checks TypeScript and builds into `dist/site/`. Run `npm run test:web` to verify entry pages and asset hashes, then `npm run preview` to inspect the build. The task board stays separately in `dist/`.
-- `seasons/main.ts` and `seasons/resources.ts` handle startup and asset loading. Three.js, roads and the shield emblem each have a separate hashed file. Rendering uses JS, TSL and WGSL. Rollup uses its official WASM package for Windows systems that restrict native extensions.
-- To deploy to Vercel, copy `dist/site/` into an empty staging directory as `public/`. Place the repository’s `vercel.json` alongside it. Deploy as a static site with `public` as the output directory and no server-side install or build commands. Keep the repository, asset cache and local credentials out of the upload. If `../outputs/东校区漫游·男生楼与道路.html` exists at build time, the site includes `/webgl.html` for browsers without WebGPU.
-- Hashed files under `/assets/` are cached for one year. Browsers revalidate entry HTML on each visit. After changing assets, update the manifest and rebuild. Never overwrite a published hashed file. Code-only changes preserve texture and HDR URLs.
+Run `npm run build` to check TypeScript and build the Vite site. Run `npm run preview` to serve it locally, or deploy the entire `dist/` directory to a static host. Run `npm run test:web` to verify the entry point and asset hashes.
 
-## Offline pages
+The only entry point is `dist/index.html`. Serve it over HTTP with the scripts, textures and HDR files in `dist/assets/`. Vercel caches hashed assets for one year and revalidates the HTML on each visit.
 
-Run `npm run build:offline` to bundle each page and its assets into one HTML file with esbuild. These pages work without an internet connection or local server. Run `npm run board` separately for the task board.
-
-| Output | Starting view or purpose |
-| --- | --- |
-| `seasons/东校区漫游·厚雪.html` | Winter, 17:57, looking east from the garden path toward the men’s residence |
-| `seasons/东校区漫游·风与雪.html` | Autumn, 08:25, close to the ginkgo branches outside the library |
-| `seasons/东校区漫游·光影优化.html` | Autumn, 06:23, overlooking the library plaza |
-| `seasons/cinema.html` | Summer, by the water channel and lawn |
-| `seasons/东校区漫游·金秋.html` | Autumn, 06:28, north stairs of the gymnasium |
-| `seasons/东校区漫游·攀岩墙.html` | Spring, southeast corner of Residence Hall 3 |
-| `dist/board-v1.html` | Select an area or building to see assignments, viewpoints, source files and acceptance criteria |
+The tour opens on a snowy winter path. Press **L** for lighting and seasons or **C** for viewpoints. Browsers without WebGPU switch to WebGL automatically. Use `/?renderer=webgl` to select it manually. WebGL uses fixed lighting presets. Continuous time controls, dynamic wind and 4K export require WebGPU.
 
 ## Controls and testing
 
-Use Edge or Chrome with hardware acceleration and WebGPU enabled. Standard pages start at ground level. Press WASD or an arrow key, or click the scene, to capture the pointer. Move the mouse to look around. Esc releases the pointer. Click or press P to capture it again. [Browsers require a user gesture for pointer lock](https://developer.mozilla.org/en-US/docs/Web/API/Element/requestPointerLock#security). Links with a viewpoint ID preserve the photo composition.
+Use Edge or Chrome with hardware acceleration and WebGPU enabled. The tour starts at ground level. Press WASD or an arrow key, or click the scene, to capture the pointer. Move the mouse to look around. Esc releases the pointer. Click or press P to capture it again. [Browsers require a user gesture for pointer lock](https://developer.mozilla.org/en-US/docs/Web/API/Element/requestPointerLock#security). Links with a viewpoint ID preserve the photo composition.
 
 Open the map or toggle flight at the top left. On touchscreens, drag in the lower left to move. Elsewhere, swipe right to look right or up to look up. Pinch to zoom. In flight, hold the arrows on the right to climb or descend.
 

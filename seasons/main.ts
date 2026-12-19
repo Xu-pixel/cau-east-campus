@@ -1,23 +1,24 @@
-import {resources} from './resources'
-
+export {}
 const status = document.querySelector<HTMLElement>('#status')!
-function fail(message: string) {
-  status.textContent = message
-  document.getElementById('progress')!.hidden = true
-  document.getElementById('fallback')!.hidden = false
-}
+const url = new URL(location.href)
+const webgl = url.searchParams.get('renderer') === 'webgl' || url.pathname === '/webgl.html' || !Reflect.get(navigator, 'gpu')
+const fallback = document.querySelector<HTMLAnchorElement>('#fallback')!
+url.searchParams.set('renderer','webgl')
+fallback.href = url.href
+if (webgl) fallback.remove()
 
 async function launch() {
-  if (!('gpu' in navigator) || !Reflect.get(navigator, 'gpu')) {
-    fail('当前浏览器未启用 WebGPU，可打开下方流畅版。')
-    return
-  }
-  status.textContent = '正在读取场景素材'
-  const [app] = await Promise.all([import('./app.mjs'), resources()])
-  status.textContent = '正在初始化 WebGPU'
-  app.boot()
+  status.textContent = webgl ? '正在初始化 WebGL' : '正在读取场景素材'
+  const [app] = await Promise.all([
+    import('./app.mjs'),
+    webgl ? undefined : import('./resources').then(m => m.resources())
+  ])
+  status.textContent = webgl ? '正在初始化 WebGL' : '正在初始化 WebGPU'
+  app.boot(webgl)
 }
 launch().catch(error => {
   console.error(error)
-  fail('场景加载失败，请刷新页面重试。')
+  status.textContent = '场景加载失败，请刷新页面重试。'
+  document.getElementById('progress')!.hidden = true
+  fallback.hidden = false
 })

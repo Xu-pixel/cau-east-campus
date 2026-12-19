@@ -3,7 +3,7 @@ import {checkScene} from './scene-check.mjs';
 await checkScene({folder:'test',name:'final'},async ({
   p,goto,frame,press,visible,shot,sun,active,hidden,period,capture,test,report
 })=>{
- await goto(process.argv[2]||'seasons/cinema.html');
+ await goto(process.argv[2]||'cinema');
  await frame(36);await shot('home');
  await p.click('#calendarToggle');await shot('calendar');
  test(await visible('#calendar')&&await p.inputValue('#clockSlider')==='813'&&await active('[data-year="1"]'),'Default summer 13:33');
@@ -38,5 +38,5 @@ await checkScene({folder:'test',name:'final'},async ({
  await p.setViewportSize({width:886,height:528});await frame(9);await p.click('#calendarToggle');await p.click('[data-year="0"]');await p.click('[data-weather="1"]');
  await p.click('#resetSky');await press('Escape');await frame(4);
  test((await sun()).includes('13:33'),'Compact window and reset');
- test(!report.errors.length&&!report.remote.length,'No rendering errors, offline');
+ test(!report.errors.length&&!report.remote.length,'No rendering errors, local assets');
 });

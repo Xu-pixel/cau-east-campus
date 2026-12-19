@@ -1,9 +1,8 @@
 import {chromium} from 'playwright-core';
-import {resolve} from 'node:path';
-import {pathToFileURL} from 'node:url';
+import {previewSite} from './preview-site.mjs';
 import assert from 'node:assert/strict';
 
-const file=process.argv[2]||'seasons/东校区漫游·厚雪.html';
+const file=process.argv[2]||'';
 const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'msedge',headless:true,
  args:['--force-high-performance-gpu','--use-angle=d3d11','--disable-background-networking']});
 const page=await browser.newPage({viewport:{width:1280,height:720}});
@@ -12,9 +11,10 @@ page.on('pageerror',e=>errors.push(e.message));
 const locked=state=>page.waitForFunction(s=>(document.pointerLockElement===document.getElementById('view'))===s&&
  document.getElementById('aim').hidden!==s,state,{timeout:4500});
 const menu=(key,id)=>page.keyboard.press(key).then(()=>page.locator('#'+id).waitFor({state:'visible'}));
+let site;
 try{
- await page.context().setOffline(true);
- await page.goto(pathToFileURL(resolve(file)).href);
+ site=await previewSite(page,errors);
+ await site.goto(file);
  await page.locator('#loader').waitFor({state:'hidden',timeout:120000});
  assert(await page.evaluate(()=>document.body.classList.contains('walking')));
  await page.keyboard.down('w');
@@ -37,9 +37,27 @@ try{
  await page.evaluate(()=>location.hash='#1');
  await page.waitForFunction(()=>!document.body.classList.contains('walking'));
  assert.deepEqual(errors,[]);
- console.log('Esc, manual recapture, light and camera controls, click and photo link OK')
+ console.log('Esc, manual recapture, light and camera controls, click and photo link OK');
+ if(!file){
+  const requests=[];
+  page.on('request',r=>requests.push(r.url()));
+  await page.addInitScript(()=>Object.defineProperty(navigator,'gpu',{value:undefined}));
+  await site.goto('');
+  await page.locator('#loader').waitFor({state:'hidden',timeout:120000});
+  assert.equal(await page.textContent('#rendererName'),'WebGL 2');
+  assert(!requests.some(url=>/three-webgpu-|\.(hdr|jpg)$/.test(url)));
+  await menu('m','mapBox');
+  await page.selectOption('#destinations',{label:'攀岩墙'});
+  assert.match(await page.textContent('#hint'),/攀岩墙/);
+  await page.keyboard.press('v');
+  await page.waitForFunction(()=>Number(document.getElementById('meters').textContent)>7);
+  await page.keyboard.press('v');
+  assert.equal(await page.getAttribute('#fly','aria-pressed'),'false');
+  assert.deepEqual(errors,[]);
+  console.log('Same entry without WebGPU: WebGL, climbing wall, flight and landing OK');
+ }
 } catch(e){
  console.error(await page.evaluate(()=>[document.activeElement.id,document.pointerLockElement?.id,
  document.getElementById('lookHint').textContent,document.getElementById('hint').textContent]),errors);
  throw e
-} finally {await browser.close()}
+} finally {await browser.close();await site?.close()}

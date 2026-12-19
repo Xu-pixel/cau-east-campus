@@ -2,7 +2,6 @@ import {clock,months,weathers,presets,skyRig} from './daylight.mjs';
 import {frameAt,duration} from './itinerary.mjs';
 import {altitude} from '../grade/relief.mjs';
 import {handheld,sensor,traverse,trailView} from '../grade/motion.mjs';
-import {init,recommendedQuality} from './engine.mjs';
 import {navigation} from '../grade/nav.mjs';
 import {flightController,flightLimit} from '../grade/flight.mjs';
 import {plazaSound} from '../grade/sound.mjs';
@@ -113,16 +112,35 @@ const stroll=new Map([
 ]);
 const exitIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg>';
 const touch=matchMedia('(pointer:coarse)').matches;
-function fail(e){$('loader').style.opacity=1;$('loader').hidden=false;$('status').innerText=e.message||'请开启浏览器图形加速后重试。';$('progress').hidden=true;$('fallback').hidden=false;console.error(e)}
-async function start(){
- const snowEntry=document.documentElement.dataset.start==='snow';
- const windEntry=document.documentElement.dataset.start==='wind';
- const lightEntry=document.documentElement.dataset.start==='light'||windEntry||snowEntry;
- const defaultQuality=lightEntry?recommendedQuality():'fine';
+function fail(e){$('loader').style.opacity=1;$('loader').hidden=false;$('status').innerText=e.message||'请开启浏览器图形加速后重试。';$('progress').hidden=true;if($('fallback'))$('fallback').hidden=false;console.error(e)}
+// One entry point. Old deep links select the same presets as the in-page controls.
+const starts=new Map([
+ ['snow',  [69,3,1077,3,6]],
+ ['wind',  [66,2,505,0,4]],
+ ['light', [0,2,383,0,4]],
+ ['autumn',[65,2,388,0,4]],
+ ['climb', [60,0,561,0,0]],
+ ['cinema',[57,1,813,0,0]]
+]);
+async function start(webgl){
+ const search=new URLSearchParams(location.search);
+ const startKey=search.get('start')||location.pathname.split('/')[1];
+ const [homeStation,year,minutes,weather,glPreset]=starts.get(startKey)||starts.get('snow');
+ const homeSky=[year,minutes,weather];
+ const renderer=webgl?await import('./webgl/engine.mjs'):await import('./engine.mjs');
+ const defaultQuality=webgl?'smooth':renderer.recommendedQuality();
+ if(webgl){
+  $('rendererName').textContent='WebGL 2';
+  $('calendarToggle').title='光照预设（L）';
+  $('calendarToggle').setAttribute('aria-controls','cameraBox');
+  $('save4').hidden=$('openSky').hidden=true;
+  $('quality').querySelector('[value="ultra"]').remove();
+  $('quickViews').open=true;
+ }
  $('quality').value=defaultQuality;
- const engine=await init(view,defaultQuality),{cam,data,T}=engine,nav=navigation(data);
+ const engine=await renderer.init(view,defaultQuality),{cam,data,T}=engine,nav=navigation(data);
  const flight=flightController(data.bounds,engine.scene.children);
- const startLight=Number(new URLSearchParams(location.search).get('light')??([48,49].includes(+location.hash.slice(1))?'1':[11,51].includes(+location.hash.slice(1))?'0':'4'));
+ const startLight=Number(search.get('light')??([48,49].includes(+location.hash.slice(1))?'1':[11,51].includes(+location.hash.slice(1))?'0':'4'));
  let calendar=[1,813,0],keeping=false,busy=false;
  const evening=m=>m<0?skyRig(...calendar).lamp>.42:m===1||m>=5;
  $('device').textContent=engine.gpu.replace(/^ANGLE \([^,]+, /,'').replace(/ \(0x[0-9A-F]+\).*| Direct3D.*$/i,'');
@@ -148,7 +166,7 @@ async function start(){
   ['grain','胶片颗粒',0,2,.05,x=>Math.round(x*100)+'%'],
   ['ev','曝光补偿',-2,2,.1,x=>(x>0?'+':'')+x.toFixed(1)+' EV']
  ];
- const controls=knobs.map(([key,txt,min,max,step,fmt])=>{
+ const controls=knobs.filter(([key])=>!webgl||!['bloom','falloff','vignette'].includes(key)).map(([key,txt,min,max,step,fmt])=>{
   let label=document.createElement('label'),input=document.createElement('input'),output=document.createElement('output');
   Object.assign(input,{type:'range',min,max,step,value:optics[key],id:'set-'+key});input.setAttribute('aria-label',txt);
   label.append(txt,input,output);$('sliders').append(label);
@@ -160,6 +178,7 @@ async function start(){
   $('calendar').hidden=true;$('calendarToggle').setAttribute('aria-expanded','false')
  }
  function toggleSky(){
+  if(webgl){releaseForPanel();cameraMenu();return}
   const open=$('calendar').hidden;
   closePanels();
   if(!open){focusView();return}
@@ -174,6 +193,7 @@ async function start(){
   if(show)collapseSky();
   if(show&&!$('mapBox').hidden)mapToggle(false);
   $('cameraBox').hidden=!show;$('camera').setAttribute('aria-expanded',String(show));
+  if(webgl)$('calendarToggle').setAttribute('aria-expanded',String(show));
   if(show){chooseGroup(currentGroup(place));showRate();$('cameraBox').scrollTop=0;$('save').focus({preventScroll:true})}
   else focusView()
  }
@@ -373,7 +393,7 @@ async function start(){
   $('wind').disabled=y===3||mode===2;
   $('windLevel').textContent=$('wind').disabled?'静止':+$('wind').value?$('wind').value+'%':'无风';
   $('clockSlider').value=t;$('clockSlider').setAttribute('aria-valuetext',clock(t));$('hours').value=clock(t);
-  $('sunLabel').textContent=months[y]+'　'+clock(t)+'　'+(mode===2?'白模':weathers[w]);
+  $('sunLabel').textContent=webgl?modes[mode].textContent:months[y]+'　'+clock(t)+'　'+(mode===2?'白模':weathers[w]);
   switchYear.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===y)));
   switchWeather.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===w)))
  }
@@ -1101,15 +1121,11 @@ async function start(){
   if(!Number.isInteger(id)||id<1||id>stations.length)return false;
   jump(id-1);return true
  }
- const search=new URLSearchParams(location.search);
- const wallEntry=document.documentElement.dataset.start==='climb';
- const autumnEntry=document.documentElement.dataset.start==='autumn';
- const homeStation=snowEntry?69:windEntry?66:lightEntry?0:autumnEntry?65:wallEntry?60:57;
- const homeSky=snowEntry?[3,1077,3]:windEntry?[2,505,0]:lightEntry?[2,383,0]:autumnEntry?[2,388,0]:wallEntry?[0,561,0]:[1,813,0];
  // Explicit photo links keep their exact orbit framing.
  if(!fromAlbum())jump(homeStation,true);
  lookHint();
  if(search.has('light'))lighting(Number.isInteger(startLight)&&startLight>=0&&startLight<modes.length?startLight:0);
+ else if(webgl)lighting(glPreset);
  else lighting(-1,homeSky);
  addEventListener('hashchange',()=>{if(!fromAlbum())jump(homeStation,true)});
  let lastAir=0,adaptUntil=0,film=null,shot=-1;
@@ -1158,7 +1174,7 @@ async function start(){
   let count=Math.ceil(dt*90);
   for(let i=0;i<count;i++)update(dt/count);
   if(changed){settled=0;adaptUntil=now+2020}
-  const animate=engine.inBreeze()&&now-lastAir>=1000/30-1;
+  const animate=!webgl&&engine.inBreeze()&&now-lastAir>=1000/30-1;
   if(capture||changed||animate||settled<32||(!optics.lock&&now<adaptUntil)){
    const elapsed=lastAir?Math.max(0,now-lastAir)*.001:dt;lastAir=now;
    position();engine.render(dt,walk,changed,capture,elapsed);sampleRate(now,changed&&!capture);settled++;changed=false;
@@ -1166,9 +1182,9 @@ async function start(){
   }
   requestAnimationFrame(loop)
  }
- position();engine.render(.033,walk,true);await engine.ready();prev=performance.now();requestAnimationFrame(loop);
+ position();engine.render(.033,walk,true);await engine.ready?.();prev=performance.now();requestAnimationFrame(loop);
  $('loader').style.opacity=0;setTimeout(()=>{$('loader').hidden=true},440);
  view.addEventListener('gpucontextlost',e=>{e.preventDefault();fail(Error('图形设备已断开，恢复后请重新加载页面。'))});
  /* DEV */
 }
-export function boot(){requestAnimationFrame(()=>{start().catch(fail)})}
+export function boot(webgl=false){requestAnimationFrame(()=>{start(webgl).catch(fail)})}

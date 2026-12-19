@@ -1,13 +1,12 @@
 import {chromium} from 'playwright-core';
 import {readFileSync,mkdirSync} from 'node:fs';
-import {resolve} from 'node:path';
-import {pathToFileURL} from 'node:url';
+import {previewSite} from './preview-site.mjs';
 import assert from 'node:assert/strict';
 
-const [file='seasons/东校区漫游·光影优化.html',comparison]=process.argv.slice(2);
-const snow=file.includes('厚雪');
-const nature=snow||process.argv[4]==='nature'||file.includes('风与雪');
-const out=snow?'dist/checks/snow-ui/':nature?'dist/checks/nature-ui/':'dist/checks/light-ui/';
+const [file='light',comparison]=process.argv.slice(2);
+const snow=file==='snow';
+const nature=snow||file==='wind';
+const out=snow?'artifacts/checks/snow-ui/':nature?'artifacts/checks/nature-ui/':'artifacts/checks/light-ui/';
 mkdirSync(out,{recursive:true});
 const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'msedge',headless:true,
  args:['--force-high-performance-gpu','--use-angle=d3d11','--disable-background-networking']});
@@ -17,15 +16,14 @@ const wait=n=>p.evaluate(n=>new Promise(resolve=>{
  function next(){if(--n>0)requestAnimationFrame(next);else resolve(true)}
  requestAnimationFrame(next)
 }),n);
-const goto=f=>p.goto(pathToFileURL(resolve(f)).href,{timeout:90000});
 const shot=s=>p.screenshot({path:out+s+'.jpg',quality:94});
 p.on('pageerror',e=>errors.push(e.message.slice(0,300)));
 p.on('console',e=>{if(e.type()==='error')errors.push(e.text().slice(0,300))});
-p.on('request',r=>{if(/^https?:/.test(r.url()))errors.push(r.url().slice(0,300))});
+let site;
 try{
- await p.context().setOffline(true);
- if(comparison&&comparison!=='nature'){
-  await goto(comparison);
+ site=await previewSite(p,errors);
+ if(comparison){
+  await site.goto(comparison);
   assert.equal(await p.locator('#gallery button').count(),11);
   await shot('comparison');
   const range=await p.locator('#slider').boundingBox();
@@ -51,7 +49,7 @@ try{
   console.log('11 matching pairs, drag, full views, navigation and mobile layout OK')
  }
  await p.setViewportSize({width:2560,height:1440});
- await goto(file);
+ await site.goto(file);
  await p.waitForSelector('#loader[hidden]',{state:'attached',timeout:120000});
  await wait(34);
  const check=async(id,time,year,sky)=>{
@@ -118,8 +116,8 @@ try{
  assert.deepEqual([bytes.readUInt32BE(16),bytes.readUInt32BE(20)],[3840,2160]);
  await p.waitForSelector('#captureStatus',{state:'hidden'});
  assert.deepEqual(errors,[]);
- console.log('Offline WebGPU and 4K PNG OK',bytes.length)
+ console.log('Local WebGPU and 4K PNG OK',bytes.length)
 }finally{
  if(errors.length)console.error(errors.slice(0,4));
- await browser.close()
+ await browser.close();await site?.close()
 }

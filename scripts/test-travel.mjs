@@ -8,7 +8,7 @@ import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {flightLimit} from '../grade/flight.mjs';
 
-const out=resolve('dist/checks/travel');
+const out=resolve('artifacts/checks/travel');
 mkdirSync(out,{recursive:true});
 const probe=resolve(out,'probe-'+process.pid+'.html');
 const source=readFileSync('seasons/app.mjs','utf8').replace('/* DEV */',`
@@ -29,8 +29,8 @@ const {outputFiles:[bundle]}=await build({
  bundle:true,write:false,target:'es2022',format:'iife',keepNames:true,minify:true,
  loader:{'.hdr':'binary','.jpg':'binary','.wgsl':'text'}
 });
-const html=readFileSync('seasons/index.html','utf8').replace('<html lang="zh-CN">','<html lang="zh-CN" data-start="snow">')
- .replace('<script type="module" src="./main.ts"></script>',()=>'<script>'+bundle.text.replace(/<\/script/gi,'<\\/script')+'</script>');
+const html=readFileSync('seasons/index.html','utf8')
+ .replace('<script type="module" src="/main.ts"></script>',()=>'<script>'+bundle.text.replace(/<\/script/gi,'<\\/script')+'</script>');
 const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'msedge',headless:true,
  args:['--force-high-performance-gpu','--use-angle=d3d11','--disable-background-networking']});
 const errors=[];

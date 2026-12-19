@@ -3,7 +3,7 @@ import {readFileSync,writeFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 
 const {title,folder,output,split,suffixes,scenes}=process.argv[2]==='--autumn'?{
- title:'金秋漫游',folder:'autumn',output:'dist/金秋同机位对照.html',split:57,suffixes:['-old','-new'],
+ title:'金秋漫游',folder:'autumn',output:'artifacts/金秋同机位对照.html',split:57,suffixes:['-old','-new'],
  scenes:{
    north:['北馆侧梯','66　秋季　06:28','放大看红色挂旗下方的墙面，横向板缝还在，环形暗纹已消失。',51.8,50.1],
    avenue:['工院南路','42　秋季　13:55','落叶树呈金黄色，常绿树保留深绿色。',34.5,21.5],
@@ -11,7 +11,7 @@ const {title,folder,output,split,suffixes,scenes}=process.argv[2]==='--autumn'?{
    planting:['春季树池','42　春季　13:52','左侧第一个树池保留低矮绿篱，粉花树和树干护箍都已移除。',38.6,23.5]
  }
 }:{
- title:'使用痕迹',folder:'proof',output:'dist/同机位对照.html',split:44,suffixes:['0','100'],
+ title:'使用痕迹',folder:'proof',output:'artifacts/同机位对照.html',split:44,suffixes:['0','100'],
  scenes:{
    seat:['图书馆西','26　冬季　14:35','长椅坐面沿木纹褪色，靠近地面的混凝土留有细小磨痕。'],
    road:['公寓前路','55　秋季　15:14','车轮常经过的地方有轻微磨损，路沿漆面有局部缺口。'],
@@ -21,7 +21,7 @@ const {title,folder,output,split,suffixes,scenes}=process.argv[2]==='--autumn'?{
 };
 
 const files=Object.keys(scenes).map(key=>suffixes.map(suffix=>{
- const source=`dist/checks/${folder}/${key}${suffix}.png`;
+ const source=`artifacts/checks/${folder}/${key}${suffix}.png`;
  // Keep the wall comparison lossless so JPEG artifacts don't mask subtle shadows.
  if(key==='north')return 'data:image/png;base64,'+readFileSync(source).toString('base64');
  const jpeg=execFileSync(process.env.FFMPEG||'ffmpeg',[

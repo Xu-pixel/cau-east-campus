@@ -8,7 +8,7 @@ import {mkdirSync,writeFileSync,unlinkSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 
-const out=resolve('dist/checks/facade');
+const out=resolve('artifacts/checks/facade');
 mkdirSync(out,{recursive:true});
 const file=resolve(out,'probe-'+process.pid+'.html');
 const {outputFiles:[bundle]}=await build({

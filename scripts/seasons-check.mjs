@@ -1,19 +1,17 @@
 import {chromium} from 'playwright-core';
-import {pathToFileURL} from 'node:url';
-import {resolve} from 'node:path';
+import {previewSite} from './preview-site.mjs';
 import {writeFileSync,mkdirSync} from 'node:fs';
-const [label='base',views='52.4',width=1280,height=720,file='seasons/cinema.html']=process.argv.slice(2);
-const dst='dist/checks/'+label+'/';mkdirSync(dst,{recursive:true});
+const [label='base',views='52.4',width=1280,height=720,file='cinema']=process.argv.slice(2);
+const dst='artifacts/checks/'+label+'/';mkdirSync(dst,{recursive:true});
 const b=await chromium.launch({executablePath:'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true,args:['--force-high-performance-gpu','--use-angle=d3d11','--disable-background-timer-throttling','--disable-background-networking']});
 const p=await b.newPage({viewport:{width:+width,height:+height}});
-let errors=[],warnings=[],remote=[];
+let site,errors=[],warnings=[],remote=[];
 try{
 p.on('pageerror',e=>{console.log(e.message.slice(0,320),e.stack?.slice(0,440));errors.push(e.stack)});
 p.on('console',e=>{if(e.type()==='error'){if(errors.length<2)console.log(e.text().slice(0,570));errors.push(e.text())}else if(e.type()==='warning')warnings.push(e.text())});
-p.on('request',r=>{if(/^http/.test(r.url()))remote.push(r.url())});
-await p.context().setOffline(true);
+site=await previewSite(p,remote);
 await p.addInitScript(()=>{let orig=GPUDevice.prototype.createShaderModule; window.broken=[];GPUDevice.prototype.createShaderModule=function(d){let obj=orig.call(this,d);obj.getCompilationInfo().then(v=>{let a=v.messages.filter(x=>x.type==='error');if(a.length&&window.broken.length<3)window.broken.push({err:a.map(q=>[q.lineNum,q.message]),code:d.code})});return obj}});
-const start=Date.now();await p.goto(pathToFileURL(resolve(file)).href,{timeout:65000});
+const start=Date.now();await site.goto(file);
 for(let i=0;i<215;i++){
  if(errors.length||await p.locator('#loader').isHidden())break;
  await p.waitForTimeout(400)
@@ -37,4 +35,4 @@ for(let [j,row] of broken.entries()){writeFileSync(dst+j+'.wgsl',row.code);conso
 console.log('problems',errors.length,broken.length,warnings.length,remote.length,warnings[0]?.slice(0,164));
 writeFileSync(dst+'errors.json',JSON.stringify({errors:errors.slice(0,15),warnings:warnings.slice(0,8),remote},null,2));
 if(errors.length||broken.length||remote.length||await p.locator('#loader').isVisible())process.exitCode=1
-}finally{await b.close()}
+}finally{await b.close();await site?.close()}

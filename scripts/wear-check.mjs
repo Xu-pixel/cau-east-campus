@@ -4,7 +4,7 @@ import {checkScene} from './scene-check.mjs';
 await checkScene({folder:'proof',name:'check'},async ({
   p,goto,frame,press,visible,shot,active,capture,setView,test,report
 })=>{
- await goto(process.argv[2]||'seasons/cinema.html');
+ await goto(process.argv[2]||'cinema');
  const wear=async (pct)=>{
   if(!await visible('#calendar'))await press('l');
   await p.fill('#wear',String(pct));await frame(4);
@@ -36,5 +36,5 @@ await checkScene({folder:'proof',name:'check'},async ({
  await p.setViewportSize({width:1130,height:544});await frame(8);await shot('short');await p.click('#resetSky');
  await press('Escape');await press('k');await frame(6);
  test(await active('[data-place="61"]'),'K opens wall');await press('b');test(await active('[data-place="58"]'),'B opens lawn');
- test(!report.errors.length&&!report.remote.length,'Offline, zero rendering errors');
+ test(!report.errors.length&&!report.remote.length,'Local assets, zero rendering errors');
 });

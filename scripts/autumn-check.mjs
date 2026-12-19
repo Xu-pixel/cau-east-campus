@@ -14,7 +14,7 @@ await checkScene({folder:'autumn',name:tag},async ({
    // This older build had no camera 66. Substitute only #46 in a local test copy.
    writeFileSync(dst+'baseline.html',previous.replace(camera,'[11.69,1.67,56.65,12.34,1.71,78.65,50.24]'));
    await goto(dst+'baseline.html');
- }else await goto(process.argv[2]||'seasons/东校区漫游·金秋.html');
+ }else await goto(process.argv[2]||'autumn');
  await frame(32);
  if(!baseline){
    test(await active('[data-place="66"]')&&(await sun()).includes('秋季')&&(await sun()).includes('06:28'),'Autumn entrance on north stairs at 06:28');
@@ -42,5 +42,5 @@ await checkScene({folder:'autumn',name:tag},async ({
    await press('g');await frame(18);test(await active('[data-place="52"]'),'G still opens the dormitory');
    await press('l');await p.click('#resetSky');await frame(6);test((await sun()).includes('06:28'),'Reset to autumn dawn');
  }
- test(!report.errors.length&&!report.remote.length,'Offline WebGPU');
+ test(!report.errors.length&&!report.remote.length,'Local WebGPU');
 });

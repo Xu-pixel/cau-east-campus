@@ -8,7 +8,7 @@ const inputs = {grassColor, grassNormal, crackedFile, dayFile, duskFile}
 type Resources = Record<keyof typeof inputs, Uint8Array>
 let pending: Promise<Resources> | undefined
 
-// Vite supplies URLs. The standalone exporter embeds the same imports as bytes.
+// Vite supplies URLs. Isolated shader tests can also provide in-memory bytes.
 export function resources(): Promise<Resources> {
   return pending ??= readInputs()
 }

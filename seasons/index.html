@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
+<link rel="icon" href="data:,">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#181a20">
@@ -305,7 +306,7 @@ dd{margin:0;text-align:right;font-size:13px;color:var(--dim)}
  <div id="stick" hidden><div id="knob"></div></div>
  <aside id="cameraBox" class="panel" aria-label="相机与场景" hidden>
   <div class="row">
-   <strong>相机与场景</strong><small style="color:#cbcbb7;letter-spacing:.1em">WebGPU</small>
+   <strong>相机与场景</strong><small id="rendererName" style="color:#cbcbb7;letter-spacing:.1em">WebGPU</small>
    <button id="save" title="保存不含界面的 PNG 图片"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M3 15v5h18v-5"/></svg>保存画面</button>
    <button class="close" data-close="camera" aria-label="关闭相机设置"></button>
   </div>
@@ -371,7 +372,7 @@ dd{margin:0;text-align:right;font-size:13px;color:var(--dim)}
   <div><dt>退出 · 停止漫步 · 返回全景</dt><dd><kbd>Esc</kbd></dd></div>
  </dl>
 </dialog>
-<div id="loader"><div id="status">正在初始化 WebGPU</div><div id="progress"><div></div></div><a id="fallback" href="东校区漫游·男生楼与道路.html" hidden>打开同目录的 WebGL 流畅版</a></div>
-<script type="module" src="./main.ts"></script>
+<div id="loader"><div id="status">正在初始化 WebGPU</div><div id="progress"><div></div></div><a id="fallback" href="/?renderer=webgl" hidden>打开 WebGL 流畅版</a></div>
+<script type="module" src="/main.ts"></script>
 </body>
 </html>

@@ -30,8 +30,9 @@ const files = await Promise.all(assets.map(async asset => {
 if (!process.exitCode && mode !== 'check') {
   for (const [path, bytes] of files) writeAtomic(path, bytes);
   if (preview) {
-    await import('../seasons/build.mjs');
-    console.log('候选版仅更新本地生成物。运行 npm run build 恢复清单版本。');
+    const {build} = await import('vite');
+    await build();
+    console.log('运行 npm run preview 查看候选素材，npm run build 恢复清单版本。');
   }
 }
 if (process.exitCode) console.error('未更新构建输入。参见 docs/assets.md');

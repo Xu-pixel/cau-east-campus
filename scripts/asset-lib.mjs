@@ -139,7 +139,7 @@ export function buildInput(a, bytes) {
       'export const chunks=' + JSON.stringify(data) + ';\n');
   }
   if (!data.xy || !data.triangles || Object.keys(data).length !== 2) throw Error('盾徽缺少坐标或索引');
-  // Inline only in the ignored build input. Preserve the original offline bundle byte for byte.
+  // Inline only in the ignored build input.
   const template = readFileSync(join(root, 'grade/insignia.template.mjs'), 'utf8');
   if (!template.includes('{{xy}}') || !template.includes('{{triangles}}')) throw Error('缺少盾徽模板占位符');
   return Buffer.from(template.replace('{{xy}}', data.xy).replace('{{triangles}}', data.triangles));

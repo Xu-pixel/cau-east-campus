@@ -7,19 +7,19 @@
 | `npm run assets:fetch` | 只下载和准备运行素材。无需先安装依赖 |
 | `npm run assets:check` | 只核验本地缓存，不联网也不改文件 |
 | `npm run dev` | 准备依赖和素材，启动本地网页 |
-| `npm run build` | 准备素材，构建网站和离线页面。若未启动过开发服务器，请先执行 `npm ci` |
+| `npm run build` | 准备素材，构建一个 Vite 站点到 `dist/`。若未启动过开发服务器，请先执行 `npm ci` |
 
 ## 下载与缓存
 
 - 公开下载地址含版本目录及文件名，例如 [plaza-shield-v1.0.0.bin](https://cau-east-assets.vercel.app/assets/v1.0.0/plaza-shield-v1.0.0.bin)。仅分发运行所需的文件。照片、视频、分栋白模和 Blender 工程无需下载。
 - 默认缓存为项目旁的 `../outputs/CAU-East-Campus-Assets/v版本号/文件名`。设置 `CAU_ASSET_DIR` 可自定义缓存根目录。旧版同一文件的缓存通过校验后可以直接复用。
 - 每次启动都按字节数和 SHA-256 检查文件。缺失或损坏时只重下对应文件。下载中断时可重跑原命令。新文件通过校验后才替换缓存。
-- 七项均通过后才写入 Git 忽略的 `seasons/assets/` 和 `grade/generated/`。构建后的网页从本站加载资源，离线 HTML 自带素材。
+- 七项均通过后才写入 Git 忽略的 `seasons/assets/` 和 `grade/generated/`。预览和部署时，网页都从同一个站点加载资源。
 - [PR 工作流](../.github/workflows/pr.yml)每次按清单匿名下载、构建并测试，不需要仓库密钥或开关。
 
 ## 基线用量
 
-WebGPU 离线构建需要以下七个输入文件。五份是贴图或环境光，另两份从原有源码的 Base64 数据中无损拆出。各文件已按 Drive 返回的文件名、父目录、大小和 SHA-256 核对。
+Vite 构建需要以下七个输入文件。五份是贴图或环境光，另两份从原有源码的 Base64 数据中无损拆出。各文件已按 Drive 返回的文件名、父目录、大小和 SHA-256 核对。
 
 | ID | 用途 | 文件与下载链接 | 字节 | MiB |
 | --- | --- | --- | ---: | ---: |
@@ -58,4 +58,4 @@ python -m pip install shapely==2.1.2
 python scripts/road-mesh.py 1.1.0
 ```
 
-候选文件在 `dist/roads/`。复核 `network.json`，将新的 `roadCutouts.json` 与 `grade/roadCutouts.json` 比对并同步有变化的部分。按上文上传并登记新的 `roadMesh`，和切割表一起提交。脚本不会自行覆盖当前模型。参考基线包含 72 条车道、70 条步行路线、17 处过街带及 280 个被重切的旧铺装面。仅改纵坡时先检查 `grade/relief.mjs`，未改平面则不必重发路网。
+候选文件在 `artifacts/roads/`。复核 `network.json`，将新的 `roadCutouts.json` 与 `grade/roadCutouts.json` 比对并同步有变化的部分。按上文上传并登记新的 `roadMesh`，和切割表一起提交。脚本不会自行覆盖当前模型。参考基线包含 72 条车道、70 条步行路线、17 处过街带及 280 个被重切的旧铺装面。仅改纵坡时先检查 `grade/relief.mjs`，未改平面则不必重发路网。

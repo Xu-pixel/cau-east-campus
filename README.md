@@ -2,7 +2,7 @@
 
 **简体中文** · [English](README.en.md) · [在线漫游](https://cau-3d.vercel.app/)
 
-基于 Three.js、WebGPU、TSL 与 WGSL 的校园漫游。**1.6.0** 默认进入第一人称行走。六个离线入口共用同一份校园几何和材质。
+基于 Three.js、WebGPU、TSL 与 WGSL 的校园漫游。**1.6.0** 默认进入第一人称行走。季节、时间和机位都在同一页切换。
 
 修改相机、建筑立面或抗锯齿时，可在构建后运行 `npm run test:facade`。测试使用支持 WebGPU 的浏览器，在相同光照下对比远窗和图书馆石材的深度稳定性及移动时的帧间变化。
 
@@ -22,7 +22,7 @@ npm run dev
 
 - `npm run assets:fetch` 只准备素材，不启动网页。这个命令只用 Node.js 内置模块。
 - `npm run assets:check` 离线检查缓存。路径设置和版本更新见[素材说明](docs/assets.md)。
-- `npm run build` 构建网页和六个离线页面。若跳过开发服务器直接构建，先执行 `npm ci`。
+- `npm run build` 生成可直接部署的 `dist/`。若跳过开发服务器直接构建，先执行 `npm ci`。
 
 ## 怎样提交修改
 
@@ -42,31 +42,17 @@ npm run dev
 
 模型、贴图、截图和构建产物都留在 Git 之外。维护者负责核验、归档、登记版本和更新素材清单。具体步骤见[协作约定](CONTRIBUTING.md)。
 
-## 开发与发布
+## 构建与发布
 
-- `npm run dev` 启动 Vite。首页为厚雪，另有 `/wind/`、`/light/`、`/autumn/`、`/climb/`、`/cinema/`。
-- `npm run build:web` 先检查 TypeScript，再构建到 `dist/site/`。用 `npm run test:web` 验证各入口及素材哈希，`npm run preview` 预览产物。协作看板独立保留在 `dist/`。
-- `seasons/main.ts` 和 `resources.ts` 负责网页启动与素材读取。Three.js、道路、盾徽各有独立的哈希文件。渲染逻辑沿用现有 JS、TSL 和 WGSL。Rollup 使用官方 WASM 包，以适配限制原生扩展的 Windows 环境。
-- 发布到 Vercel 时，在空的暂存目录中将 `dist/site/` 复制为 `public/`，再将根目录的 `vercel.json` 放在它旁边。按静态站点发布，输出目录填 `public`，无需在服务器安装依赖或构建。不要上传仓库、素材缓存或本地凭据。发布前如有 `../outputs/东校区漫游·男生楼与道路.html`，会同时生成 `/webgl.html` 供不支持 WebGPU 的浏览器使用。
-- 哈希资源放在 `/assets/`，缓存一年。入口 HTML 每次校验。修改素材后更新清单并重新构建，避免覆盖已发布的同名哈希文件。只改网页代码时，贴图和 HDR 地址保持不变。
+`npm run build` 先检查 TypeScript，再由 Vite 生成一个站点。用 `npm run preview` 本地预览，或将整个 `dist/` 部署到静态服务器。运行 `npm run test:web` 可检查入口和素材哈希。
 
-## 离线版
+`dist/index.html` 是唯一入口，JS、贴图和 HDR 都在 `dist/assets/`。请通过本地服务器访问。Vercel 对带哈希的资源缓存一年，入口 HTML 每次重新校验。
 
-`npm run build:offline` 用 esbuild 把网页和素材打包成单文件，打开时无需联网或启动服务器。协作看板由 `npm run board` 单独生成。
-
-| 输出文件 | 从哪里开始 |
-| --- | --- |
-| `seasons/东校区漫游·厚雪.html` | 冬季 17:57，从花园步道向东看男生公寓 |
-| `seasons/东校区漫游·风与雪.html` | 秋季 08:25，图书馆前的银杏近枝 |
-| `seasons/东校区漫游·光影优化.html` | 秋季 06:23，俯瞰图书馆广场 |
-| `seasons/cinema.html` | 夏季水渠与草坪 |
-| `seasons/东校区漫游·金秋.html` | 秋季 06:28，体育馆北侧楼梯 |
-| `seasons/东校区漫游·攀岩墙.html` | 春季三号公寓东南角 |
-| `dist/board-v1.html` | 点选校区和建筑，查看任务归属、机位、源码和验收标准 |
+默认从冬季雪径出发。按 **L** 调整四季光影，按 **C** 选机位。浏览器没有 WebGPU 时会自动进入 WebGL 兼容模式，也可以用 `/?renderer=webgl` 手动选择。兼容模式提供固定光照预设，连续调时、动态风和 4K 导出需 WebGPU。
 
 ## 漫游与测试
 
-用支持 WebGPU 且开启硬件加速的 Edge 或 Chrome 打开漫游。普通入口默认在地面行走。首次按 WASD、方向键或单击画面即锁定鼠标，移动鼠标环视。Esc 释放后可单击或按 P 恢复。带机位编号的链接保留拍照构图。[浏览器要求先有用户操作](https://developer.mozilla.org/en-US/docs/Web/API/Element/requestPointerLock#security)。空格切换自动步行，H 隐藏界面。
+用支持 WebGPU 且开启硬件加速的 Edge 或 Chrome 打开漫游。默认在地面行走。首次按 WASD、方向键或单击画面即锁定鼠标，移动鼠标环视。Esc 释放后可单击或按 P 恢复。带机位编号的链接保留拍照构图。[浏览器要求先有用户操作](https://developer.mozilla.org/en-US/docs/Web/API/Element/requestPointerLock#security)。空格切换自动步行，H 隐藏界面。
 
 左上角可打开地图或切换飞行。手机左下角滑动控制移动，在其他区域右滑向右看、上滑向上看。双指捏合缩放，飞行时按住右侧箭头升降。
 

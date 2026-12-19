@@ -24,6 +24,7 @@ node_modules/
 /seasons-check/
 /assets/cache/
 /dist/
+/artifacts/
 /outputs/
 .env*
 *.local.*

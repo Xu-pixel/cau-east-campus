@@ -1,14 +1,14 @@
 import {chromium} from 'playwright-core';
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
-import {pathToFileURL} from 'node:url';
-import {resolve} from 'node:path';
+import {previewSite} from './preview-site.mjs';
 import assert from 'node:assert/strict';
 
 export async function checkScene({folder,name,viewport={width:1600,height:900}},run){
- const dst='dist/checks/'+folder+'/';
+ const dst='artifacts/checks/'+folder+'/';
  mkdirSync(dst,{recursive:true});
  const report={errors:[],remote:[],tests:[]};
  const b=await chromium.launch({executablePath:'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true,args:['--force-high-performance-gpu','--use-angle=d3d11','--disable-background-timer-throttling','--disable-background-networking']});
+ let site;
  try{
   const p=await b.newPage({viewport,acceptDownloads:true});
   const test=(ok,msg)=>{assert(ok,msg);report.tests.push(msg);console.log(msg)};
@@ -20,7 +20,7 @@ export async function checkScene({folder,name,viewport={width:1600,height:900}},
   const active=async sel=>await p.getAttribute(sel,'aria-pressed')==='true';
   const hidden=()=>p.evaluate(()=>document.body.classList.contains('hide'));
   async function goto(file){
-   await p.goto(pathToFileURL(resolve(file)).href,{timeout:120000});
+   await site.goto(file);
    await p.waitForSelector('#loader[hidden]',{state:'attached',timeout:120000});
    const gpu=await p.locator('#device').textContent();
    test(gpu.includes('WebGPU'),gpu);
@@ -55,11 +55,10 @@ export async function checkScene({folder,name,viewport={width:1600,height:900}},
   p.setDefaultTimeout(25000);
   p.on('pageerror',e=>{console.warn(e.message.slice(0,265));report.errors.push(e.stack)});
   p.on('console',e=>{if(e.type()==='error'){console.warn(e.text().slice(0,140));report.errors.push(e.text().slice(0,550))}});
-  p.on('request',r=>{if(/^http/.test(r.url()))report.remote.push(r.url())});
-  await p.context().setOffline(true);
+  site=await previewSite(p,report.remote);
   await run({p,dst,goto,frame,press,visible,shot,sun,active,hidden,period,capture,setView,test,report});
  }finally{
-  await b.close();
+  await b.close();await site?.close();
   writeFileSync(dst+name+'.json',JSON.stringify(report,null,2));
  }
 }
