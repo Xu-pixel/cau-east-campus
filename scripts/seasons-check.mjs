@@ -3,7 +3,7 @@ import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
 import {writeFileSync,mkdirSync} from 'node:fs';
 const [label='base',views='52.4',width=1280,height=720,file='seasons/cinema.html']=process.argv.slice(2);
-const dst='seasons-check/'+label+'/';mkdirSync(dst,{recursive:true});
+const dst='dist/checks/'+label+'/';mkdirSync(dst,{recursive:true});
 const b=await chromium.launch({executablePath:'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true,args:['--force-high-performance-gpu','--use-angle=d3d11','--disable-background-timer-throttling','--disable-background-networking']});
 const p=await b.newPage({viewport:{width:+width,height:+height}});
 let errors=[],warnings=[],remote=[];

@@ -101,13 +101,31 @@ input[type=range]{min-width:0;width:100%;height:20px}
 #more{margin-top:6px;color:var(--dim)}
 kbd{font:600 12px "Segoe UI","Microsoft YaHei",sans-serif;padding:2px 6px;border-radius:5px;background:#ffffff1c}
 #quality{font:inherit;margin-left:auto;border:1px solid #ffffff36;padding:5px 9px;color:inherit;background:#33383e;border-radius:8px}
-#mapBox{width:min(665px,95vw,max(340px,calc((100dvh - 238px)*1.17)))}
-#mapTools{margin-top:7px;display:flex;gap:3px;align-items:center;justify-content:space-between}
-#mapTools button{font-size:clamp(12px,1.2vw,14px);background:#ffffff0f;flex:1 1 auto;padding:1px 5px;white-space:nowrap}
-#mapTools button[aria-pressed=true]{background:#d0eddb;color:#1c4338}
-#mapBox small{line-height:1.45}
-#mapBox .row span{font-size:12px;color:var(--dim);margin-right:auto;margin-left:6px}
-#map{width:100%;height:auto;border-radius:10px;margin:9px 0 11px;display:block;cursor:crosshair;touch-action:none}
+#travel,#altimeter{pointer-events:auto;position:absolute;display:flex;align-items:center;border-radius:25px;border:1px solid #ffffff4d;background:#131b23bf;box-shadow:0 5px 22px #0a071224;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+#travel{top:max(18px,env(safe-area-inset-top));left:var(--left);padding:3px;gap:3px}
+#travel button{padding:0 12px;min-height:37px;border-radius:20px;gap:8px;font-weight:500}
+#travel button:hover,#altimeter button:hover{background:#ffffff1f}
+#travel button[aria-pressed=true],#travel [aria-expanded=true],#altimeter button.pressed,#mapModes button[aria-pressed=true]{background:#d0eddb;color:#163f34}
+#altimeter{right:var(--right);top:50%;transform:translateY(-50%);flex-direction:column;padding:4px;gap:4px}
+#altimeter button{height:48px;width:60px;touch-action:none;border-radius:20px;-webkit-touch-callout:none}
+#altimeter svg{width:22px;height:22px}
+#flightHeight{display:flex;flex-direction:column;align-items:center;font-size:11px;color:#ddd;line-height:1.5;font-variant-numeric:tabular-nums}
+#meters{font-size:16px;color:white;font-weight:600}
+#flightHeight.limit,#flightHeight.limit #meters{color:#ffdb8d}
+#hud:has(aside:not([hidden])) #altimeter,.flying #walk,.flying .tips .footOnly,body:not(.flying) .tips .airOnly{display:none}
+#mapBox.panel{top:50%;bottom:auto;left:50%;right:auto;transform:translate(-50%,-50%);max-height:calc(100dvh - 28px);width:min(682px,calc(100vw - 24px),max(330px,(100dvh - 200px)*1.2));z-index:3}
+#mapModes,#mapTools{display:flex;gap:4px;align-items:center}
+#mapModes{margin-left:auto;background:#ffffff0e;padding:3px;border-radius:12px}
+#mapModes button{padding:0 14px;min-height:32px}
+#mapTools{margin-top:10px;gap:5px}
+#mapTools button,#destinations{font-size:13px;background:#ffffff13;flex:1 1 auto;min-height:37px;padding:0 5px}
+#destinations{border:var(--line);border-radius:9px;min-width:0;width:90px;color:inherit;cursor:pointer}
+#destinations option{color:white;background:#202832}
+#mapBox small{display:block;color:var(--dim);line-height:1.5}
+#mapTools #plusMap,#mapTools #minusMap{font-size:18px;min-width:34px}
+#map{width:100%;height:auto;aspect-ratio:141/117;border-radius:11px;margin:10px 0;display:block;cursor:crosshair;touch-action:none}
+#hud:has(#mapBox:not([hidden])){background:#070d154a}
+#hud:has(#mapBox:not([hidden])) :is(footer,#hint,#calendarToggle,#travel){visibility:hidden}
 small{display:block;text-align:center;font-size:12px;color:var(--dim)}
 #help{position:fixed;inset:0;margin:auto;width:min(380px,93vw);max-height:88dvh;padding:18px}
 #help::backdrop{background:#06091552}
@@ -153,7 +171,14 @@ dd{margin:0;text-align:right;font-size:13px;color:var(--dim)}
  #hint{bottom:calc(var(--above) + 26px)}
 }
 @media(max-width:365px){#places button,#location{font-size:12px}.tips{gap:.65em}.row strong{font-size:14px}}
-@media(max-height:490px){#mapBox{width:min(80vw,265px)}#map{height:auto}.panel button{min-height:32px}}
+@media(max-height:490px){.panel button{min-height:32px}}
+@media(max-height:510px) and (min-width:560px){
+ #mapBox.panel{display:grid;grid-template-columns:minmax(0,1fr) 236px;grid-template-rows:auto 1fr auto;gap:10px 14px;width:min(calc(100vw - 36px),(100dvh - 62px)*1.2 + 276px);padding:13px}
+ #map{grid-column:1;grid-row:1/4;margin:0;align-self:center}
+ #mapTools{display:grid;grid-template-columns:repeat(3,1fr);margin:0}
+ #destinations{width:100%;grid-column:1/4}
+ #mapModes button{padding:0 10px}
+}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}#progress div{animation:none;width:100%}}
 /* Calendar and user-controlled sun. */
 #calendarToggle,#calendar{pointer-events:auto;position:absolute;top:max(18px,env(safe-area-inset-top));right:var(--right);bottom:auto}
@@ -198,13 +223,37 @@ dd{margin:0;text-align:right;font-size:13px;color:var(--dim)}
 #captureStatus{position:fixed;inset:0;display:grid;place-content:center;color:white;background:#10161bb5;letter-spacing:.15em;font-size:15px;z-index:12}
 @media(max-height:890px){#hud:has(#calendar:not([hidden])) #tools{visibility:hidden}}
 @media(max-height:810px){#calendar{padding:11px 15px;max-height:calc(100dvh - 30px);top:12px}#calendar .sectionHead{margin-top:6px}#calendar .foot{margin-top:10px;padding-top:6px}}
-@media(max-width:680px){#calendarToggle{padding:9px 13px;gap:8px;font-size:13px}#calendarToggle kbd{display:none}#calendar{max-height:calc(100dvh - 124px)}}
+@media(pointer:coarse),(max-width:680px){#travel kbd,#calendarToggle kbd{display:none}#travel button{min-height:38px;padding:0 10px}}
+@media(max-width:680px){
+ #calendarToggle{padding:10px 12px;gap:8px;font-size:13px}
+ #calendar{max-height:calc(100dvh - 124px)}
+ #travel button{font-size:13px;padding:0 9px;gap:5px}
+ #altimeter{right:10px}
+ #altimeter button{width:52px}
+ #mapTools button,#destinations{min-height:41px}
+}
+@media(max-width:389px){
+ #calendarToggle{letter-spacing:0;padding:10px 9px;gap:5px}
+ #travel button{padding:0 6px}
+ #mapTools{gap:3px}
+ #mapTools button,#destinations{padding:0 3px;font-size:12px}
+}
+@media(max-width:349px){#calendarToggle svg{display:none}#travel svg{width:15px}}
 </style>
 </head>
 <body>
 <canvas id="view" aria-label="中国农业大学东校区三号公寓与校园道路三维漫游" tabindex="0"></canvas>
 <div id="captureStatus" hidden role="status">正在采样 4K 画面</div>
 <div id="hud">
+ <nav id="travel" aria-label="校园导航">
+  <button id="mapToggle" aria-controls="mapBox" aria-expanded="false" aria-keyshortcuts="M" title="地图传送与步行（M）"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2Zm6-2v16m6-14v16"/></svg>地图<kbd>M</kbd></button>
+  <button id="fly" aria-pressed="false" aria-keyshortcuts="V" title="飞行或降落（V）"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 18-7-7 18-3-8Z M11 13 21 3"/></svg><span id="flyLabel">飞行</span><kbd>V</kbd></button>
+ </nav>
+ <div id="altimeter" role="group" aria-label="飞行高度" hidden>
+  <button id="ascend" aria-label="上升" aria-keyshortcuts="E" title="按住上升（E）"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 7-7 7 7M5 19l7-7 7 7"/></svg></button>
+  <div id="flightHeight"><span>离地 m</span><b id="meters">0.0</b><span id="ceiling"></span></div>
+  <button id="descend" aria-label="下降" aria-keyshortcuts="Q" title="按住下降（Q）"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 7 7 7-7M5 12l7 7 7-7"/></svg></button>
+ </div>
  <button id="calendarToggle" aria-controls="calendar" aria-expanded="false" aria-keyshortcuts="L" title="四季、日照与天气（L）"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg><span id="sunLabel">四季光影</span><kbd>L</kbd></button>
  <aside id="calendar" class="panel" aria-label="季节、时间与天气" hidden>
   <div class="row"><h2>四季光影</h2><button class="close" data-close="calendar" aria-label="关闭光影设置"></button></div>
@@ -230,9 +279,9 @@ dd{margin:0;text-align:right;font-size:13px;color:var(--dim)}
  </aside>
  <footer>
   <div class="tips desktop">
-   <span><b>WASD</b>行走</span><span id="lookHint">起步或单击锁定鼠标</span><span><b>空格</b><span id="playHint">自动漫步</span></span><span class="filmKey"><b>T</b>电影导览</span><span><b>H</b>隐藏界面</span>
+   <span><b>WASD</b><span id="moveHint">行走</span></span><span id="lookHint">起步或单击锁定鼠标</span><span class="footOnly"><b>空格</b><span id="playHint">自动漫步</span></span><span class="airOnly"><b>E / Q</b>升降</span><span class="filmKey"><b>T</b>电影导览</span><span><b>H</b>隐藏界面</span>
   </div>
-  <div class="tips touch"><span>左下滑动行走</span><span>拖动环顾</span></div>
+  <div class="tips touch"><span class="footOnly">左下滑动行走</span><span class="airOnly">左下移动　右侧升降</span><span>滑动环视</span></div>
   <div id="tools" role="group" aria-label="漫游控制">
    <button id="walk" aria-label="自动漫步" aria-keyshortcuts="Space R" aria-pressed="false" title="自动漫步（空格）">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path class="off" d="M6 3.3 20 12 6 20.7Z"/><path class="on" d="M7 4v16M17 4v16" stroke-width="2.4"/></svg>
@@ -277,7 +326,7 @@ dd{margin:0;text-align:right;font-size:13px;color:var(--dim)}
   </details>
   <div id="groups" role="group" aria-label="机位分区"></div>
   <div id="places" role="group" aria-label="视角">
-   <button id="location" title="步行导览图（M）" aria-controls="mapBox" aria-expanded="false">导览图</button>
+  <button id="location" title="地图传送与步行（M）" aria-controls="mapBox" aria-expanded="false">校园地图</button>
   </div>
   <details id="advanced">
    <summary>镜头与画质<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
@@ -293,10 +342,13 @@ dd{margin:0;text-align:right;font-size:13px;color:var(--dim)}
    <button id="info" aria-haspopup="dialog">操作说明</button>
   </div>
  </aside>
- <aside id="mapBox" class="panel" aria-label="步行导览" hidden>
-  <div class="row"><strong>东校区</strong><span>步行导览 · 起伏为估算</span><button class="close" aria-label="关闭地图" data-close="mapBox"></button></div>
-  <div id="mapTools"><button id="mainMap">主校区</button><button id="northMap">北区</button><button id="meMap">定位</button><button id="minusMap" aria-label="缩小地图">−</button><button id="plusMap" aria-label="放大地图">＋</button><button id="jumpMap" aria-pressed="false">直达</button></div>
-  <canvas id="map" width="1410" height="1170" aria-label="点选道路或地点前往"></canvas><small id="mapTip">点选道路或地名步行，拖动平移，滚轮缩放</small>
+ <aside id="mapBox" class="panel" aria-label="校园地图" hidden>
+  <div class="row"><strong>东校区</strong><div id="mapModes" role="group" aria-label="前往方式"><button id="jumpMap" aria-pressed="true">传送</button><button id="walkMap" aria-pressed="false">步行</button></div><button class="close" aria-label="关闭地图" data-close="mapBox"></button></div>
+  <div id="mapTools">
+   <select id="destinations" aria-label="选择地标"><option value="">选地标</option></select>
+   <button id="mainMap">主校区</button><button id="northMap">北区</button><button id="meMap">定位</button><button id="minusMap" aria-label="缩小地图">−</button><button id="plusMap" aria-label="放大地图">＋</button>
+  </div>
+  <canvas id="map" width="1410" height="1170" aria-label="点选道路或地名前往"></canvas><small id="mapTip" role="status"></small>
  </aside>
 </div>
 <dialog id="help" class="panel" aria-label="漫游操作">
@@ -305,13 +357,15 @@ dd{margin:0;text-align:right;font-size:13px;color:var(--dim)}
   <div><dt>步行 · 加速</dt><dd><kbd>W A S D</kbd>　<kbd>Shift</kbd></dd></div>
   <div><dt>环顾</dt><dd>首次按 <kbd>WASD</kbd> 或单击画面锁定鼠标。<kbd>Esc</kbd> 释放，单击或按 <kbd>P</kbd> 恢复。触屏直接拖动</dd></div>
   <div><dt>缩放</dt><dd>滚轮或双指缩放</dd></div>
-  <div><dt>触屏行走</dt><dd>在画面左下方滑动</dd></div>
+  <div><dt>触屏操作</dt><dd>左下角滑动移动，其他区域右滑向右看，上滑向上看</dd></div>
+  <div><dt>地图传送</dt><dd><kbd>M</kbd> 打开地图，点地名或道路。切换到步行后可规划路线</dd></div>
+  <div><dt>飞行 · 降落</dt><dd><kbd>V</kbd> 切换，<kbd>E</kbd> 上升，<kbd>Q</kbd> 下降。触屏按住右侧箭头升降</dd></div>
   <div><dt>公寓东南角 · 攀岩墙</dt><dd><kbd>K</kbd></dd></div>
   <div><dt>四季光影 · 水渠草坪</dt><dd><kbd>L</kbd>　<kbd>B</kbd></dd></div>
   <div><dt>电影导览 · 播放或退出</dt><dd><kbd>T</kbd></dd></div>
   <div><dt>自动漫步 · 暂停或继续</dt><dd><kbd>空格</kbd> 或 <kbd>R</kbd></dd></div>
   <div><dt>男生楼西南 · 预设视角</dt><dd><kbd>G</kbd>　<kbd>1</kbd>－<kbd>9</kbd>　<kbd>0</kbd></dd></div>
-  <div><dt>指定步行目的地</dt><dd>对准地面双击，或点击导览图</dd></div>
+  <div><dt>指定步行目的地</dt><dd>对准地面双击，或在地图上选择「步行」后点选目的地</dd></div>
   <div><dt>相机与场景 · 导览图</dt><dd><kbd>C</kbd>　<kbd>M</kbd></dd></div>
   <div><dt>隐藏或显示界面 · 全屏</dt><dd><kbd>H</kbd>　<kbd>F</kbd></dd></div>
   <div><dt>退出 · 停止漫步 · 返回全景</dt><dd><kbd>Esc</kbd></dd></div>

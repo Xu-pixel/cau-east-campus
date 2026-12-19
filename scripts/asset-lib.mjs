@@ -20,31 +20,24 @@ export const targets = {
 export const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 export const cacheFile = a => join(cache, 'v' + a.version, a.file);
 
-export function fileId(view) {
-  const m = /^https:\/\/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]+)\/view(?:\?[^#\s]*)?$/.exec(view);
-  if (!m) throw Error('需要 Google Drive 单个文件的查看链接');
-  return m[1];
-}
-
-export function downloadURL(view, name) {
-  return 'https://www.googleapis.com/drive/v3/files/' + fileId(view) + '?alt=media#' + name;
+export function downloadURL({version, file}) {
+  return 'https://cau-east-assets.vercel.app/assets/v' + version + '/' + file;
 }
 
 export function validateManifest(doc) {
-  const ids = new Set(Object.keys(targets)), files = new Set(), urls = new Set();
-  if (doc.schema !== 1 || typeof doc.bundleVersion !== 'string' || !/^\d{1,8}\.\d{1,8}\.\d{1,8}$/.test(doc.bundleVersion) || !Array.isArray(doc.assets)) throw Error('清单格式错误');
+  const ids = new Set(Object.keys(targets)), files = new Set();
+  if (doc.schema !== 2 || !Array.isArray(doc.assets)) throw Error('清单格式错误');
   for (const a of doc.assets) {
     const ext = ['roadMesh','insignia'].includes(a.id) ? 'bin' : targets[a.id]?.split('.').pop();
-    if (!ids.delete(a.id) || files.has(a.file) || urls.has(fileId(a.view)) ||
-        !/^\d+\.\d+\.\d+$/.test(a.version) ||
+    if (!ids.delete(a.id) || files.has(a.file) ||
+        typeof a.version !== 'string' || !/^\d+\.\d+\.\d+$/.test(a.version) ||
         !/^[A-Za-z0-9][A-Za-z0-9_-]*-v\d+\.\d+\.\d+\.(bin|jpg|hdr)$/.test(a.file) ||
         !a.file.endsWith('-v' + a.version + '.' + ext) ||
         !Number.isSafeInteger(a.bytes) || a.bytes <= 0 || !/^[0-9a-f]{64}$/.test(a.sha256) ||
-        a.url !== downloadURL(a.view, a.file)) {
+        a.url !== downloadURL(a)) {
       throw Error('清单条目无效或重复 ' + a.id);
     }
     files.add(a.file);
-    urls.add(fileId(a.view));
   }
   if (ids.size) throw Error('清单缺少 ' + [...ids].join(', '));
   return doc;
@@ -52,7 +45,7 @@ export function validateManifest(doc) {
 
 export const readManifest = () => validateManifest(JSON.parse(readFileSync(manifestPath, 'utf8')));
 
-// Contributors can build a candidate locally without inventing a Drive ID.
+// Preview unpublished files without changing the pinned inputs.
 export function candidate(old, file, bytes) {
   const match = /^([a-zA-Z0-9][a-zA-Z0-9_-]*)-v(\d+\.\d+\.\d+)\.(bin|jpg|hdr)$/.exec(file);
   const version = match?.[2];
@@ -85,19 +78,38 @@ export function writeAtomic(path, bytes) {
   }
 }
 
-// The signed-in browser link is never fetched as a binary file. Only send credentials
-// to the fixed Drive API origin. The URL fragment carries the human-readable filename.
-export async function download(a, token, request = fetch) {
-  if (!token) throw Error('缺少 ' + a.file + '。协作者可运行 npm run assets:import -- 素材包.zip。' +
-    '维护者可下载 ' + a.view + ' 至 ' + cacheFile(a) + '，或在本地提供临时 GOOGLE_DRIVE_ACCESS_TOKEN');
-  const url = downloadURL(a.view, a.file);
-  if (url !== a.url) throw Error('下载地址与清单不符');
-  const response = await request(url, {
-    headers: {Authorization: 'Bearer ' + token},
-    redirect: 'error', signal: AbortSignal.timeout(120000)
-  });
-  if (!response.ok) throw Error(a.file + ' 下载失败，HTTP ' + response.status + '，请核对 Drive 授权和配额');
-  return verify(a, Buffer.from(await response.arrayBuffer()));
+export async function download(a, request = fetch) {
+  if (a.url !== downloadURL(a)) throw Error('下载地址与清单不符');
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const res = await request(a.url, {redirect:'error', signal:AbortSignal.timeout(120000)});
+      if (!res.ok) {
+        await res.body?.cancel();
+        if (res.status !== 429 && res.status < 500) throw Error('HTTP ' + res.status);
+        throw new TypeError('HTTP ' + res.status);
+      }
+      return verify(a, Buffer.from(await res.arrayBuffer()));
+    } catch (err) {
+      const transient = err instanceof TypeError || err.name === 'TimeoutError';
+      if (!transient || attempt >= 2) throw Error(a.url + ' ' + (err.cause?.message || err.message));
+      await new Promise(done => setTimeout(done, 500 * 2 ** attempt));
+    }
+  }
+}
+
+export async function ensureAsset(asset, {offline=false, path=cacheFile(asset), request=fetch}={}) {
+  if (existsSync(path)) {
+    const bytes = readFileSync(path);
+    try { return verify(asset, bytes); }
+    catch (err) {
+      if (offline) throw err;
+      console.warn('缓存校验失败，重新下载', asset.file);
+    }
+  } else if (offline) throw Error('未找到 ' + path);
+  console.log('↓', asset.file);
+  const bytes = await download(asset, request);
+  writeAtomic(path, bytes);
+  return bytes;
 }
 
 // CAU1 stores an ordered JSON table and the raw binary sections, without base64.

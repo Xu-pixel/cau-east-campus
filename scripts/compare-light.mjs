@@ -46,7 +46,7 @@ const shots=snow?[
 ];
 const [old='before',current='after',dest='dist/校园光影·同机位对照.html']=process.argv.slice(2);
 if(![old,current].every(k=>/^[\w-]+$/.test(k))||old===current)throw Error('Choose two separate capture labels.');
-const dir=resolve('seasons-check');
+const dir=resolve('dist/checks');
 function picture(label,id){
  const bytes=readFileSync(resolve(dir,label,id+'.jpg'));
  return 'data:image/jpeg;base64,'+bytes.toString('base64')

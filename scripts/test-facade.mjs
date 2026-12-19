@@ -8,7 +8,7 @@ import {mkdirSync,writeFileSync,unlinkSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 
-const out=resolve('seasons-check/facade');
+const out=resolve('dist/checks/facade');
 mkdirSync(out,{recursive:true});
 const file=resolve(out,'probe-'+process.pid+'.html');
 const {outputFiles:[bundle]}=await build({

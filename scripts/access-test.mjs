@@ -1,5 +1,5 @@
-import {build} from './grade/site.mjs';
-import {navigation} from './grade/nav.mjs';
+import {build} from '../grade/site.mjs';
+import {navigation} from '../grade/nav.mjs';
 import assert from 'node:assert/strict';
 const parts=new Map(),min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
 let vertices=0,indices=0,degenerate=0;

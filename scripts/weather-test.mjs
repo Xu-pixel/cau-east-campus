@@ -1,4 +1,4 @@
-import {build} from './grade/site.mjs';import {fallenLeaves,useFields,roadInlets} from './seasons/wear.mjs';
+import {build} from '../grade/site.mjs';import {fallenLeaves,useFields,roadInlets} from '../seasons/wear.mjs';
 import assert from 'node:assert/strict';
 const use=useFields();
 const d=build({emit:use.collect});

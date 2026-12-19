@@ -1,40 +1,57 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {buildInput,candidate,download,readManifest,sections,sha256,validateManifest,verify} from './asset-lib.mjs';
+import {mkdtempSync,readFileSync,rmSync,writeFileSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {ensureAsset,buildInput,candidate,download,readManifest,sections,sha256,validateManifest,verify} from './asset-lib.mjs';
 
 test('manifest includes exactly one pin per build input',()=>{
   const m=readManifest();
-  for (const bundleVersion of [null,'../1.0.0','latest','1.0','1.0.0.zip'])
-    assert.throws(()=>validateManifest({...m,bundleVersion}));
+  assert.throws(()=>validateManifest({...m,schema:1}));
   assert.throws(()=>validateManifest({...m, assets:m.assets.slice(1)}));
   assert.throws(()=>validateManifest({...m, assets:[...m.assets,m.assets[0]]}));
-  for(const patch of [{file:'../bad-v1.0.0.jpg'},{version:'99.0.0'},{sha256:'?'},{bytes:-1}]){
+  for(const patch of [{file:'../bad-v1.0.0.jpg'},{version:'99.0.0'},{sha256:'?'},{bytes:-1},{url:'https://example.invalid/a'}]){
     const bad=structuredClone(m);
     Object.assign(bad.assets[0],patch);
     assert.throws(()=>validateManifest(bad));
   }
 });
 
-test('media requests go only to Drive, enforce auth, and verify contents',async()=>{
-  const data=Buffer.from('fixture');
-  const a={...readManifest().assets[0],bytes:data.length,sha256:sha256(data)};
+const data = Buffer.from('fixture');
+const asset = {...readManifest().assets[0],bytes:data.length,sha256:sha256(data)};
+
+test('anonymous asset downloads check the pinned origin, HTTP status and hash',async()=>{
   const mock=async(url,opts)=>{
-    assert.equal(new URL(url).origin,'https://www.googleapis.com');
-    assert.equal(new URL(url).hash,'#'+a.file);
-    assert.equal(new URL(url).search,'?alt=media');
-    assert.equal(opts.headers.Authorization,'Bearer test-only');
+    assert.equal(url,'https://cau-east-assets.vercel.app/assets/v'+asset.version+'/'+asset.file);
+    assert.equal(opts.headers,undefined);
     assert.equal(opts.redirect,'error');
     return new Response(data);
   };
-  assert.deepEqual(await download(a,'test-only',mock),data);
-  await assert.rejects(download(a,'',mock),/GOOGLE_DRIVE_ACCESS_TOKEN/);
-  await assert.rejects(download(a,'test-only',async()=>new Response('',{status:403})),/403/);
-  await assert.rejects(download(a,'test-only',async()=>new Response('<html>login</html>')),/SHA-256/);
-  assert.throws(()=>verify(a,Buffer.from('fixturE')),/SHA-256/);
+  assert.deepEqual(await download(asset,mock),data);
+  await assert.rejects(download(asset,async()=>new Response('',{status:403})),/403/);
+  await assert.rejects(download(asset,async()=>new Response('<html>login</html>')),/SHA-256/);
+  assert.throws(()=>verify(asset,Buffer.from('fixturE')),/SHA-256/);
+  await assert.rejects(download({...asset,url:'https://example.invalid/'},mock),/下载地址/);
+});
+
+test('cache hits stay offline, corrupt files are repaired only after verification',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'cau-asset-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const path=join(dir,asset.file);
   let calls=0;
-  for(const patch of [{url:'https://example.invalid/'},{view:'https://drive.google.com.example.invalid/file/d/x/view'}])
-    await assert.rejects(download({...a,...patch},'test-only',async()=>{calls++}));
+  const request=async()=>{calls++;return new Response(data)};
+  await assert.rejects(ensureAsset(asset,{path,request,offline:true}),/未找到/);
   assert.equal(calls,0);
+  await ensureAsset(asset,{path,request});
+  await ensureAsset(asset,{path,request});
+  assert.equal(calls,1);
+  writeFileSync(path,'fixturE');
+  await assert.rejects(ensureAsset(asset,{path,request,offline:true}),/SHA-256/);
+  await assert.rejects(ensureAsset(asset,{path,request:async()=>new Response('wrong')}),/SHA-256/);
+  assert.equal(readFileSync(path,'utf8'),'fixturE');
+  await ensureAsset(asset,{path,request});
+  assert.equal(calls,2);
+  assert.deepEqual(readFileSync(path),data);
 });
 
 test('geometry payloads reject truncated, duplicate, and extra sections',()=>{

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 const [file='seasons/东校区漫游·光影优化.html',comparison]=process.argv.slice(2);
 const snow=file.includes('厚雪');
 const nature=snow||process.argv[4]==='nature'||file.includes('风与雪');
-const out=snow?'seasons-check/snow-ui/':nature?'seasons-check/nature-ui/':'seasons-check/light-ui/';
+const out=snow?'dist/checks/snow-ui/':nature?'dist/checks/nature-ui/':'dist/checks/light-ui/';
 mkdirSync(out,{recursive:true});
 const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'msedge',headless:true,
  args:['--force-high-performance-gpu','--use-angle=d3d11','--disable-background-networking']});

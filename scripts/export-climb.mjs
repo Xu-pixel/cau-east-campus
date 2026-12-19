@@ -2,9 +2,9 @@
 import * as T from 'three';
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {writeFileSync} from 'node:fs';
-import {build,K} from './grade/site.mjs';
-import {altitude} from './grade/relief.mjs';
+import {mkdirSync,writeFileSync} from 'node:fs';
+import {build,K} from '../grade/site.mjs';
+import {altitude} from '../grade/relief.mjs';
 import assert from 'node:assert/strict';
 if(!globalThis.FileReader)globalThis.FileReader=class{
  readAsArrayBuffer(blob){blob.arrayBuffer().then(v=>{this.result=v;this.onloadend?.({target:this})})}
@@ -64,5 +64,6 @@ scene.traverse(o=>{
 });
 const size=new T.Box3().setFromObject(scene).getSize(new T.Vector3());
 assert(checked===tri&&checked>100000&&size.y>15&&size.y<19);
-writeFileSync(process.argv[2]||'攀岩墙.glb',new Uint8Array(bytes));
+if (!process.argv[2]) mkdirSync('dist',{recursive:true});
+writeFileSync(process.argv[2]||'dist/攀岩墙.glb',new Uint8Array(bytes));
 console.log('GLB verified',checked,'triangles,',items.size,'groups,',size.toArray(),'m,',bytes.byteLength,'bytes');

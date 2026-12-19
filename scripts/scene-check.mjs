@@ -5,7 +5,7 @@ import {resolve} from 'node:path';
 import assert from 'node:assert/strict';
 
 export async function checkScene({folder,name,viewport={width:1600,height:900}},run){
- const dst='seasons-check/'+folder+'/';
+ const dst='dist/checks/'+folder+'/';
  mkdirSync(dst,{recursive:true});
  const report={errors:[],remote:[],tests:[]};
  const b=await chromium.launch({executablePath:'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true,args:['--force-high-performance-gpu','--use-angle=d3d11','--disable-background-timer-throttling','--disable-background-networking']});

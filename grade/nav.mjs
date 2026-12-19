@@ -70,19 +70,26 @@ export function navigation(data){
   if(!grid[i])grid[i]=open(...world(i),.366)?1:2;
   return grid[i]===1
  }
- function nearest(x,z,limit=40){
-  let id=close(x,z);
+ function nearest(x,z,limit=40,radius=Infinity,accept){
+  const id=close(x,z);
+  let best=-1,dist=radius*radius;
   for(let i=0;i<limit;i++){
-   let best=-1,dist=Infinity;
-   for(let v=-i;v<=i;v++)for(let u=-i;u<=i;u++){
-    if(Math.abs(u)!==i&&Math.abs(v)!==i)continue;
+   // Visit only the ring perimeter. For a landing, continue until even
+   // the nearest point in the next ring cannot improve the distance.
+   for(let v=-i;v<=i;v++)for(let u=-i;u<=i;u+=Math.abs(v)===i?1:2*i){
     if(id%W+u<0||id%W+u>=W)continue;
     let k=id+v*W+u;if(!passable(k))continue;
     let p=world(k),l=(p[0]-x)**2+(p[1]-z)**2;
-    if(l<dist){dist=l;best=k}
+    if(l<dist&&(!accept||accept(...p))){dist=l;best=k}
    }
-   if(best>=0)return best
-  }return -1
+   if(best>=0&&(radius===Infinity||dist<=((i+.5)*step)**2))break
+  }return best
+ }
+ function landing(x,z,accept,radius=80){
+  if(!(x>=xmin&&x<=xmax&&z>=zmin&&z<=zmax))return null;
+  if(open(x,z)&&(!accept||accept(x,z)))return [x,z];
+  const k=nearest(x,z,Math.ceil(radius/step)+1,radius,accept);
+  return k<0?null:world(k)
  }
  const neighbors=[1,-1,W,-W,1+W,1-W,-1+W,-1-W];
  let from,g,seen,sequence=0;
@@ -174,5 +181,5 @@ export function navigation(data){
   for(let [X,Z,w,d,t] of data.map)if(t===1&&Math.abs(X-x)<w/2&&Math.abs(Z-z)<d/2)return .175;
   return .015
  }
- return {open,move,route,clear,height,spawn:(x,z)=>{if(open(x,z))return [x,z];let k=nearest(x,z,93);return k>=0?world(k):[1,2]}}
+ return {open,move,route,clear,height,landing,spawn:(x,z)=>{if(open(x,z))return [x,z];let k=nearest(x,z,93);return k>=0?world(k):[1,2]}}
 }

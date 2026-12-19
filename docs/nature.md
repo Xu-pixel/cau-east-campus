@@ -50,7 +50,7 @@ npm run bench:nature
 node scripts/bench-light.mjs nature-fine 1600 900 fine . nature
 ```
 
-性能日志位于 `seasons-check/bench/`。静态对照的 67–69 号机位在旧版中没有预设，复测时需要把三个相机坐标附加到旧版的本地测试副本，保持其渲染代码不变。用 `seasons-check.mjs` 分别生成两组 1600 × 900 的同名截图后，可运行下面的命令生成离线对照页。
+性能日志位于 `dist/checks/bench/`。静态对照的 67–69 号机位在旧版中没有预设，复测时需要把三个相机坐标附加到旧版的本地测试副本，保持其渲染代码不变。用 `scripts/seasons-check.mjs` 分别生成两组 1600 × 900 的同名截图后，可运行下面的命令生成离线对照页。
 
 ```sh
 node scripts/compare-light.mjs nature-before nature-after "dist/校园风雪·同机位对照.html" nature
@@ -72,6 +72,6 @@ node scripts/compare-light.mjs nature-before nature-after "dist/校园风雪·�
 npm run build
 npm run test:snow
 node scripts/bench-light.mjs snow-deep 1600 900 auto . snow
-node seasons-check.mjs depth-release "70.3_1077_3,70.3_728_3,70.1_748_0,69.3_671_3,58.3_768_3,60.3_841_3,42.3_668_3,42.3_1018_3,2.3_1020_3,67.3_920_3,3.3_1090_3" 1600 900 "seasons/东校区漫游·厚雪.html"
+node scripts/seasons-check.mjs depth-release "70.3_1077_3,70.3_728_3,70.1_748_0,69.3_671_3,58.3_768_3,60.3_841_3,42.3_668_3,42.3_1018_3,2.3_1020_3,67.3_920_3,3.3_1090_3" 1600 900 "seasons/东校区漫游·厚雪.html"
 node scripts/compare-light.mjs depth-original depth-release "dist/厚雪与灯位·同机位对照.html" snow
 ```

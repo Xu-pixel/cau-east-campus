@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {checkScene} from './scripts/scene-check.mjs';
+import {checkScene} from './scene-check.mjs';
 
 await checkScene({folder:'story',name:'tour',viewport:{width:1280,height:720}},async ({
   p,goto,frame,press,visible,shot,sun,test,report

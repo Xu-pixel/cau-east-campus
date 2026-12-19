@@ -4,7 +4,7 @@ from math import ceil,hypot
 import json,sys,collections,struct,re
 from shapely import LineString, Polygon,Point,box,union_all,make_valid,constrained_delaunay_triangles as triangulate
 from shapely.ops import nearest_points
-check=Path('grade-check')
+check=Path('dist/roads')
 data=json.loads((check/'scan.json').read_text(encoding='utf8'))
 G=data['layout'];ways=G['ways']
 roads=[(LineString(x['points']),x['width']) for x in ways if x['kind']=='road']

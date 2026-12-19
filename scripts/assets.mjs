@@ -1,6 +1,6 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { candidate, readManifest, verify, cacheFile, targets, root, buildInput, writeAtomic, download } from './asset-lib.mjs';
+import { candidate, readManifest, ensureAsset, targets, root, buildInput, writeAtomic } from './asset-lib.mjs';
 
 const mode = process.argv[2] || 'check';
 const preview = mode === 'preview';
@@ -9,33 +9,25 @@ const {assets} = readManifest();
 const [id,input] = process.argv.slice(3);
 if (preview && (!input || !assets.some(a=>a.id===id)))
   throw Error('用法 npm run assets:preview -- 素材ID 新版本文件');
-const files = [];
-for (const asset of assets) {
-  const path = cacheFile(asset);
+const files = await Promise.all(assets.map(async asset => {
   try {
-    let bytes;
-    if (existsSync(path)) {
-      bytes = verify(asset, readFileSync(path));
-    } else {
-      if (mode === 'check' || preview) throw Error('未找到 ' + path);
-      bytes = await download(asset, process.env.GOOGLE_DRIVE_ACCESS_TOKEN);
-      writeAtomic(path, bytes);
-    }
+    let bytes = await ensureAsset(asset, {offline: mode === 'check'});
     if (preview && asset.id===id) {
       bytes = readFileSync(input);
       const details = candidate(asset,basename(input),bytes);
       Object.assign(asset,details);
       console.log('候选素材',JSON.stringify(details));
     }
-    files.push([join(root, targets[asset.id]), buildInput(asset, bytes)]);
+    const file = [join(root, targets[asset.id]), buildInput(asset, bytes)];
     console.log('✓', asset.file, bytes.length);
+    return file;
   } catch (err) {
     console.error('✗', asset.id, err.message);
     process.exitCode = 1;
   }
-}
+}));
 // Do not leave a mix of versions in the working tree after a failed download.
-if (!process.exitCode && (mode === 'prepare' || preview)) {
+if (!process.exitCode && mode !== 'check') {
   for (const [path, bytes] of files) writeAtomic(path, bytes);
   if (preview) {
     await import('../seasons/build.mjs');

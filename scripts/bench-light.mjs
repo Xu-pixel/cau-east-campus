@@ -7,7 +7,7 @@ import {mkdirSync,unlinkSync,writeFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 const [label='current',width='1600',height='900',quality='auto',root='.',suite='campus']=process.argv.slice(2);
 if(!/^[\w-]+$/.test(label)||!['smooth','auto','fine','ultra'].includes(quality))throw Error('label or quality');
-const out=resolve('seasons-check/bench');
+const out=resolve('dist/checks/bench');
 mkdirSync(out,{recursive:true});
 const views=suite==='snow'?[
  [70,[5.609,1.699,18.9501],[15.609,.5572,20.0729],54.6645,[3,1077,3]],

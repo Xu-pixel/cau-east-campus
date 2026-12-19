@@ -1,5 +1,5 @@
-import {build,K} from './grade/site.mjs';
-import {navigation} from './grade/nav.mjs';
+import {build,K} from '../grade/site.mjs';
+import {navigation} from '../grade/nav.mjs';
 import assert from 'node:assert/strict';
 const counts=new Map();
 const d=build({emit:({name,color})=>{

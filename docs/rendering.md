@@ -50,7 +50,7 @@ Windows、Edge 无头模式、RTX 4050 Laptop GPU、WebGPU，浏览器视口 160
 
 ## 如何复测
 
-在仓库根目录完成 [首次构建](../README.md#第一次构建) 后运行。基准和光影界面测试默认使用 Edge，设置 `BROWSER_CHANNEL=chrome` 可切换 Chrome。下面第一组命令可单独执行。
+在仓库根目录完成 [一键启动](../README.md#一键启动)和 `npm run build` 后运行。基准和光影界面测试默认使用 Edge，设置 `BROWSER_CHANNEL=chrome` 可切换 Chrome。下面第一组命令可单独执行。
 
 ```sh
 npm run bench:light -- high 1600 900 auto
@@ -58,14 +58,14 @@ npm run bench:light -- movie 1600 900 fine
 npm run test:light
 ```
 
-基准结果写在 `seasons-check/bench/`，每个标签一份 JSON。若旁边有已构建的旧版源码目录，可把路径作为最后一个参数传给当前的基准脚本，如 `npm run bench:light -- old 1600 900 fine ../baseline`。两版使用相同分辨率，分开运行，尽量保持显卡负载和功耗模式一致。
+基准结果写在 `dist/checks/bench/`，每个标签一份 JSON。若旁边有已构建的旧版源码目录，可把路径作为最后一个参数传给当前的基准脚本，如 `npm run bench:light -- old 1600 900 fine ../baseline`。两版使用相同分辨率，分开运行，尽量保持显卡负载和功耗模式一致。
 
 若要生成对照页，准备好原版离线文件并把下面的 `../baseline/seasons/cinema.html` 换成其路径。在 PowerShell 中运行以下命令。
 
 ```powershell
 $views = '1.2_383_0,60.2_408_0,42.0_1072_0,42.2_447_0,2.1_1125_0,2.2_1096_0,8.2_1106_0,3.3_1090_3,58.1_555_0,66.2_388_0,52.3_1245_0'
-node seasons-check.mjs before $views 1600 900 ../baseline/seasons/cinema.html
-node seasons-check.mjs after $views 1600 900 "seasons/东校区漫游·光影优化.html"
+node scripts/seasons-check.mjs before $views 1600 900 ../baseline/seasons/cinema.html
+node scripts/seasons-check.mjs after $views 1600 900 "seasons/东校区漫游·光影优化.html"
 npm run compare:light
 npm run test:light -- "seasons/东校区漫游·光影优化.html" "dist/校园光影·同机位对照.html"
 ```

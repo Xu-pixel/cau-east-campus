@@ -14,7 +14,7 @@
 !/.githooks/pre-commit
 !/seasons/index.html
 !/scripts/board.template.html
-!/compare.html
+!/scripts/compare.template.html
 
 # Toolchains, binary inputs, generated base64 modules, test reports and exports.
 node_modules/

@@ -1,6 +1,6 @@
 import {readFileSync,writeFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
-import {checkScene} from './scripts/scene-check.mjs';
+import {checkScene} from './scene-check.mjs';
 // An optional 1.2.0 HTML lets us compare exactly the same lens, weather and time.
 const baseline=process.argv[2]==='--previous', tag=baseline?'old':'new';
 

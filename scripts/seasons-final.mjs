@@ -1,4 +1,4 @@
-import {checkScene} from './scripts/scene-check.mjs';
+import {checkScene} from './scene-check.mjs';
 
 await checkScene({folder:'test',name:'final'},async ({
   p,goto,frame,press,visible,shot,sun,active,hidden,period,capture,test,report

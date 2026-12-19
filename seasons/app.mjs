@@ -4,6 +4,7 @@ import {altitude} from '../grade/relief.mjs';
 import {handheld,sensor,traverse,trailView} from '../grade/motion.mjs';
 import {init,recommendedQuality} from './engine.mjs';
 import {navigation} from '../grade/nav.mjs';
+import {flightController,flightLimit} from '../grade/flight.mjs';
 import {plazaSound} from '../grade/sound.mjs';
 const $=id=>document.getElementById(id),view=$('view');
 const {sin,cos,min,max,hypot,atan2,abs}=Math,clamp=(v,a,b)=>min(b,max(a,v));
@@ -120,6 +121,7 @@ async function start(){
  const defaultQuality=lightEntry?recommendedQuality():'fine';
  $('quality').value=defaultQuality;
  const engine=await init(view,defaultQuality),{cam,data,T}=engine,nav=navigation(data);
+ const flight=flightController(data.bounds,engine.scene.children);
  const startLight=Number(new URLSearchParams(location.search).get('light')??([48,49].includes(+location.hash.slice(1))?'1':[11,51].includes(+location.hash.slice(1))?'0':'4'));
  let calendar=[1,813,0],keeping=false,busy=false;
  const evening=m=>m<0?skyRig(...calendar).lamp>.42:m===1||m>=5;
@@ -168,6 +170,7 @@ async function start(){
   $('calendar').scrollTop=0;
  }
  function cameraMenu(show=$('cameraBox').hidden){
+  if(show&&flight.height)resetKeys();
   if(show)collapseSky();
   if(show&&!$('mapBox').hidden)mapToggle(false);
   $('cameraBox').hidden=!show;$('camera').setAttribute('aria-expanded',String(show));
@@ -294,6 +297,7 @@ async function start(){
   [yaw,pitch]=trailView(0);rig.snap(yaw,pitch);updateButton();changed=true
  }
  function tour(){
+  if(flight.height){hint('点击「降落」或按 V 返回步行');return}
   closePanels();focusView();
   if(path.length){
    paused=!paused;cruise=0;resetKeys();updateButton();changed=true;return
@@ -431,9 +435,74 @@ async function start(){
   $('walk').setAttribute('aria-label',action);
   $('walk').title=action+'（空格）';
   document.body.classList.toggle('walking',walk);
+  const flying=flight.height>0;
+  document.body.classList.toggle('flying',flying);
+  $('altimeter').hidden=!flying;
+  $('fly').setAttribute('aria-pressed',String(flying));
+  $('flyLabel').textContent=flying?'降落':'飞行';
+  $('moveHint').textContent=flying?'平移':'行走';
   buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===place)))
  }
- function resetKeys(){keys.clear();velocity=[0,0];touches.clear();tap=null;releaseStick()}
+ const liftButtons=[$('ascend'),$('descend')],liftPointers=new Map();
+ let liftPulse=0;
+ $('ceiling').textContent='上限 '+flightLimit;
+ function showAltitude(){
+  const value=flight.height.toFixed(1);
+  if($('meters').textContent!==value)$('meters').textContent=value;
+  $('flightHeight').classList.toggle('limit',flight.height>=flightLimit)
+ }
+ function resetKeys(){
+  keys.clear();velocity=[0,0];touches.clear();tap=mouseTap=null;releaseStick();
+  flight.brake();liftPointers.clear();liftPulse=0;
+  for(const btn of liftButtons)btn.classList.remove('pressed')
+ }
+ liftButtons.forEach((btn,i)=>{
+  const dir=i===0?1:-1;
+  btn.oncontextmenu=e=>e.preventDefault();
+  btn.onpointerdown=e=>{
+   if(e.button!==0)return;
+   e.preventDefault();btn.setPointerCapture(e.pointerId);
+   liftPointers.set(e.pointerId,dir);btn.classList.add('pressed');
+   liftPulse=dir*.12
+  };
+  btn.onlostpointercapture=btn.onpointerup=btn.onpointercancel=e=>{
+   if(!liftPointers.delete(e.pointerId))return;
+   if(e.type==='pointercancel')liftPulse=0;
+   if(!Array.from(liftPointers.values()).includes(dir))btn.classList.remove('pressed')
+  };
+  btn.onclick=e=>{if(e.detail===0)liftPulse=dir*.12}
+ });
+ function land(){
+  let dest=nav.landing(...p,flight.clearLanding);
+  if(!dest){
+   // Outside the road network, use the closest entrance with a valid anchor.
+   const dist=pin=>hypot(pin[3]-p[0],pin[4]-p[1]);
+   const pin=pins.filter(a=>nav.open(a[3],a[4])&&flight.clearLanding(a[3],a[4])).sort((a,b)=>dist(a)-dist(b))[0];
+   if(!pin){hint('下方没有道路，请飞回校区后降落');return false}
+   dest=pin.slice(3,5)
+  }
+  const offset=hypot(p[0]-dest[0],p[1]-dest[1]);
+  flight.stop();p=dest;groundY=nav.height(...p);
+  pitch=clamp(pitch,-.12,.4);rig.snap(yaw,pitch);
+  hint(offset<.5?'已降落':'已降落到附近道路 · 偏移 '+Math.round(offset)+' 米');
+  return true
+ }
+ function toggleFlight(){
+  resetKeys();cancelPath();closePanels();focusView();
+  if(flight.height){if(!land())return}
+  else{
+   if(!walk){
+    const {x,y,z}=cam.position;
+    p=[x,z];walk=true;optics.fov=personalFov;controls[1]();
+    const height=y-altitude(x,z);
+    flight.start(p,height>6?height:0)
+   }else flight.start(p);
+   pitch=min(pitch,-.28);showAltitude();
+   hint((touch?'按住右侧箭头升降':'E 上升 · Q 下降 · Shift 加速')+'　限高 '+flightLimit+' 米',2800)
+  }
+  place=-1;eyeShift=0;focusCourt=false;clearRate();engine.discontinuity();changed=true;updateButton()
+ }
+ $('fly').onclick=toggleFlight;
  let eyeShift=0;
  function enterOnFoot(){
   if(walk)return;
@@ -445,7 +514,7 @@ async function start(){
   rig.snap(yaw,pitch);clearRate();engine.discontinuity();updateButton();changed=true
  }
  function jump(i,onFoot=false){
-  eyeShift=0;
+  flight.stop();eyeShift=0;
   resetKeys();place=max(0,i);i=place;walk=onFoot||!stations[i][1];
   if(lockMouse()&&!walk)document.exitPointerLock();
   closePanels();focusView();hint('',0);
@@ -478,6 +547,7 @@ async function start(){
   path=result;rotated=guided=paused=false;cruise=0;updateButton();changed=true
  }
  function pick(clientX,clientY){
+  if(flight.height){hint('飞行中可在地图上点选传送');return}
   let ray=new T.Raycaster();ray.setFromCamera(new T.Vector2(...sensor(clientX*2/innerWidth-1,1-clientY*2/innerHeight,cam.aspect,walk)),cam);
   let point=null;
   const {origin,direction}=ray.ray;
@@ -496,16 +566,21 @@ async function start(){
   if(point)autoWalk(point.x,point.z);else hint('请双击地面',1300)
  }
  function mapToggle(show=$('mapBox').hidden){
-  if(show)collapseSky();
-  if(show&&!$('cameraBox').hidden)cameraMenu(false);
-  $('mapBox').hidden=!show;$('location').setAttribute('aria-expanded',String(show));
   if(show){
+   releaseForPanel();resetKeys();collapseSky();
+   if(!$('cameraBox').hidden)cameraMenu(false)
+  }
+  $('mapBox').hidden=!show;
+  for(const btn of [$('location'),$('mapToggle')])btn.setAttribute('aria-expanded',String(show));
+  dragMap=null;map.style.cursor='';
+  if(show){
+   setMapMode(true);resizeMap();
    const [x,z]=walk?p:[cam.position.x,cam.position.z];
    if(abs(x-atlas.x)>atlas.width*.5||abs(z-atlas.z)>atlas.width*map.height/map.width*.5)placeMap(x,z,atlas.width);
-   drawMap();$('mapBox').querySelector('button').focus({preventScroll:true})}
+   drawMap();$('jumpMap').focus({preventScroll:true})}
   else focusView()
  }
- $('location').onclick=()=>mapToggle();
+ $('location').onclick=$('mapToggle').onclick=()=>mapToggle();
  $('info').onclick=()=>{cameraMenu(false);resetKeys();$('help').showModal()};
  document.querySelectorAll('.close').forEach(b=>{
   b.innerHTML=exitIcon;b.onclick=b.dataset.close==='help'?()=>$('help').close():closePanels
@@ -568,8 +643,11 @@ async function start(){
    if(lastPinch>0)zoom(Math.log(lastPinch/max(1,m)));lastPinch=m;
    return
   }
-  let rate=(touch?2.54:1.54)/max(442,innerHeight);
-  if(walk)turnHead(-dx*rate,dy*rate);
+  const finger=e.pointerType==='touch',rate=(finger?2.54:1.54)/max(442,innerHeight);
+  if(walk){
+   const sign=finger?1:-1;
+   turnHead(sign*dx*rate,-sign*dy*rate)
+  }
   else orbit(dx*rate,dy*rate);
   changed=true
  });
@@ -605,11 +683,20 @@ async function start(){
   }
   if(e.target.tagName==='INPUT'&&e.target.type==='time'&&k!=='Escape'&&k!=='KeyL')return;
   if(k==='Escape'&&!$('calendar').hidden){closePanels();focusView();return}
+  if(k==='Escape'&&!$('mapBox').hidden){mapToggle(false);return}
+  if(k==='KeyM'){e.preventDefault();if(!e.repeat){document.body.classList.remove('hide');mapToggle()}return}
+  if(!$('mapBox').hidden)return;
   if(k==='KeyL'){e.preventDefault();if(!e.repeat)toggleSky();return}
   if(k==='KeyK'){e.preventDefault();if(!e.repeat){if(lockMouse())document.exitPointerLock();document.body.classList.remove('hide');jump(60)}return}
   if(k==='KeyB'){e.preventDefault();if(!e.repeat){if(lockMouse())document.exitPointerLock();document.body.classList.remove('hide');jump(57)}return}
   if(k==='KeyT'){e.preventDefault();if(!e.repeat)startStory();return}
   if(e.target.tagName==='SELECT')return;
+  if(k==='KeyV'){e.preventDefault();if(!e.repeat)toggleFlight();return}
+  if(flight.height&&(k==='KeyE'||k==='KeyQ')){
+   e.preventDefault();
+   if($('calendar').hidden&&$('cameraBox').hidden&&$('mapBox').hidden)keys.add(k);
+   return
+  }
   if(k==='Space'){
    if(e.target.closest('input,summary,button'))return;
    e.preventDefault();if(!e.repeat)tour();return
@@ -637,15 +724,15 @@ async function start(){
    if(lockMouse()){document.exitPointerLock();return}
    if(!$('cameraBox').hidden){cameraMenu(false);return}
    if(document.body.classList.contains('hide'))document.body.classList.remove('hide');
-   else if(!$('mapBox').hidden)mapToggle();else if(path.length)cancelPath();else home()
+   else if(flight.height)toggleFlight();else if(path.length)cancelPath();else home()
   }
   if(/^Digit[0-9]$/.test(k))jump((Number(k.slice(-1))+9)%10);
   if(k==='KeyH'){closePanels();focusView();document.body.classList.toggle('hide')}
   if(k==='KeyF')full();
-  if(k==='KeyM'){releaseForPanel();document.body.classList.remove('hide');mapToggle()}
  });
  addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>{resetKeys();if(lockMouse())document.exitPointerLock()});
- addEventListener('resize',()=>{if(busy)return;engine.resize();clearRate();changed=true});
+ addEventListener('resize',()=>{if(busy)return;engine.resize();clearRate();changed=true;if(!$('mapBox').hidden){resizeMap();drawMap()}});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)resetKeys()});
  function update(dt){
   if(!walk||$('help').open)return;
   if(eyeShift!==0){
@@ -655,7 +742,7 @@ async function start(){
   let f=v('KeyW')+v('ArrowUp')-v('KeyS')-v('ArrowDown')+stick[1],s=v('KeyD')-v('KeyA')+stick[0];
   if(turn)turnHead(turn*dt*1.48,0);
   const norm=max(1,hypot(f,s)),fast=keys.has('ShiftLeft')||keys.has('ShiftRight');
-  const spd=(fast?3.71:1.57)*(f<0?.76:f===0?.88:1);
+  const spd=flight.height?(fast?34:13):(fast?3.71:1.57)*(f<0?.76:f===0?.88:1);
   let vx=(sin(yaw)*f+cos(yaw)*s)/norm*spd,vz=(-cos(yaw)*f+sin(yaw)*s)/norm*spd;
   if(path.length&&!paused&&hypot(p[0]-path[0][0],p[1]-path[0][1])<.047){
    path.shift();
@@ -699,6 +786,17 @@ async function start(){
   velocity[0]+=(vx-velocity[0])*t;velocity[1]+=(vz-velocity[1])*t;
   if(hypot(...velocity)<.012&&!automatic)velocity=[0,0];
   const [x,z]=p;
+  if(flight.height){
+   let vertical=v('KeyE')-v('KeyQ');
+   for(const dir of liftPointers.values())vertical+=dir;
+   if(!liftPointers.size)vertical+=Math.sign(liftPulse);
+   liftPulse=Math.sign(liftPulse)*max(0,abs(liftPulse)-dt);
+   const blocked=flight.blocked;
+   const lifted=flight.step(p,dt,...velocity,clamp(vertical,-1,1),fast);
+   if(lifted||x!==p[0]||z!==p[1])changed=true;
+   if(!blocked&&flight.blocked)hint('前方有建筑，请先升高',1500);
+   return
+  }
   nav.move(p,velocity[0]*dt,velocity[1]*dt);
   const l=hypot(p[0]-x,p[1]-z);
   if(l<.000001&&automatic&&cruise>.01)cancelPath();
@@ -715,7 +813,11 @@ async function start(){
   if(!walk&&(place===6||place===60)){
    cam.setViewOffset(innerWidth,innerHeight,0,-innerHeight*.323,innerWidth,innerHeight)
   }else if(cam.view?.enabled)cam.clearViewOffset();
-  if(walk){
+  if(flight.height){
+   cam.near=.12;
+   cam.position.set(p[0],altitude(...p)+flight.height,p[1]);
+   cam.rotation.set(pitch,-yaw,0,'YXZ');showAltitude()
+  }else if(walk){
    cam.near=.064;
    rig.place(cam,p,groundY+eyeShift)
   }else{
@@ -759,8 +861,20 @@ async function start(){
  }
  const map=$('map'),ctx=map.getContext('2d'),baseMap=document.createElement('canvas');
  const {ways,buildings,pads,pins,parks,courts,river,center,upper}=data.layout;
- let mapTime=0,mapReady=false,dragMap=null,instant=false,hits=[];
+ let mapTime=0,mapReady=false,dragMap=null,instant=true,hits=[];
  const atlas={x:-96,z:68,width:966};
+ // A walking route ends at the door. A landmark teleport should show the
+ // destination from its forecourt, with space to take off above the trees.
+ const forecourts=new Map([
+  ['图书馆',[0,1,.29]],['体育馆',[-37,185,.17]],['第三教学楼',[-135.89,-2.43,.21]],
+  ['工学院',[-54,-64,.24]],['三号公寓',[73,5.5,.28]]
+ ]);
+ function resizeMap(){
+  // Keep lettering legible on phones without changing the map's aspect ratio.
+  const width=clamp(Math.round(map.getBoundingClientRect().width*2.25),590,1410);
+  if(width===map.width)return;
+  map.width=width;map.height=Math.round(width*117/141);mapReady=false
+ }
  const scale=()=>map.width/atlas.width;
  const mp=e=>{const r=map.getBoundingClientRect();return [(e.clientX-r.left)/r.width*map.width,(e.clientY-r.top)/r.height*map.height]};
  const worldAt=([x,z])=>[atlas.x+(x-map.width/2)/scale(),atlas.z+(z-map.height/2)/scale()];
@@ -768,46 +882,113 @@ async function start(){
   atlas.width=clamp(w,99,1650);
   atlas.x=clamp(x,data.bounds[0],data.bounds[1]);atlas.z=clamp(z,data.bounds[2],data.bounds[3]);mapReady=false;drawMap()
  };
- function zoom(m,at=[map.width/2,map.height/2]){
+ function zoomMap(m,at=[map.width/2,map.height/2]){
   const [x,z]=worldAt(at),k=clamp(atlas.width*m,99,1650)/atlas.width;
   placeMap(x+(atlas.x-x)*k,z+(atlas.z-z)*k,atlas.width*k)
  }
  $('mainMap').onclick=()=>placeMap(-96,68,966);
  $('northMap').onclick=()=>placeMap(-195,-530,615);
  $('meMap').onclick=()=>placeMap(...(walk?p:[cam.position.x,cam.position.z]),310);
- $('plusMap').onclick=()=>zoom(.65);$('minusMap').onclick=()=>zoom(1/.65);
- $('jumpMap').onclick=()=>{
-  instant=!instant;$('jumpMap').setAttribute('aria-pressed',String(instant));
-  $('mapTip').textContent=instant?'点击道路或地名即可到达':'点选道路或地名步行，拖动平移，滚轮缩放'
+ $('plusMap').onclick=()=>zoomMap(.65);$('minusMap').onclick=()=>zoomMap(1/.65);
+ function setMapMode(teleport){
+  instant=teleport;
+  $('jumpMap').setAttribute('aria-pressed',String(instant));
+  $('walkMap').setAttribute('aria-pressed',String(!instant));
+  const action=instant?(flight.height?'保持飞行，点选位置传送':'点选传送，自动落在附近道路'):flight.height?'先降落，再步行前往所选地点':'点选目的地，沿路步行前往';
+  $('mapTip').textContent=action+(touch?' · 双指缩放':' · 拖动平移')
+ }
+ $('jumpMap').onclick=()=>setMapMode(true);
+ $('walkMap').onclick=()=>setMapMode(false);
+ const destinations=$('destinations');
+ for(const [i,pin] of pins.entries())destinations.add(new Option(pin[0],String(i)));
+ destinations.onchange=()=>{
+  if(!destinations.value)return;
+  const pin=pins[Number(destinations.value)];destinations.value='';
+  travel(pin[1],pin[2],pin,instant)
  };
- map.onwheel=e=>{e.preventDefault();zoom(Math.exp(clamp(e.deltaY,-160,160)*.0026),mp(e))};
+ map.onwheel=e=>{e.preventDefault();zoomMap(Math.exp(clamp(e.deltaY,-160,160)*.0026),mp(e))};
+ const spanOf=([x,y],[u,v])=>max(1,hypot(x-u,y-v));
+ const middle=([x,y],[u,v])=>[(x+u)/2,(y+v)/2];
  map.onpointerdown=e=>{
   if(e.button!==0)return;
-  map.setPointerCapture(e.pointerId);dragMap={id:e.pointerId,start:mp(e),x:atlas.x,z:atlas.z,drag:false}
+  const pos=mp(e);
+  if(!dragMap&&e.isPrimary){
+   map.setPointerCapture(e.pointerId);
+   dragMap={id:e.pointerId,start:pos,a:pos,x:atlas.x,z:atlas.z,drag:false}
+  }else if(dragMap&&!dragMap.pinch&&e.pointerType==='touch'){
+   map.setPointerCapture(e.pointerId);
+   dragMap.drag=true;
+   dragMap.pinch={id:e.pointerId,b:pos,width:atlas.width,span:spanOf(dragMap.a,pos),anchor:worldAt(middle(dragMap.a,pos))}
+  }
  };
  map.onpointermove=e=>{
-  if(dragMap?.id!==e.pointerId)return;
-  let [x,z]=mp(e),dx=x-dragMap.start[0],dz=z-dragMap.start[1];
+  if(!dragMap)return;
+  const pinch=dragMap.pinch;
+  if(dragMap.id===e.pointerId)dragMap.a=mp(e);
+  else if(pinch?.id===e.pointerId)pinch.b=mp(e);
+  else return;
+  if(pinch){
+   const [x,y]=middle(dragMap.a,pinch.b);
+   const width=clamp(pinch.width*pinch.span/spanOf(dragMap.a,pinch.b),99,1650);
+   placeMap(pinch.anchor[0]-(x-map.width/2)*width/map.width,pinch.anchor[1]-(y-map.height/2)*width/map.width,width);
+   return
+  }
+  const [x,z]=dragMap.a,dx=x-dragMap.start[0],dz=z-dragMap.start[1];
   if(!dragMap.drag&&hypot(dx,dz)<12)return;
   dragMap.drag=true;map.style.cursor='grabbing';
   placeMap(dragMap.x-dx/scale(),dragMap.z-dz/scale(),atlas.width)
  };
- map.onpointercancel=()=>{dragMap=null;map.style.cursor=''};
+ map.onlostpointercapture=map.onpointercancel=e=>{
+  if(dragMap?.id===e.pointerId||dragMap?.pinch?.id===e.pointerId){dragMap=null;map.style.cursor=''}
+ };
  map.onpointerup=e=>{
-  if(dragMap?.id!==e.pointerId)return;
+  if(dragMap?.id!==e.pointerId&&dragMap?.pinch?.id!==e.pointerId)return;
   const dragged=dragMap.drag;dragMap=null;map.style.cursor='';
   if(dragged)return;
   const pos=mp(e),hit=hits.find(([x,z,w,h])=>abs(x-pos[0])<w/2&&abs(z-pos[1])<h/2);
-  const [x,z]=hit?hit.slice(4):worldAt(pos);
-  const dest=nav.spawn(x,z);
-  if(!hit&&hypot(dest[0]-x,dest[1]-z)>max(3.5,17/scale())){$('mapTip').textContent='此处没有铺装，请选择道路或地名';return}
-  mapToggle(false);
-  if(!instant&&!e.shiftKey){autoWalk(...dest);return}
-  if(!walk)jump(place,true);
-  resetKeys();cancelPath();p=dest;groundY=nav.height(...p);place=-1;
-  if(hit)yaw=atan2(hit[6]-p[0],p[1]-hit[7]);
-  pitch=-.035;rig.snap(yaw,pitch);engine.discontinuity();updateButton();changed=true
+  const [x,z]=worldAt(pos),direct=instant||e.shiftKey;
+  let pin=hit?.[4];
+  if(!pin&&!(flight.height&&direct)){
+   // Building footprints lead to their entrance even when the label was
+   // suppressed to keep a small screen readable.
+   const box=buildings.find(([l,n,r,b])=>x>=l&&x<=r&&z>=n&&z<=b);
+   if(box){
+    const [l,n,r,b]=box;
+    pin=pins.find(([,u,v])=>u>=l&&u<=r&&v>=n&&v<=b)
+   }
+  }
+  travel(x,z,pin,direct)
  };
+ function travel(x,z,pin,direct){
+  const [l,r,n,b]=data.bounds;
+  const approach=direct&&pin&&forecourts.get(pin[0]);
+  let [a,c]=approach||(pin?pin.slice(3,5):[x,z]);
+  const inAir=direct&&flight.height>0;
+  // Frame the library facade from across the square on high approaches.
+  if(inAir&&pin?.[0]==='图书馆')c+=max(0,flight.height-28);
+  const dest=inAir?(a>=l&&a<=r&&c>=n&&c<=b?[a,c]:null):nav.landing(a,c,direct?flight.clearLanding:undefined);
+  if(!dest){$('mapTip').textContent='此处离校内道路较远，请点选道路或地名';return}
+  mapToggle(false);
+  if(!direct){
+   if(flight.height)toggleFlight();
+   if(!flight.height)autoWalk(...dest);
+   return
+  }
+  resetKeys();cancelPath();
+  if(!walk){walk=true;optics.fov=personalFov;controls[1]()}
+  p=dest;place=-1;eyeShift=0;focusCourt=false;progress=0;
+  const offset=hypot(p[0]-a,p[1]-c);
+  const [u,v]=pin?pin.slice(1,3):[x,z];
+  if((pin||offset>2)&&hypot(u-p[0],v-p[1])>.3)yaw=atan2(u-p[0],p[1]-v);
+  if(inAir){
+   flight.start(p,flight.height);
+   if(pin)pitch=-atan2(flight.height*.78,max(14,hypot(u-p[0],v-p[1])))
+  }else{
+   groundY=nav.height(...p);pitch=approach?approach[2]:pin ? .08 : -.035;rig.snap(yaw,pitch)
+  }
+  clearRate();engine.discontinuity();updateButton();changed=true;
+  hint(pin?'已到达 · '+pin[0]:offset>1?'已传送至附近道路':'已传送',1600)
+ }
  function drawBase(g){
   const s=scale(),W=map.width,H=map.height,px=x=>(x-atlas.x)*s+W/2,pz=z=>(z-atlas.z)*s+H/2;
   g.fillStyle='#efeee6';g.fillRect(0,0,W,H);
@@ -846,17 +1027,24 @@ async function start(){
    g.save();g.translate(px(SX(x)),pz(SZ(z)));g.rotate(a);g.fillStyle='#586e70';g.fillText(t,0,0);g.restore()
   }
   hits=[];
-  const labelList=pins.slice().sort((a,b)=>a[5]-b[5]);
-  for(const [name,X,Z,ax,az,level] of labelList){
+  const rank=pin=>forecourts.has(pin[0])?-2:pin[5];
+  const labelList=pins.slice().sort((a,b)=>rank(a)-rank(b));
+  for(const pin of labelList){
+   const [name,X,Z,,,level]=pin;
    if(level===2&&s<3.49||level===1&&s<1.32)continue;
    const x=px(X),z=pz(Z),h=level<=0?45:40;
    g.font='600 '+(level<0?28:level===0?31:27)+'px "Microsoft YaHei",sans-serif';
    const w=g.measureText(name).width+22;
-   if(x<w*.5||z<h*.5||x>W-w*.5||z>H-h*.5||hits.some(([a,b,u,v])=>abs(x-a)<(w+u)/2+(level<0?-1:6)&&abs(z-b)<(h+v)/2+6))continue;
-   hits.push([x,z,w,h,ax,az,X,Z]);
+   if(x<0||x>W||z<0||z>H)continue;
+   const candidates=[[x,z],[x,z-25],[x,z+25],[x-27,z],[x+27,z]];
+   const pos=candidates.find(([cx,y])=>cx>=w/2&&cx<=W-w/2&&y>=h/2&&y<=H-h/2&&
+    !hits.some(([a,b,u,v])=>abs(cx-a)<(w+u)/2+4&&abs(y-b)<(h+v)/2+4));
+   if(!pos)continue;
+   const [cx,y]=pos;
+   hits.push([cx,y,w,h,pin]);
    g.fillStyle=level<0?'#185748':level===0?'#fffdf8f5':'#f8f9f2e6';
-   g.beginPath();g.roundRect(x-w*.5,z-h*.5,w,h,9);g.fill();
-   g.fillStyle=level<0?'#fff':'#233e36';g.fillText(name,x,z+1);
+   g.beginPath();g.roundRect(cx-w*.5,y-h*.5,w,h,9);g.fill();
+   g.fillStyle=level<0?'#fff':'#233e36';g.fillText(name,cx,y+1);
   }
   g.fillStyle='#284c40';g.font='bold 32px sans-serif';g.fillText('N',W-53,46);
   line([[W-54,66],[W-37,119],[W-54,107],[W-71,119]],'#284c40');

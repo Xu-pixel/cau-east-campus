@@ -1,0 +1,164 @@
+// Exercise the actual input handlers and WebGPU camera. Only this temporary
+// build exposes a read-only snapshot of the pose and the canvas labels.
+import {build} from 'esbuild';
+import {chromium} from 'playwright-core';
+import assert from 'node:assert/strict';
+import {mkdirSync,readFileSync,writeFileSync,unlinkSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {flightLimit} from '../grade/flight.mjs';
+
+const out=resolve('dist/checks/travel');
+mkdirSync(out,{recursive:true});
+const probe=resolve(out,'probe-'+process.pid+'.html');
+const source=readFileSync('seasons/app.mjs','utf8').replace('/* DEV */',`
+ window.verifyLandings=()=>{
+  const sites=buildings.map(([x,z,r,b])=>[(x+r)/2,(z+b)/2]).concat(pins.map(pin=>pin.slice(3,5)));
+  return sites.filter(([x,z])=>{
+   const pos=nav.landing(x,z,flight.clearLanding);
+   return !pos||!nav.open(...pos)||!flight.clearLanding(...pos)
+  })
+ };
+ window.pose=()=>({x:p[0],z:p[1],eye:cam.position.toArray(),yaw,pitch,fov:optics.fov,
+  height:flight.height,agl:cam.position.y-altitude(...p),ground:nav.open(...p),
+  direction:cam.getWorldDirection(new T.Vector3()).toArray(),cameraYaw:-cam.rotation.y,
+  path:path.length,day:calendar,atlas:{...atlas},stick:[...stick],labels:hits.map(([x,y,,,pin])=>[pin[0],x/map.width,y/map.height])})
+`);
+const {outputFiles:[bundle]}=await build({
+ stdin:{contents:source+'\nboot()',resolveDir:resolve('seasons')},
+ bundle:true,write:false,target:'es2022',format:'iife',keepNames:true,minify:true,
+ loader:{'.hdr':'binary','.jpg':'binary','.wgsl':'text'}
+});
+const html=readFileSync('seasons/index.html','utf8').replace('<html lang="zh-CN">','<html lang="zh-CN" data-start="snow">')
+ .replace('<script type="module" src="./main.ts"></script>',()=>'<script>'+bundle.text.replace(/<\/script/gi,'<\\/script')+'</script>');
+const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'msedge',headless:true,
+ args:['--force-high-performance-gpu','--use-angle=d3d11','--disable-background-networking']});
+const errors=[];
+async function open(mobile){
+ const viewport=mobile?{width:390,height:844}:{width:1280,height:720};
+ const page=await browser.newPage({viewport,isMobile:mobile,hasTouch:mobile});
+ page.on('pageerror',e=>errors.push(e.message.slice(0,255)));
+ page.on('console',e=>{if(e.type()==='error')errors.push(e.text().slice(0,255))});
+ await page.context().setOffline(true);
+ await page.goto(pathToFileURL(probe).href);
+ await page.locator('#loader').waitFor({state:'hidden',timeout:120000});
+ const pose=()=>page.evaluate(()=>window.pose());
+ const shot=name=>page.screenshot({path:resolve(out,name+'.jpg'),quality:94});
+ const mapPoint=async name=>{
+  const hit=(await pose()).labels.find(a=>a[0]===name);assert(hit,name+' missing');
+  const rect=await page.locator('#map').boundingBox();
+  const x=rect.x+rect.width*hit[1],y=rect.y+rect.height*hit[2];
+  if(mobile)await page.touchscreen.tap(x,y);else await page.mouse.click(x,y);
+  await page.locator('#mapBox').waitFor({state:'hidden'})
+ };
+ return {page,pose,shot,mapPoint}
+}
+async function desktop(){
+ const {page:p,pose,shot,mapPoint}=await open(false);
+ const key=k=>p.keyboard.press(k),wait=fn=>p.waitForFunction(fn,null,{timeout:12000});
+ const first=await pose();
+ await key('m');await shot('map');
+ assert.equal(await p.getAttribute('#jumpMap','aria-pressed'),'true');
+ await mapPoint('图书馆');
+ const lib=await pose();assert(lib.ground&&Math.abs(lib.x)<.5&&Math.abs(lib.z-1)<.5);
+ await p.waitForTimeout(600);await shot('library');
+ assert.deepEqual(lib.day,first.day);assert.equal(lib.path,0);
+ await p.mouse.move(630,350);await p.mouse.wheel(0,-106);
+ await wait(()=>window.pose().fov<54);assert.equal((await pose()).atlas.width,first.atlas.width);
+ await key('m');await p.click('#northMap');await mapPoint('北区家属院');
+ assert((await pose()).z< -460);
+ await key('m');await p.selectOption('#destinations',{label:'东操场'});
+ assert((await pose()).x>140);
+ await key('m');await p.click('#walkMap');
+ await p.selectOption('#destinations',{label:'体育馆'});
+ assert((await pose()).path>0);
+ await key('v');assert.equal((await pose()).path,0);
+ await wait(()=>window.pose().height>8);
+ await p.keyboard.down('Shift');await p.keyboard.down('e');
+ await wait(()=>window.pose().height===80);
+ await p.keyboard.up('e');await p.keyboard.up('Shift');
+ let high=await pose();
+ assert.equal(high.height,flightLimit);assert(Math.abs(high.agl-flightLimit)<1e-4);
+ await p.keyboard.down('w');
+ await p.waitForFunction(a=>Math.hypot(window.pose().x-a.x,window.pose().z-a.z)>2,high);
+ await p.keyboard.up('w');await key('m');await mapPoint('图书馆');
+ high=await pose();assert.equal(high.height,flightLimit);
+ assert(Math.abs(high.x)<.5);assert.deepEqual(high.day,first.day);
+ await p.waitForTimeout(650);await shot('flight');
+ await p.keyboard.down('q');await p.keyboard.down('Shift');
+ await wait(()=>window.pose().height===3);await p.keyboard.up('q');await p.keyboard.up('Shift');
+ await key('v');
+ const landed=await pose();assert(landed.ground&&landed.height===0);
+ assert.deepEqual(await p.evaluate(()=>window.verifyLandings()),[]);
+ await key('v');await key('g');assert.equal((await pose()).height,0);
+ console.log('Desktop: map, zoom, walking route, flight, 3–80 m altitude, landing, preset reset OK');
+ await p.close()
+}
+async function mobile(){
+ const {page:p,pose,shot,mapPoint}=await open(true);
+ const client=await p.context().newCDPSession(p);
+ const touches=(type,...points)=>client.send('Input.dispatchTouchEvent',{type:'touch'+type,
+  touchPoints:points.map(([x,y],id)=>({x,y,id}))});
+ const checkLayout=async()=>{
+  const ok=await p.evaluate(()=>{
+   const rect=id=>document.getElementById(id).getBoundingClientRect();
+   const map=rect('mapBox');
+   if(map.width)return map.x>=0&&map.right<=innerWidth&&map.y>=0&&map.bottom<=innerHeight&&
+    ['map','mapTools','destinations','plusMap'].every(id=>rect(id).left>=map.x&&rect(id).right<=map.right+1&&rect(id).bottom<=map.bottom);
+   return rect('travel').right<=rect('calendarToggle').left&&rect('tools').right<=innerWidth
+  });
+  assert(ok,JSON.stringify(p.viewportSize())+' controls clipped or overlapping')
+ };
+ await checkLayout();await shot('phone');
+ const a=await pose();
+ await touches('Start',[198,438]);await touches('Move',[265,381]);await touches('End');
+ await p.waitForFunction(a=>window.pose().cameraYaw>a.yaw+.07&&window.pose().direction[1]>a.direction[1]+.07,a);
+ const b=await pose();assert(b.yaw>a.yaw&&b.pitch>a.pitch);
+ await touches('Start',[258,390]);await touches('Move',[189,449]);await touches('End');
+ const c=await pose();assert(c.yaw<b.yaw&&c.pitch<b.pitch);
+ await touches('Start',[110,370],[280,370]);await touches('Move',[93,370],[300,370]);
+ await touches('Move',[70,370],[324,370]);await touches('End');
+ assert((await pose()).fov<c.fov);
+ await p.tap('#mapToggle');await checkLayout();await shot('phone-map');
+ const m=await p.locator('#map').boundingBox(),mid=m.y+m.height/2;
+ await touches('Start',[157,mid],[230,mid]);await touches('Move',[100,mid],[287,mid]);await touches('End');
+ assert((await pose()).atlas.width<800);assert(await p.isVisible('#mapBox'));
+ await p.tap('#mainMap');
+ await mapPoint('图书馆');assert(Math.abs((await pose()).x)<.5);
+ await p.tap('#fly');await p.waitForFunction(()=>window.pose().height>=19.99);
+ const up=await p.locator('#ascend').boundingBox();
+ const u=[up.x+up.width/2,up.y+up.height/2];
+ await touches('Start',[68,649]);await touches('Move',[68,586]);
+ assert((await pose()).stick[1]>.5);
+ await touches('Start',[68,586],u);
+ await p.waitForFunction(()=>window.pose().height>23&&window.pose().z< -1);
+ await touches('End');await p.waitForTimeout(580);
+ const d=await pose();await shot('phone-flight');
+ const down=await p.locator('#descend').boundingBox();
+ await touches('Start',[down.x+20,down.y+20]);await p.waitForFunction(h=>window.pose().height<h-2,d.height);
+ await touches('Cancel');await p.waitForTimeout(950);
+ const released=await pose();await p.waitForTimeout(350);
+ assert(Math.abs((await pose()).height-released.height)<.05);
+ await p.tap('#fly');const landed=await pose();
+ assert(landed.ground&&landed.height===0);
+ for(const [width,height] of [[320,640],[360,780],[844,390],[568,320]]){
+  await p.setViewportSize({width,height});await checkLayout();
+  await p.tap('#mapToggle');await checkLayout();
+  if(width===844||width===320)await shot('map-'+width);
+  await p.tap('#mapBox .close')
+ }
+ console.log('Mobile: right/up, left/down, pinch, map tap, joystick + ascent, cancel, landing and responsive layout OK');
+ await p.close()
+}
+let created=false;
+try{
+ writeFileSync(probe,html,{flag:'wx'});created=true;
+ await desktop();await mobile();assert.deepEqual(errors,[])
+}catch(err){
+ console.error(errors);
+ for(const c of browser.contexts())for(const p of c.pages()){
+  console.error(await p.evaluate(()=>window.pose?.()??document.getElementById('status')?.innerText));
+  await p.screenshot({path:resolve(out,'failure.jpg')})
+ }
+ throw err
+}finally{await browser.close();if(created)unlinkSync(probe)}

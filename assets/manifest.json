@@ -1,6 +1,5 @@
 {
-  "schema": 1,
-  "bundleVersion": "1.0.0",
+  "schema": 2,
   "assets": [
     {
       "id": "grassColor",
@@ -8,8 +7,7 @@
       "file": "grass_ground_diff_4k-v1.0.0.jpg",
       "bytes": 15545899,
       "sha256": "a8bca0397c9e21d3bd3fe133b7bf912c0a3a0f3ef791d5779cbfcb729db0998a",
-      "view": "https://drive.google.com/file/d/1Ng03hMF4AGXJvXvYw2GMbioHSY-ocGiI/view?usp=drivesdk",
-      "url": "https://www.googleapis.com/drive/v3/files/1Ng03hMF4AGXJvXvYw2GMbioHSY-ocGiI?alt=media#grass_ground_diff_4k-v1.0.0.jpg"
+      "url": "https://cau-east-assets.vercel.app/assets/v1.0.0/grass_ground_diff_4k-v1.0.0.jpg"
     },
     {
       "id": "grassNormal",
@@ -17,8 +15,7 @@
       "file": "grass_ground_nor_gl_2k-v1.0.0.jpg",
       "bytes": 5968024,
       "sha256": "effa95c06af273c974476d9a74a234668a1c9292f60fffb4fa40348d638ee7f3",
-      "view": "https://drive.google.com/file/d/1csVKlQlQd3smbDJRuNVDEcJlCHiKPAhP/view?usp=drivesdk",
-      "url": "https://www.googleapis.com/drive/v3/files/1csVKlQlQd3smbDJRuNVDEcJlCHiKPAhP?alt=media#grass_ground_nor_gl_2k-v1.0.0.jpg"
+      "url": "https://cau-east-assets.vercel.app/assets/v1.0.0/grass_ground_nor_gl_2k-v1.0.0.jpg"
     },
     {
       "id": "skyDay",
@@ -26,8 +23,7 @@
       "file": "kloofendal_48d_partly_cloudy_puresky_2k-v1.0.0.hdr",
       "bytes": 5451493,
       "sha256": "5244534e9cf5b606f2ff513aa00ddb161b0a4826ffd88a0d3bd03ac29247d198",
-      "view": "https://drive.google.com/file/d/1lu61Ti7k6dM-_SyPtObTupEDoltbLSAJ/view?usp=drivesdk",
-      "url": "https://www.googleapis.com/drive/v3/files/1lu61Ti7k6dM-_SyPtObTupEDoltbLSAJ?alt=media#kloofendal_48d_partly_cloudy_puresky_2k-v1.0.0.hdr"
+      "url": "https://cau-east-assets.vercel.app/assets/v1.0.0/kloofendal_48d_partly_cloudy_puresky_2k-v1.0.0.hdr"
     },
     {
       "id": "skySunset",
@@ -35,8 +31,7 @@
       "file": "qwantani_sunset_puresky_1k-v1.0.0.hdr",
       "bytes": 1061624,
       "sha256": "e90f2130848de0364b76d2b3da7a72ce31bbb95d66bd86d5b4f85f0626421b8d",
-      "view": "https://drive.google.com/file/d/1-A-k3MfLrSWGnxsbs8DC_Vylmh8mMbfm/view?usp=drivesdk",
-      "url": "https://www.googleapis.com/drive/v3/files/1-A-k3MfLrSWGnxsbs8DC_Vylmh8mMbfm?alt=media#qwantani_sunset_puresky_1k-v1.0.0.hdr"
+      "url": "https://cau-east-assets.vercel.app/assets/v1.0.0/qwantani_sunset_puresky_1k-v1.0.0.hdr"
     },
     {
       "id": "roadMesh",
@@ -44,8 +39,7 @@
       "file": "campus-road-mesh-v1.0.0.bin",
       "bytes": 798389,
       "sha256": "bdbf6c52a1f51eecea7c11648994381dfcb408948f7eb85627949361f566f9bb",
-      "view": "https://drive.google.com/file/d/13brNczJAR-ULI7H4FaSTdwDlyq-uMeWX/view?usp=drivesdk",
-      "url": "https://www.googleapis.com/drive/v3/files/13brNczJAR-ULI7H4FaSTdwDlyq-uMeWX?alt=media#campus-road-mesh-v1.0.0.bin"
+      "url": "https://cau-east-assets.vercel.app/assets/v1.0.0/campus-road-mesh-v1.0.0.bin"
     },
     {
       "id": "asphalt",
@@ -53,8 +47,7 @@
       "file": "asphalt_02_diff_1k-v1.0.0.jpg",
       "bytes": 731707,
       "sha256": "1aa5ce99f58a625c71d48cfc3e68b65ca85ccb00f39e045c0a928608a0ea25ed",
-      "view": "https://drive.google.com/file/d/1Ju2WBOUDOSl7AKO-8-hezheDED-HfTHe/view?usp=drivesdk",
-      "url": "https://www.googleapis.com/drive/v3/files/1Ju2WBOUDOSl7AKO-8-hezheDED-HfTHe?alt=media#asphalt_02_diff_1k-v1.0.0.jpg"
+      "url": "https://cau-east-assets.vercel.app/assets/v1.0.0/asphalt_02_diff_1k-v1.0.0.jpg"
     },
     {
       "id": "insignia",
@@ -62,8 +55,7 @@
       "file": "plaza-shield-v1.0.0.bin",
       "bytes": 92962,
       "sha256": "fe91165a988ee54b6de313c2affa4eb51f124255eb051e7b89728ad95f0ec39c",
-      "view": "https://drive.google.com/file/d/1c8KuioKrogwdSUpLSOl0n1VLQpv-QbgJ/view?usp=drivesdk",
-      "url": "https://www.googleapis.com/drive/v3/files/1c8KuioKrogwdSUpLSOl0n1VLQpv-QbgJ?alt=media#plaza-shield-v1.0.0.bin"
+      "url": "https://cau-east-assets.vercel.app/assets/v1.0.0/plaza-shield-v1.0.0.bin"
     }
   ]
 }
