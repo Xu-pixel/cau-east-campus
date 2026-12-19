@@ -1,7 +1,9 @@
 {
   "rewrites": [
     {"source": "/webgl.html", "destination": "/index.html"},
-    {"source": "/:scene(wind|cinema|autumn|light|climb|snow)", "destination": "/index.html"}
+    {"source": "/:scene(wind|cinema|autumn|light|climb|snow)", "destination": "/index.html"},
+    {"source": "/:scene(wind|cinema|autumn|light|climb|snow)/", "destination": "/index.html"},
+    {"source": "/:scene(wind|cinema|autumn|light|climb|snow)/index.html", "destination": "/index.html"}
   ],
   "headers": [
     {
