@@ -5,22 +5,20 @@ export function occlusionMap(data,use){
  const w=3584,h=4096,g=canvas(w,h),fx=w/448,fy=h/552;
  // Project a family of nested penumbrae to a ground-space atlas, then add the luminaires.
  g.fillStyle='red';g.fillRect(0,0,w,h);
+ // R and G share the longer south projection. B/A keep the wear grid.
+ g.save();g.scale(1,552/752);
  for(let [x,z,a,b,d,s] of data.ao){
   let X=(x+192)*fx,Y=(z+296)*fy;
   g.fillStyle='rgba(0,0,0,'+(1-Math.pow(1-s,.125))+')';
   for(let i=1;i<=8;i++){let pad=(i/8)**1.85*d;g.fillRect(X-(a*.5+pad)*fx,Y-(b*.5+pad)*fy,(a+2*pad)*fx,(b+2*pad)*fy)}
  }
  for(let [x,z,h,r] of data.plants){
-  if(x<-192||x>256||z>256||z< -296)continue;
+  if(x<-192||x>256||z>456||z< -296)continue;
   let X=(x+192)*fx,Y=(z+296)*fy;
   let gg=g.createRadialGradient(X,Y,0,X,Y,r*fx*1.42);gg.addColorStop(0,'rgba(0,0,0,.39)');gg.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gg;
   g.fillRect(X-r*fx*1.45,Y-r*fx*1.45,2.9*r*fx,2.9*r*fx)
  }
- // Red occlusion keeps the original projection. Soft lamps (green) span
- // -296 to +456 m, including the southern courts and gate on the same atlas.
- g.save();
  g.globalCompositeOperation='lighter';
- g.scale(1,552/752);
  // Bake low-frequency bounce separately from the bright fixture core.
  // A wide, faint pool reaches the lower canopy and the adjacent pavement
  // while the original compact gradients retain the contact shadows.

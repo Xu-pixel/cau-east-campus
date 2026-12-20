@@ -334,7 +334,7 @@ function approach(s,api){
   }
  }
  for(const x of [175.16,217.59,235.3])lamp(s,x,255.67,-.83,0,5.98);
- for(let j=0;j<6;j++)flat(0xe0ded2,K.plain,214.2+j*.574,.02,251.1,.319,6.73);
+ for(let j=0;j<6;j++)flat(0xe0ded2,K.plain,214.2+j*.574,-.096,251.1,.319,6.73);
  // Sweep around the west gable into the service lane.
  group('国际学院 · 西侧树池、支路及后院入口');
  pad(162.74,248.97,175.7,301.63);pad(173.2,281.65,222.1,290.96);
@@ -365,9 +365,9 @@ function approach(s,api){
   tree(171.4,z,10.8+1.93*sin(z),3.52)
  }
  group('国际学院 · 后院雪松与石球');
- flat(0x748954,K.grass,183.6,.014,295.86,22.18,13.21);
- for(let [x,z,h] of [[174.38,292.11,11.5],[182.14,295.21,14.2],[186.52,299.86,13.1],[191.92,293.63,9.63]]){
-  tree(x,z,h,3.61,1);box(0x618345,K.hedge,x-1.4,.16,z-1.18,2.84,.91,1.97)
+ // The brick-bordered island and walking boundary are in eastCollege.
+ for(let [x,z,h] of [[176.52,294.11,11.5],[182.14,295.21,14.2],[186.52,299.86,13.1],[191.92,293.63,9.63]]){
+  tree(x,z,h,3.015,4);box(0x618345,K.hedge,x-.37,.16,z+.16,2.01,.75,1.45)
  }
  for(let x of [176.24,179.06,181.88,184.7]){
   post(0xb6b4ab,K.stone,x,.016,288.26,.264,.147,12,.19);

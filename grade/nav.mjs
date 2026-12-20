@@ -1,4 +1,5 @@
 import {icbHeight} from './icbAccess.mjs';
+import {terraceLevel} from './eastTerrace.mjs';
 import {altitude} from './relief.mjs';
 import {DX,localZ} from './survey.mjs';
 // Disc-to-rectangle collision. Short substeps prevent tunnelling at low framerates.
@@ -151,6 +152,8 @@ export function navigation(data){
  function height(x,z){
   const level=altitude(x,z);
   if(x> -32.055&&x< -9.565&&z>240.913&&z<245.633)return level+.11;
+  const terrace=terraceLevel(x,z);
+  if(terrace!==undefined)return level+terrace;
   const lobby=icbHeight(x,z);
   if(lobby!==undefined)return level+lobby;
   if(x>=97.72&&x<=99.423&&z>=-14.14&&z< -6.27)return .34+.018+Math.max(0,Math.min(1,(z+14.14)/7.87))*.489;

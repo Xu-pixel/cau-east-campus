@@ -177,7 +177,8 @@ export function grounds(api){
  // 一号公寓保留测绘占地及碰撞，双塔与平台在 south.mjs 中单独建造。
  mark(14,366,151,390,3,true);mark(14,390,52,400,3,true);mark(117,390,151,400,3,true);
  group('25 校园/南区与东区楼体');
- mass(172,281,191,316,5,0);mass(172,344,204,360,3,0);mass(173,379,204,391,3,3);
+ mark(172,281,191,316,0,true); // The five-storey gable is built in eastCollege.mjs.
+ mass(172,344,204,360,3,0);mass(173,379,204,391,3,3);
  mark(176,251,238,263,0,true); // North entrance in international.mjs
  mass(228,92,252,115,4,2);mass(226,141,277,155,5,0,'八号楼');
  mass(230,177,284,192,14,3);mass(247,192,283,230,14,3,'学生二号公寓');mass(302,204,310,226,2,2);
@@ -355,7 +356,7 @@ function southGym(api,mark,pad,pin){
  band(0x444944,frame,center,3.07,1.072,10.2,1,.126);
  band(0x323d41,frame,center,7.414,1.022,20.92,3.714,.236);
  for(const s of [-1,1])band(0xbac1bc,metal,center,9.182+s*1.857,1.161,21.003,.128,.214);
- sign('中国农业大学体育馆',center,9.249,front+1.202,15.916,1.784,'s','#f8f5e3');
+ sign('中国农业大学体育馆',center,9.249,front+1.202,15.916,1.784,'s','#f8f5e3','lit');
  for(let j=-3;j<=3;j++){
   band(0xb4b5b0,metal,center+j*1.32,0,.411,1.31,3.12,.675);
   band(0x394b52,glass,center+j*1.32,.094,.77,1.2,2.88,.127);

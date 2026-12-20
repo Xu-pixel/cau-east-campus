@@ -60,13 +60,14 @@ function southGate(s,api){
   block(u,z,2.22,2.22,.85);
   glow(u,z+1.41,4.2,4.8,.41);
   if(d<0)[...'中国农业大学'].forEach((ch,i)=>sign(ch,u,3.72-i*.536,z+1.032,.43,.56,'s','#312b26','serif'));
-  const len=d<0?24.4:52,off=x+d*(10+len/2);
+  // Leave the eastern pedestrian turnstile open into the campus.
+  const setback=d<0?10:12.13,len=d<0?24.4:49.87,off=x+d*(setback+len/2);
   box(0xa5a195,K.stone,off,-.31,z,len,.94,.54);
   box(0xd0ccbc,K.stone,off,.60,z,len,.105,.68);
   for(const y of [.78,1.94])box(steel,K.metal,off,y,z,len,.07,.09);
-  for(let j=0;j<len/.26;j++)box(steel,K.metal,x+d*(10.04+j*.26),.68,z,.029,1.45,.044);
+  for(let j=0;j<len/.26;j++)box(steel,K.metal,x+d*(setback+.04+j*.26),.68,z,.029,1.45,.044);
   for(let j=0;j<=len-2;j+=5.4){
-   const X=x+d*(10+j);
+   const X=x+d*(setback+j);
    box(ash,K.stone,X,-.26,z,.52,2.45,.6);
    box(ice,K.stone,X,2.18,z,.64,.13,.74)
   }
@@ -76,8 +77,9 @@ function southGate(s,api){
   for(let j=0;j<(d<0?4:7);j++){
    const X=x+d*(13.35+j*(d<0?6:7.3));
    tree(X,423.1,9.3+1.6*Math.sin(j*2),3.5+j%2*.6);
-   box(0x58723d,K.hedge,X,-.16,423.82,6.8,1.22,1.28);
-   block(X,423.82,6.8,1.28)
+   const trim=d>0&&j===0?2.27:0;
+   box(0x58723d,K.hedge,X+trim/2,-.16,423.82,6.8-trim,1.22,1.28);
+   block(X+trim/2,423.82,6.8-trim,1.28)
   }
  }
  group('东南门 · 门廊和门前铺地');
@@ -378,9 +380,9 @@ function apartment(s,api){
   const h=.5+.4*Math.cos(j*.47)+.23*Math.sin(j*1.6);
   box(0x537f72,K.frame,mid+(j-7)*.857,4.63,N-.556,.83,h,.048)
  }
- sign('中国农业大学',mid,8.37,N-.596,8.73,1.87,'n','#f4e6c3','serif');
- sign('CHINA AGRICULTURAL UNIVERSITY',mid,6.86,N-.596,8.96,.56,'n','#e4dac4');
- for(const [shift,w,title] of [[-35.5,7.65,''],[0,16.3,'一号学生公寓'],[35.5,7.65,'']]){
+ sign('中国农业大学',mid,8.37,N-.609,8.73,1.87,'n','#f4e6c3','lit');
+ sign('CHINA AGRICULTURAL UNIVERSITY',mid,6.86,N-.608,8.96,.56,'n','#e4dac4','lit');
+ for(const [shift,w] of [[-35.5,7.65],[0,16.3],[35.5,7.65]]){
   const x=mid+shift;
   box(0x393f46,K.frame,x,-.23,N-.27,w,3.89,.66);
   windows('x',N-.61,x-w/2+.22,x+w/2-.22,.02,3.37,shift?6:12,-1);
@@ -404,10 +406,7 @@ function apartment(s,api){
   box(dark,K.frame,x,3.42,N-depth,w+.69,.39,.15);
   box(0xffebce,K.light,x,3.27,N-depth+.35,w-.48,.07,.096);
   glow(x,N-depth*.72,w,3.8,.88);
-  if(title){
-   sign(title,x,3.62,N-depth-.105,3.18,.39);
-   for(const d of [-1,1])sign(d===1?'公寓一食堂 · 1F':'公寓二食堂 · 2F',x+d*5.2,3.62,N-depth-.105,3.78,.39)
-  }
+  // Door fascia, canopy lighting and signs are in eastResidence.mjs.
  }
  block(mid,N-.29,R-L,.61,.31);
  pad(4.2,379.6,R+9.4,N+.1);
@@ -621,7 +620,7 @@ function plaza(s,api){
  const x=SX(103),z=SZ(345),c=0x5b5142,bronze=0x735039,metal=0x3c534c;
  const {post,rod}=s;
  block(x,z,5.12,2.47,.62);
- for(let j=0;j<3;j++)box(0xa39a89,K.stone,x,-.09+j*.14,z,5.12-j*.36,.15,2.47-j*.32);
+ // The shared illuminated treads in eastTerrace replace the old plinth.
  box(0x756b5c,K.frame,x,.32,z,4.46,.11,1.82);
  for(const a of [-1,1]){
   const X=x+a*1.38;

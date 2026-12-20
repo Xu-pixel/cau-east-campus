@@ -62,7 +62,7 @@ ${winterPlantDepthGLSL}
 void main(){
  winterPlantDepth(int(vTint.a+.5),vUv);
  int plant=int(vTint.a+.5);
- if((plant==9||plant==50)&&(plant==50&&uSeason==5.?texture(uPetals,vUv).a:texture(uLeaves,vUv).a)<.282)discard;
+ if((plant==9||plant==50||plant==65)&&(plant==50&&uSeason==5.?texture(uPetals,vUv).a:texture(uLeaves,vUv).a)<.282)discard;
  vec3 diffuse=pow(vTint.rgb/255.,vec3(2.18));
  float cosL=max(0.,dot(uSun,normalize(vN)));
  outf=vec4((uMode>1.5?vec3(.68):diffuse)*cosL,1.);
@@ -161,7 +161,7 @@ void main(){
  int k=int(vTint.a+.1);
  bool flowering=k==50&&uSeason==5.;
  if(k==50)k=9;
- bool evening=uMode>.5&&uMode<1.5,clay=uMode>1.5,foliage=k==9;
+ bool evening=uMode>.5&&uMode<1.5,clay=uMode>1.5,foliage=k==9||k==65;
  if(uPass==1&&p.y<.065)discard;
  if(uPass==3&&(uDormMirror?(p.x>100.52||k==32):(p.z<-45.38||k==25)))discard;
  vec3 ng=normalize(vN),n=ng,V=normalize(cameraPosition-p),a=vTint.rgb*(1./255.);
@@ -184,7 +184,7 @@ void main(){
    }
    if(uSeason==0.||uSeason==5.)a*=vec3(1.02,1.033,.922);
    if(uSeason==4.)a*=vec3(1.038,.956,.801);
-   if(uSeason==7.){
+   if(uSeason==7.&&k!=65){
      float leafAge=smoothstep(.295,.915,.52+.18*sin(p.x*.363)+.16*sin(p.z*.418)+.12*f.r);
      a=mix(a*vec3(.85,.82,.65),vec3(.758,.389,.093)*(.632+.71*f.r),leafAge);
    }
@@ -252,7 +252,7 @@ void main(){
    float value=front+reveal*sideLight+gap*(north?.148:.272);
    a*=sqrt(max(value,.035));
  }
- vec2 uvG=(p.xz+vec2(192.,296.))/vec2(448.,552.);
+ vec2 uvG=(p.xz+vec2(192.,296.))/vec2(448.,752.);
  vec3 bMap=texture(uGround,uvG).rgb;
  if(any(greaterThan(abs(uvG-.5),vec2(.499))))bMap=vec3(1.,0.,0.);
  ao*=mix(1.,bMap.r,(1.-smoothstep(.13,1.65,p.y))*(ng.y>.5?.92:.6));
@@ -280,9 +280,7 @@ void main(){
  if(uSeason==5.||(uWinter&&uSeason==1.))incoming*=.08;
  vec3 indirect=ambient*clamp(.66+.44*n.y,.16,1.)+groundBounce*.54+incoming*(evening?.89:1.06);
  if(evening){
-   vec2 lampUV=uvG*vec2(1.,552./752.);
-   float pool=texture(uGround,lampUV).g;
-   if(any(greaterThan(abs(lampUV-.5),vec2(.499))))pool=0.;
+   float pool=bMap.g;
    float glow=pool*exp(-max(0.,p.y-.04)*.58);
    indirect+=vec3(1.27,.67,.213)*glow*(uSeason==5.?.045:uSeason==6.?2.392:1.831);
    indirect+=vec3(.257,.267,.245)*exp(-abs(p.z+45.12)*.63-max(0.,abs(p.x-1.22)-3.58)*.96-max(0.,p.y-1.59)*.91);
@@ -818,6 +816,11 @@ void main(){
    }
   }
  ${westShade(false)}
+ if(evening && abs(p.x)<3.3 && abs(p.z-346.71)<4. && p.y<1.6){
+  if(k==22)emit=vec3(11.3,.087,.034);
+  float ring=abs(p.x-2.27*round(p.x/2.27)),delta=p.z-346.71;
+  if(ng.y>.5)c+=vec3(.31,.006,.003)*exp(-8.*ring*ring-.344*delta*delta);
+ }
  c+=emit;
  float fog=1.-exp(-pow(dist*(evening?.00172:clay?.0023:uWinter?.00113:.00148),1.45));
  vec3 haze=textureLod(uSky,normalize(vec3(-V.x,.048,-V.z)),5.).rgb;

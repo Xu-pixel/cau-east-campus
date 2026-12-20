@@ -4,6 +4,7 @@ import {altitude} from '../grade/relief.mjs';
 import {handheld,sensor,traverse,trailView} from '../grade/motion.mjs';
 import {navigation} from '../grade/nav.mjs';
 import {westViews,westTrail,westCourse} from '../grade/westRoute.mjs';
+import {eastViews,eastTargets,eastCourse,eastGaze} from '../grade/eastRoute.mjs';
 import {flightController,flightLimit} from '../grade/flight.mjs';
 import {plazaSound} from '../grade/sound.mjs';
 const $=id=>document.getElementById(id),view=$('view');
@@ -127,8 +128,11 @@ stations.push(
 );
 const westStart=stations.length;
 stations.push(...westViews);
+const eastStart=stations.length;
+stations.push(...eastViews);
 const northTrail=[[-112.1,-330.42],...[[ -118.2,-357.8],[-126.3,-382.2],[-155.8,-438],[-173.5,-482.8],[-193.1,-530.9]].map(metric)];
 const stroll=new Map([
+ ...eastTargets.map((goal,i)=>[eastStart+i,goal]),
  ...westViews.map((_,i)=>[westStart+i,i===westViews.length-1||i===8?westTrail[0]:westTrail.at(-1)]),
  [70,[-54.95,411.1]],
  [71,[0.15,417.6]],
@@ -422,7 +426,8 @@ async function start(webgl){
   ['体育馆', [5,87,86,91,92,48,49,11,50,51,46,66,30,27,88,89,90,10,31]],
   ['教学区等', [41,42,43,44,45,47,6,25,34,79,80,35,36,37,38,39,15]],
   ['南区', [71,72,73,74,75,76,77,78,81,82,83,84,85]],
-  ['西门沿线',westViews.map((_,i)=>westStart+i+1)]
+  ['西门沿线',westViews.map((_,i)=>westStart+i+1)],
+  ['东南沿线',eastViews.map((_,i)=>eastStart+i+1)]
  ];
  const currentGroup=i=>Math.max(0,groups.findIndex(([,list])=>list.includes(i+1)));
  function chooseGroup(k){
@@ -616,6 +621,7 @@ async function start(webgl){
     result=line.slice(1);
   }
   if(place>=westStart&&place<westStart+westViews.length)result=westCourse(nav,p,[x,z]);
+  if(place>=eastStart)result=eastCourse(nav,place-eastStart,p,[x,z]);
   result??=nav.route(p,[x,z]);
   while(result.length&&hypot(result[0][0]-p[0],result[0][1]-p[1])<.045)result.shift();
   if(!result.length){hint(hypot(x-p[0],z-p[1])<.45?'已到达':'这里无法到达，请选择附近的步道',2100);return}
@@ -858,10 +864,14 @@ async function start(webgl){
     }
     else if(guided)[yaw,pitch]=trailView(progress/Math.hypot(traverse[2]-traverse[0],traverse[3]-traverse[1]));
     else{
-     const theta=atan2(dx,-dz)-yaw;
-     yaw+=atan2(sin(theta),cos(theta))*(1-Math.exp(-dt*4.8));
+     const look=place>=eastStart?eastGaze(path,p):null;
+     const theta=(look?.[0]??atan2(dx,-dz))-yaw;
+     // Bound the pan on the tight turn by the college. Leave free walking alone.
+     const delta=atan2(sin(theta),cos(theta))*(1-Math.exp(-dt*(look?3.7:4.8)));
+     const rate=dt*(1.18+.54*max(0,cruise-1.82));
+     yaw+=look?clamp(delta,-rate,rate):delta;
      const ahead=nav.height(p[0]+sin(yaw)*5,p[1]-cos(yaw)*5);
-     pitch+=(.046+clamp((ahead-nav.height(...p))/5,-.045,.045)-pitch)*(1-Math.exp(-dt*2.87))
+     pitch+=((look?.[1]??.046)+clamp((ahead-nav.height(...p))/5,-.045,.045)-pitch)*(1-Math.exp(-dt*2.87))
     }
    }
   }
@@ -930,7 +940,7 @@ async function start(webgl){
    const ratio=innerWidth/innerHeight;
    actualFov=clamp(360/Math.PI*Math.atan(Math.tan(Math.PI/360*FOV)*1.5/ratio),32,94);
   }
-  if(walk&&(place===80||place===81||place===85||place===86))actualFov=min(101,actualFov+max(0,1-innerWidth/innerHeight)*19);
+  if(walk&&(place===80||place===81||place===85||place===86||place===eastStart||place===eastStart+11))actualFov=min(101,actualFov+max(0,1-innerWidth/innerHeight)*19);
   if(!walk&&place===79)actualFov=FOV+max(0,.95-innerWidth/innerHeight)*39;
   if(!walk&&place===60)actualFov=clamp(FOV+max(0,.748-innerWidth/innerHeight)*48,32,96);
   if(walk&&place===51){

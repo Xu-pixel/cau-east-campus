@@ -290,8 +290,8 @@ function courtStreet(s,api){
   block(x,346.71,.276,.276,.46);glow(x,346.71,1.37,1.37,.31)
  }
  // Continue the row to the east along the benches, leaving the walkway clear.
- for(let j=0;j<6;j++)lamp(s,9.36+j*13.89,347.85,0,.896,5.83);
- for(let i=0;i<4;i++)api.cycle(DX(9.31+i*.913),DZ(354.443),-.026,3,i%3===1);
+ for(let j=0;j<6;j++)lamp(s,j===5?74.81:9.36+j*13.89,347.85,0,.896,5.83);
+ for(let i=0;i<4;i++)api.cycle(DX(8.213+i*.913),DZ(359.596),.018,3,i%3===1);
  group('馆南 · 通往东操场的路');
  for(let j=0;j<6;j++){
   const x=12.22+j*15.38;

@@ -36,15 +36,10 @@ fn radiance(p:vec3f,n0:vec3f,tint:vec4f,f:vec4f,st:vec2f,eye:vec3f,sun:vec3f,key
  let bed=k==7||k==8;
  let flatGround=top&&(walk||k==61||k==13||k==27||k==28||street||k==29||k==0||k==1||k==8);
  if(capture&&plane.y>.5&&flatGround&&p.y<.47){discard;}
- let lightUV=(p.xz+vec2f(192.,296.))/vec2f(448.,552.);
+ let lightUV=(p.xz+vec2f(192.,296.))/vec2f(448.,752.);
  let inMap=all(lightUV>=vec2f(0.))&&all(lightUV<=vec2f(1.));
  let lightLod=clamp(log2(footprint*8.),0.,6.);
- var map=select(vec2f(1.,0.),textureSampleLevel(ground,clampS,lightUV,lightLod).rg,inMap);
- if(isDusk){
-  let lampUV=lightUV*vec2f(1.,552./752.);
-  let hasLamp=all(lampUV>=vec2f(0.))&&all(lampUV<=vec2f(1.));
-  map.g=select(0.,textureSampleLevel(ground,clampS,lampUV,lightLod).g,hasLamp);
- }
+ let map=select(vec2f(1.,0.),textureSampleLevel(ground,clampS,lightUV,lightLod).rg,inMap);
  // Premultiplied branch atlas. Decode colour and normal *after* mip
  // interpolation. The crown normal stays fixed when the camera walks past.
  if((deciduous||k==65)&&m!=2.){
@@ -647,6 +642,13 @@ fn radiance(p:vec3f,n0:vec3f,tint:vec4f,f:vec4f,st:vec2f,eye:vec3f,sun:vec3f,key
   if(p.x > -67. && p.x< -42. && p.z>62. && p.z<155. && p.y<5.){
     let verge=smoothstep(-67.,-62.,p.x)*(1.-smoothstep(-48.,-42.,p.x))*smoothstep(62.,76.,p.z)*(1.-smoothstep(101.,151.,p.z));
     col+=albedo*vec3f(.514,.476,.365)*(.35+.27*cos((p.z-81.7)*.312))*verge*(1.-smoothstep(2.,5.,p.y));
+  }
+  // The three retractable posts along the residential lane carry red rings.
+  if(abs(p.x)<3.3 && abs(p.z-346.71)<4. && p.y<1.6){
+   if(k==22){fill=vec3f(11.3,.087,.034);}
+   let u=abs(p.x-2.27*round(p.x/2.27));
+   let v=p.z-346.71;
+   if(ng.y>.5){col+=vec3f(.31,.006,.003)*exp(-8.*u*u-.344*v*v);}
   }
   col=mix(passiveLight,col,look.w);
   fill=mix(constantFill,fill,look.w);
