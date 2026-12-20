@@ -3,6 +3,8 @@ import {rx,rz,eastCourt} from './residence.mjs';
 import {SX,SZ,DX,localZ,fitMesh,fitData} from './survey.mjs';
 import {arena} from './venue.mjs';
 import {grounds} from './grounds.mjs';
+import {mainHall} from './mainHall.mjs';
+import {southCampus} from './south.mjs';
 import {westCorner} from './west.mjs';
 import {streetDetail} from './streetDetail.mjs';
 import {dorm} from './dorm.mjs';
@@ -574,6 +576,11 @@ westCorner(sharedApi,layout);
 garden({face,group,tone,K,blender,map,plants,emit});
 kerb({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R,rnd,K,info,blender,map,plants});
 portal({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R,rnd,K,info,blender,map,plants});
+// Append these trees last so existing plant slots, props and seeds stay fixed.
+const beforeSouth=seed;seed=20241016;
+southCampus({...sharedApi,emit},layout);
+mainHall({...sharedApi,emit});
+seed=beforeSouth;
 group('09 小品/埋地照树灯');
 for(let j=0;j<plants.length;j++){
  let [x,z,h,r,style]=plants[j];

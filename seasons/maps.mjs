@@ -16,7 +16,11 @@ export function occlusionMap(data,use){
   let gg=g.createRadialGradient(X,Y,0,X,Y,r*fx*1.42);gg.addColorStop(0,'rgba(0,0,0,.39)');gg.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gg;
   g.fillRect(X-r*fx*1.45,Y-r*fx*1.45,2.9*r*fx,2.9*r*fx)
  }
+ // Red occlusion keeps the original projection. Soft lamps (green) span
+ // -296 to +456 m, including the southern courts and gate on the same atlas.
+ g.save();
  g.globalCompositeOperation='lighter';
+ g.scale(1,552/752);
  // Bake low-frequency bounce separately from the bright fixture core.
  // A wide, faint pool reaches the lower canopy and the adjacent pavement
  // while the original compact gradients retain the contact shadows.
@@ -26,7 +30,7 @@ export function occlusionMap(data,use){
   const intensity=(elevated?.076:.094)*Math.min(1.2,power);
   const px=(x+192)*fx,py=(z+296)*fy;
   const r=scale*fx;
-  if(px< -r||py< -r||px>w+r||py>h+r)continue;
+  if(px< -r||py< -r||px>w+r||py>752*fy+r)continue;
   const halo=g.createRadialGradient(px,py,0,px,py,r);
   halo.addColorStop(0,'rgba(0,255,0,'+intensity+')');
   halo.addColorStop(.46,'rgba(0,255,0,'+intensity*.48+')');
@@ -41,6 +45,7 @@ export function occlusionMap(data,use){
  }
  // Keep the pressure values independent of RGB. A normal canvas upload
  // would premultiply the occlusion map by the wear channel.
+ g.restore();
  const pixels=g.getImageData(0,0,w,h).data;
  g.canvas.width=g.canvas.height=1;
  use.bake(data,pixels,w,h);
@@ -50,13 +55,14 @@ export function occlusionMap(data,use){
  return t
 }
 export function textSigns(data){
- let g=canvas(2048,4096),geometry=new T.BufferGeometry(),pts=[],uv=[],ind=[],row=0,col=0;
+ let g=canvas(2048,4096),geometry=new T.BufferGeometry(),pts=[],uv=[],ink=[],ind=[],row=0,col=0;
  for(let {text,x,y,z,w,h,dir,color,style} of data.signs){
   let dw=min(950,max(128,round(118*w))),dh=120;
   if(col+dw+12>2048){row+=dh+8;col=0}
   if(row+dh>4096)throw Error('标识图集空间不足');
   g.save();g.fillStyle=color;g.textBaseline='middle';g.textAlign='center';
   g.font=(style==='serif'?'bold 99px KaiTi,SimSun,serif':'400 92px "Microsoft YaHei",sans-serif');
+  if(style==='strong'||style==='lit')g.font='bold 96px "Microsoft YaHei",sans-serif';
   g.translate(col+dw/2,row+dh/2+3);
   g.scale((dw*.95)/g.measureText(text).width,1);
   g.fillText(text,0,0);g.restore();
@@ -64,18 +70,21 @@ export function textSigns(data){
   if(dir==='e')a.set(0,0,-w/2);
   if(dir==='n')a.set(-w/2,0,0);
   if(dir==='w')a.set(0,0,w/2);
+  if(dir==='westDown'){a.set(0,-w/2,0);b.set(0,0,h/2)}
   if(dir==='vertical'){a.set(0,-w/2,0);b.set(0,0,-h/2)}
   if(dir==='ground')b.set(0,0,-h/2);
   if(dir==='floor'){a.set(0,0,w/2);b.set(h/2,0,0)}
   let k=pts.length/3;
   for(let [i,j] of [[0,0],[1,0],[1,1],[0,1]]){
    pts.push(...p.clone().addScaledVector(a,i*2-1).addScaledVector(b,j*2-1).toArray());
+   ink.push(style==='lit'?1:0);
    uv.push((col+i*dw)/2048,1-(row+(1-j)*dh)/4096);
   }
   ind.push(k,k+1,k+2,k,k+2,k+3);col+=dw+10;
  }
  geometry.setAttribute('position',new T.Float32BufferAttribute(pts,3));geometry.setIndex(ind);
  geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+ geometry.setAttribute('shine',new T.Float32BufferAttribute(ink,1));
  const atlas=new T.CanvasTexture(g.canvas);atlas.anisotropy=8;
  return {geometry,atlas}
 }
