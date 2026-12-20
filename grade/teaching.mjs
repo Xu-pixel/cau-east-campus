@@ -441,9 +441,9 @@ function landscape(api,plan){
  group('28 三教室外/食品学院南门与南向步道');
  rect(0xbbbab5,pave,-185.66,81.78,-93.93,118.12,-.03);
  tile(-185.66,81.8,-93.91,119.01);
- for(const [a,b] of [[-181.38,-145.1],[-135.09,-98.49]]){
+ for(const [a,b] of [[-181.38,-157.1],[-123.35,-98.49]]){
    bed(a,86.66,b,111.766);
-   for(let i=0;i<4;i++)for(const z of [90.304,106.728])plant(a+4.02+i*9.23,z,8.5+hash(a,i),2.371+.37*hash(b,i),2)
+   for(let i=0;i<4;i++)for(const z of [90.304,106.728])plant(a+3.01+i*(b-a-6.02)/3,z,8.5+hash(a,i),2.371+.37*hash(b,i),2)
  }
  link(5.13,[-140.21,82.44],[-140.21,122.09]);
  api.planting(false)

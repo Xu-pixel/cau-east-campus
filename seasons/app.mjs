@@ -3,6 +3,7 @@ import {frameAt,duration} from './itinerary.mjs';
 import {altitude} from '../grade/relief.mjs';
 import {handheld,sensor,traverse,trailView} from '../grade/motion.mjs';
 import {navigation} from '../grade/nav.mjs';
+import {westViews,westTrail,westCourse} from '../grade/westRoute.mjs';
 import {flightController,flightLimit} from '../grade/flight.mjs';
 import {plazaSound} from '../grade/sound.mjs';
 const $=id=>document.getElementById(id),view=$('view');
@@ -124,8 +125,11 @@ stations.push(
  ['体育馆门厅',null,[-5.82,1.67,212.44,9.34,3.64,204.26,55.3]],
  ['馆前旗台',null,[-16.03,1.67,208.06,-26.94,5.93,237.74,55.22]]
 );
+const westStart=stations.length;
+stations.push(...westViews);
 const northTrail=[[-112.1,-330.42],...[[ -118.2,-357.8],[-126.3,-382.2],[-155.8,-438],[-173.5,-482.8],[-193.1,-530.9]].map(metric)];
 const stroll=new Map([
+ ...westViews.map((_,i)=>[westStart+i,i===westViews.length-1||i===8?westTrail[0]:westTrail.at(-1)]),
  [70,[-54.95,411.1]],
  [71,[0.15,417.6]],
  [72,[84,379.33]],
@@ -417,7 +421,8 @@ async function start(webgl){
   ['图书馆', [70,67,68,69,58,59,60,3,8,7,1,2,16,4,19,20,21,22,13,14,23,24,26,28,29,32,33]],
   ['体育馆', [5,87,86,91,92,48,49,11,50,51,46,66,30,27,88,89,90,10,31]],
   ['教学区等', [41,42,43,44,45,47,6,25,34,79,80,35,36,37,38,39,15]],
-  ['南区', [71,72,73,74,75,76,77,78,81,82,83,84,85]]
+  ['南区', [71,72,73,74,75,76,77,78,81,82,83,84,85]],
+  ['西门沿线',westViews.map((_,i)=>westStart+i+1)]
  ];
  const currentGroup=i=>Math.max(0,groups.findIndex(([,list])=>list.includes(i+1)));
  function chooseGroup(k){
@@ -610,6 +615,7 @@ async function start(webgl){
    if(hypot(line[0][0]-p[0],line[0][1]-p[1])<1.5&&hypot(line.at(-1)[0]-x,line.at(-1)[1]-z)<.1)
     result=line.slice(1);
   }
+  if(place>=westStart&&place<westStart+westViews.length)result=westCourse(nav,p,[x,z]);
   result??=nav.route(p,[x,z]);
   while(result.length&&hypot(result[0][0]-p[0],result[0][1]-p[1])<.045)result.shift();
   if(!result.length){hint(hypot(x-p[0],z-p[1])<.45?'已到达':'这里无法到达，请选择附近的步道',2100);return}
@@ -946,6 +952,7 @@ async function start(webgl){
  // destination from its forecourt, with space to take off above the trees.
  const forecourts=new Map([
   ['主楼',[-214.69,397.78,.268]],
+  ['西门',[-480.98,122.1,.108]],['理学院',[-388.46,121.72,.179]],['食品学院',[-140.21,120.25,.141]],
   ['东南门',[-54.99,444.1,.057]],['一号公寓',[83.36,360.41,.292]],['百年校钟',[107.77,360.56,.055]],
   ['国际学院',[189.47,244.29,.292]],['体育馆南公交站',[-37.63,246.08,.041]],['图书馆',[0,1,.29]],['体育馆',[-37,185,.17]],['第三教学楼',[-135.89,-2.43,.21]],
   ['工学院',[-54,-64,.24]],['三号公寓',[73,5.5,.28]]

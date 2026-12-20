@@ -1,5 +1,6 @@
 import {winterPlantGLSL,winterPlantDepthGLSL} from '../../grade/winterBotany.mjs';
 import {decemberGLSL,winterSkyGLSL} from './winterLight.mjs';
+import {westShade} from '../westShade.mjs';
 import {cityGLSL} from '../../grade/city.mjs';
 import {lookupIndirect} from './irradiance.mjs';
 import {surfaceGLSL} from '../../grade/surface.mjs';
@@ -752,6 +753,42 @@ void main(){
    float rise=exp(-.004*(p.x-225.31)*(p.x-225.31));
    c+=lin*(vec3(.862,.91,.962)*lamps*aisle+vec3(.21,.168,.129)*redWall*rise);
   }
+  // West lane. The lamp texture ends before the cross street. Continue the
+  // measured row analytically and fade the pools out at the street corners.
+  if(evening&&!clay&&p.x < -59. && p.x > -518. && p.z>77. && p.z<151. && p.y<19.){
+    float poolX=abs(fract((p.x+75.25)/17.65+.5)-.5)*17.65;
+    float poolZ=p.z-125.83;
+    float span=smoothstep(-503.,-481.,p.x)*(1.-smoothstep(-75.,-59.,p.x));
+    float beam=exp(-.0129*poolZ*poolZ)*(.089+.99*exp(-.027*poolX*poolX))*(1.-smoothstep(2.2,10.7,p.y));
+    float broad=exp(-.006*(p.z-122.15)*(p.z-122.15));
+    float down=clamp(dot(n,normalize(vec3(.14,1.,-poolZ*.137))),0.,1.);
+    float strip=exp(-.012*(p.x+140.2)*(p.x+140.2)-.008*(p.z-96.)*(p.z-96.));
+    float entry=exp(-.021*(p.x+391.54)*(p.x+391.54)-.018*(p.z-136.)*(p.z-136.));
+    float hut=exp(-.118*(p.x+428.)*(p.x+428.)-.035*(p.z-122.)*(p.z-122.));
+    float portal=exp(-.031*(p.x+496.8)*(p.x+496.8)-.018*(p.z-122.)*(p.z-122.));
+    c+=lin*vec3(1.,.859,.599)*((.208+.792*down)*beam+.084*broad)*span;
+    c+=lin*vec3(.876,.93,1.)*(.53*strip+.63*entry+.83*hut+.71*portal)*(1.-smoothstep(3.5,10.,p.y));
+    if(k==17){
+      float nearby=span*smoothstep(96.,115.,p.z)*(1.-smoothstep(137.,151.,p.z))*(1.-smoothstep(13.,19.,p.y));
+      emit*=1.-.74*nearby;
+      c*=1.-.78*nearby;
+    }
+    if(k==22 && a.g>a.r*1.42){emit=vec3(.127,3.86,1.19);}
+    if(k==21){
+      emit=mix(emit,vec3(.57,.703,.827),.554);
+      if(evening&&!clay&&p.x > -158. && p.x < -123. && p.z<106.){emit*=vec3(.48,.61,.82)*(.85+.13*cos(p.x*6.8));}
+    }
+    if(k==14 || k==4 || k==1){
+      float r=abs(fract((p.x+73.1)/7.35+.5)-.5)*7.35;
+      float dapple=pow(max(0.,.49+.51*sin((p.x-.26*p.z)*3.14+sin(p.z*4.7+p.x)*.82)),2.);
+      float shade=exp(-2.3*r*r)*(.18+.117*dapple);
+      c*=1.-shade*broad*span;
+    }
+  }
+  if(evening&&!clay&&p.x > -67. && p.x< -42. && p.z>62. && p.z<155. && p.y<5.){
+    float verge=smoothstep(-67.,-62.,p.x)*(1.-smoothstep(-48.,-42.,p.x))*smoothstep(62.,76.,p.z)*(1.-smoothstep(101.,151.,p.z));
+    c+=lin*vec3(.514,.476,.365)*(.35+.27*cos((p.z-81.7)*.312))*verge*(1.-smoothstep(2.,5.,p.y));
+  }
   // BLD-01. Local facade washers and pedestal spots west of the lamp atlas.
   if(evening&&!clay&&p.x > -290. && p.x < -169. && p.z>364.7 && p.z<386.){
    float dx=abs(p.x+223.31);
@@ -780,6 +817,7 @@ void main(){
     c+=lin*vec3(1.,.795,.498)*(faceLight+canopy*.34)*(.45+.55*max(0.,n.z));
    }
   }
+ ${westShade(false)}
  c+=emit;
  float fog=1.-exp(-pow(dist*(evening?.00172:clay?.0023:uWinter?.00113:.00148),1.45));
  vec3 haze=textureLod(uSky,normalize(vec3(-V.x,.048,-V.z)),5.).rgb;

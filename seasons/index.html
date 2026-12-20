@@ -75,6 +75,7 @@ footer{position:absolute;left:var(--left);right:var(--right);bottom:var(--bottom
 #groups{display:flex;border-bottom:1px solid #ffffff21;margin:6px 0}
 #groups button{flex:1;color:#ccd2dc;letter-spacing:.04em;border-radius:0;border-bottom:2px solid transparent}
 #groups button[aria-pressed=true]{color:#ffdfa8;border-color:#e8ba7e}
+@media(max-width:380px){#groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}#groups button{min-width:0}}
 #places{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}
 #places button{min-width:0}
 #light button::before{content:"";background:var(--chip);width:9px;height:9px;border-radius:100%;box-shadow:0 0 0 1px #ffffff38 inset}

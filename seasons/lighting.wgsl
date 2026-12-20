@@ -612,9 +612,46 @@ fn radiance(p:vec3f,n0:vec3f,tint:vec4f,f:vec4f,st:vec2f,eye:vec3f,sun:vec3f,key
   if(abs(p.z+40.)<1.51&&p.x> -30.&&p.x<54.&&k==1&&abs(ng.x)>.58&&sizeST.x>.25){
    col+=vec3f(.56,.363,.137)*pow(max(.0,cos(p.y*1.54)),5.)*(.269+.731*abs(ng.x));
   }
+  // West lane. The lamp texture ends before the cross street. Continue the
+  // measured row analytically and fade the pools out at the street corners.
+  if(p.x < -59. && p.x > -518. && p.z>77. && p.z<151. && p.y<19.){
+    let poolX=abs(fract((p.x+75.25)/17.65+.5)-.5)*17.65;
+    let poolZ=p.z-125.83;
+    let span=smoothstep(-503.,-481.,p.x)*(1.-smoothstep(-75.,-59.,p.x));
+    let beam=exp(-.0129*poolZ*poolZ)*(.089+.99*exp(-.027*poolX*poolX))*(1.-smoothstep(2.2,10.7,p.y));
+    let broad=exp(-.006*(p.z-122.15)*(p.z-122.15));
+    let down=clamp(dot(n,normalize(vec3f(.14,1.,-poolZ*.137))),0.,1.);
+    let strip=exp(-.012*(p.x+140.2)*(p.x+140.2)-.008*(p.z-96.)*(p.z-96.));
+    let entry=exp(-.021*(p.x+391.54)*(p.x+391.54)-.018*(p.z-136.)*(p.z-136.));
+    let hut=exp(-.118*(p.x+428.)*(p.x+428.)-.035*(p.z-122.)*(p.z-122.));
+    let portal=exp(-.031*(p.x+496.8)*(p.x+496.8)-.018*(p.z-122.)*(p.z-122.));
+    col+=albedo*vec3f(1.,.859,.599)*((.208+.792*down)*beam+.084*broad)*span;
+    col+=albedo*vec3f(.876,.93,1.)*(.53*strip+.63*entry+.83*hut+.71*portal)*(1.-smoothstep(3.5,10.,p.y));
+    if(k==17){
+      let nearby=span*smoothstep(96.,115.,p.z)*(1.-smoothstep(137.,151.,p.z))*(1.-smoothstep(13.,19.,p.y));
+      fill*=1.-.74*nearby;
+      col*=1.-.78*nearby;
+    }
+    if(k==22 && tint.g>tint.r*1.42){fill=vec3f(.127,3.86,1.19);}
+    if(k==21){
+      fill=mix(fill,vec3f(.57,.703,.827),.554);
+      if(p.x > -158. && p.x < -123. && p.z<106.){fill*=vec3f(.48,.61,.82)*(.85+.13*cos(p.x*6.8));}
+    }
+    if(k==14 || k==4 || k==1){
+      let r=abs(fract((p.x+73.1)/7.35+.5)-.5)*7.35;
+      let dapple=pow(max(0.,.49+.51*sin((p.x-.26*p.z)*3.14+sin(p.z*4.7+p.x)*.82)),2.);
+      let shade=exp(-2.3*r*r)*(.18+.117*dapple);
+      col*=1.-shade*broad*span;
+    }
+  }
+  if(p.x > -67. && p.x< -42. && p.z>62. && p.z<155. && p.y<5.){
+    let verge=smoothstep(-67.,-62.,p.x)*(1.-smoothstep(-48.,-42.,p.x))*smoothstep(62.,76.,p.z)*(1.-smoothstep(101.,151.,p.z));
+    col+=albedo*vec3f(.514,.476,.365)*(.35+.27*cos((p.z-81.7)*.312))*verge*(1.-smoothstep(2.,5.,p.y));
+  }
   col=mix(passiveLight,col,look.w);
   fill=mix(constantFill,fill,look.w);
  }
+ // @westShade
  return vec4f(aerial(col+fill,dist,sunlight,key,sky,look,climate),dist);
 }
 // A sun-facing layer of warm haze and a cooler, diffuse extinction colour

@@ -113,6 +113,8 @@ export function installGrade({blender,raw}){
     for(let i=0;i<n;i++){
       p.push([d.getInt32(pos,true)*1e-4,d.getInt16(pos+4,true)*1e-4,d.getInt32(pos+6,true)*1e-4]);pos+=10
     }
+    // The west lane uses curb paint and short white dashes only beyond the lodge.
+    if(name==='中心虚线'&&p.every(([x,,z])=>x< -71&&x> -506&&abs(z-122.1)<.92))continue;
     draw(c,k,p,walk&&k!==8)
    }
   }
