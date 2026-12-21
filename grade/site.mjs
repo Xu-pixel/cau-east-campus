@@ -3,6 +3,10 @@ import {rx,rz,eastCourt} from './residence.mjs';
 import {SX,SZ,DX,localZ,fitMesh,fitData} from './survey.mjs';
 import {arena} from './venue.mjs';
 import {grounds} from './grounds.mjs';
+import {mainHall} from './mainHall.mjs';
+import {westWalk} from './westWalk.mjs';
+import {eastWalk} from './eastWalk.mjs';
+import {southCampus} from './south.mjs';
 import {westCorner} from './west.mjs';
 import {streetDetail} from './streetDetail.mjs';
 import {dorm} from './dorm.mjs';
@@ -94,10 +98,10 @@ function rib(c,k,x,w,y,z,Y,Z,d){ // sloping soffit, back and reveals
  let a=[x-w/2,y,z],b=[x+w/2,y,z],u=[x+w/2,Y,Z],v=[x-w/2,Y,Z],D=[0,0,-d],A=add(a,D),B=add(b,D),U=add(u,D),V=add(v,D);
  face(c,k,v,u,b,a);face(c,k,A,B,U,V);face(c,k,u,U,B,b);face(c,k,V,v,a,A);face(c,k,a,b,B,A);face(c,k,V,U,u,v)
 }
-function tube(c,k,a,b,r,r2=r,n=7,cap=true){
+function tube(c,k,a,b,r,r2=r,n=7,cap=true,draw=face){
  let ax=unit(sub(b,a)),u=unit(cross(ax,abs(ax[1])<.9?top:zN)),v=cross(ax,u),p,q,pp,qq;
  for(let i=0;i<=n;i++){let t=TAU*i/n,dir=add(mul(u,cos(t)),mul(v,sin(t)));p=add(a,mul(dir,r));q=add(b,mul(dir,r2));
- if(i){face(c,k,pp,p,q,qq);if(cap){face(c,k,a,p,pp);face(c,k,b,qq,q)}}pp=p;qq=q}
+ if(i){draw(c,k,pp,p,q,qq);if(cap){draw(c,k,a,p,pp);draw(c,k,b,qq,q)}}pp=p;qq=q}
 }
 function post(c,k,x,y,z,r,h,n=10,r2=r){tube(c,k,[x,y,z],[x,y+h,z],r,r2,n)}
 function hoop(c,k,x,y,z,r,s,axis='z',n=24){
@@ -574,6 +578,15 @@ westCorner(sharedApi,layout);
 garden({face,group,tone,K,blender,map,plants,emit});
 kerb({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R,rnd,K,info,blender,map,plants});
 portal({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R,rnd,K,info,blender,map,plants});
+// Append these trees last so existing plant slots, props and seeds stay fixed.
+const beforeSouth=seed;seed=20241016;
+southCampus({...sharedApi,emit},layout);
+mainHall({...sharedApi,emit});
+seed=12677;
+westWalk(sharedApi,layout);
+seed=481723;
+eastWalk(sharedApi,layout);
+seed=beforeSouth;
 group('09 小品/埋地照树灯');
 for(let j=0;j<plants.length;j++){
  let [x,z,h,r,style]=plants[j];

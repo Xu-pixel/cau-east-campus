@@ -12,13 +12,15 @@ function occlusionMap(data){
  const w=3584,h=4096,g=canvas(w,h),fx=w/448,fy=h/552;
  // Project a family of nested penumbrae to a ground-space atlas, then add the luminaires.
  g.fillStyle='red';g.fillRect(0,0,w,h);
+ // R and G share the longer south projection. B/A keep the wear grid.
+ g.save();g.scale(1,552/752);
  for(let [x,z,a,b,d,s] of data.ao){
   let X=(x+192)*fx,Y=(z+296)*fy;
   g.fillStyle='rgba(0,0,0,'+(1-Math.pow(1-s,.125))+')';
   for(let i=1;i<=8;i++){let pad=(i/8)**1.85*d;g.fillRect(X-(a*.5+pad)*fx,Y-(b*.5+pad)*fy,(a+2*pad)*fx,(b+2*pad)*fy)}
  }
  for(let [x,z,h,r] of data.plants){
-  if(x<-192||x>256||z>256||z< -296)continue;
+  if(x<-192||x>256||z>456||z< -296)continue;
   let X=(x+192)*fx,Y=(z+296)*fy;
   let gg=g.createRadialGradient(X,Y,0,X,Y,r*fx*1.42);gg.addColorStop(0,'rgba(0,0,0,.39)');gg.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gg;
   g.fillRect(X-r*fx*1.45,Y-r*fx*1.45,2.9*r*fx,2.9*r*fx)
@@ -30,19 +32,21 @@ function occlusionMap(data){
   grad.addColorStop(0,'rgba(0,255,0,'+s+')');grad.addColorStop(.3,'rgba(0,255,0,'+s*.39+')');grad.addColorStop(1,'rgba(0,255,0,0)');
   g.fillStyle=grad;g.fillRect(-1,-1,2,2);g.restore()
  }
+ g.restore();
  let t=new T.CanvasTexture(g.canvas);t.flipY=false;return t
 }
 const mat=(v,f,u,opt={})=>new T.ShaderMaterial({vertexShader:v,fragmentShader:f,uniforms:u,glslVersion:T.GLSL3,...opt});
 const wrap=o=>Object.fromEntries(Object.entries(o).map(([k,value])=>[k,{value}]));
 const set=(u,o)=>{for(let k in o)u[k].value=o[k]};
 function textSigns(data,scene,U){
- let g=canvas(2048,4096),geometry=new T.BufferGeometry(),pts=[],uv=[],ind=[],row=0,col=0;
+ let g=canvas(2048,4096),geometry=new T.BufferGeometry(),pts=[],uv=[],ink=[],ind=[],row=0,col=0;
  for(let {text,x,y,z,w,h,dir,color,style} of data.signs){
   let dw=min(950,max(128,round(118*w))),dh=120;
   if(col+dw+12>2048){row+=dh+8;col=0}
   if(row+dh>4096)throw Error('标识图集空间不足');
   g.save();g.fillStyle=color;g.textBaseline='middle';g.textAlign='center';
   g.font=(style==='serif'?'bold 99px KaiTi,SimSun,serif':'400 92px "Microsoft YaHei",sans-serif');
+  if(style==='strong'||style==='lit')g.font='bold 96px "Microsoft YaHei",sans-serif';
   g.translate(col+dw/2,row+dh/2+3);
   g.scale((dw*.95)/g.measureText(text).width,1);
   g.fillText(text,0,0);g.restore();
@@ -50,24 +54,28 @@ function textSigns(data,scene,U){
   if(dir==='e')a.set(0,0,-w/2);
   if(dir==='n')a.set(-w/2,0,0);
   if(dir==='w')a.set(0,0,w/2);
+  if(dir==='westDown'){a.set(0,-w/2,0);b.set(0,0,h/2)}
   if(dir==='vertical'){a.set(0,-w/2,0);b.set(0,0,-h/2)}
   if(dir==='ground')b.set(0,0,-h/2);
   if(dir==='floor'){a.set(0,0,w/2);b.set(h/2,0,0)}
   let k=pts.length/3;
   for(let [i,j] of [[0,0],[1,0],[1,1],[0,1]]){
    pts.push(...p.clone().addScaledVector(a,i*2-1).addScaledVector(b,j*2-1).toArray());
+   ink.push(style==='lit'?1:0);
    uv.push((col+i*dw)/2048,1-(row+(1-j)*dh)/4096);
   }
   ind.push(k,k+1,k+2,k,k+2,k+3);col+=dw+10;
  }
  geometry.setAttribute('position',new T.Float32BufferAttribute(pts,3));geometry.setIndex(ind);
  geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
- let mesh=new T.Mesh(geometry,mat(`out vec2 st;out float eye;out float floorInk;
- void main(){st=uv;floorInk=1.-step(.1,position.y);vec4 p=viewMatrix*vec4(position,1.);eye=-p.z;gl_Position=projectionMatrix*p;}`,`
- in vec2 st;in float eye;in float floorInk;uniform sampler2D label;uniform float uMode;
+ geometry.setAttribute('shine',new T.Float32BufferAttribute(ink,1));
+ let mesh=new T.Mesh(geometry,mat(`in float shine;out vec2 st;out float eye;out float floorInk;out float litInk;
+ void main(){st=uv;litInk=shine;floorInk=1.-step(.1,position.y);vec4 p=viewMatrix*vec4(position,1.);eye=-p.z;gl_Position=projectionMatrix*p;}`,`
+ in vec2 st;in float eye;in float floorInk;in float litInk;uniform sampler2D label;uniform float uMode;
  layout(location=0)out vec4 c;layout(location=1)out vec4 d;
  void main(){vec4 a=texture(label,st);if(a.a<.35)discard;a.rgb=clamp(a.rgb,0.,1.);
  vec3 col=uMode>1.5?vec3(.21):pow(a.rgb,vec3(2.2))*(uMode>.5?.91:1.21);
+ if(uMode<1.5)col*=1.+litInk*1.33;
  if(uMode<1.5&&floorInk>.5)col*=uMode>.5?.126:.89;
  c=vec4(col,log(.02+col.g));d=vec4(0.,0.,1.,eye);}
  `,{label:{value:Object.assign(new T.CanvasTexture(g.canvas),{anisotropy:8})},uMode:U.uMode},{side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));

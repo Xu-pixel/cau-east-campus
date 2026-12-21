@@ -19,7 +19,8 @@ import radiance from './lighting.wgsl';
 import skySource from './atmosphere.wgsl';
 import weathering from './wear.wgsl';
 import {useFields,fallenLeaves,roadInlets} from './wear.mjs';
-const lightingSource=radiance.replace('// @wear',weathering);
+import {westShade} from './westShade.mjs';
+const lightingSource=radiance.replace('// @wear',weathering).replace('// @westShade',westShade(true));
 import {postChain} from './post.mjs';
 import {CampusCamera,reverseDepth,drawPerspective} from './depth.mjs';
 const {Fn,vec3,vec4,uniform,attribute,texture,uv,cameraPosition,positionWorld,normalLocal,select,mix,If,float,normalize,sampler,wgslFn}=N;
@@ -184,7 +185,7 @@ export async function init(canvas,quality='fine'){
  const reflected=nodeMaterial(Fn(()=>shade(positionWorld,normalLocal,tint,foliage(),uv(),true))());
  const signs=new T.Mesh(geometry,nodeMaterial(Fn(()=>{
   const a=texture(atlas);a.a.lessThan(.32).discard();
-  const lit=N.max(sky.y.mul(1.5),.26);
+  const lit=N.max(sky.y.mul(1.5),attribute('shine','float').mul(2.13).add(.26));
   return vec4(a.rgb.pow(2.15).mul(lit),positionWorld.distance(cameraPosition))
  })()));
  signs.material.polygonOffset=true;signs.material.polygonOffsetFactor=-1;signs.material.polygonOffsetUnits=-1;

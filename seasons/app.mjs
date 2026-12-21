@@ -3,6 +3,8 @@ import {frameAt,duration} from './itinerary.mjs';
 import {altitude} from '../grade/relief.mjs';
 import {handheld,sensor,traverse,trailView} from '../grade/motion.mjs';
 import {navigation} from '../grade/nav.mjs';
+import {westViews,westTrail,westCourse} from '../grade/westRoute.mjs';
+import {eastViews,eastTargets,eastCourse,eastGaze} from '../grade/eastRoute.mjs';
 import {flightController,flightLimit} from '../grade/flight.mjs';
 import {plazaSound} from '../grade/sound.mjs';
 const $=id=>document.getElementById(id),view=$('view');
@@ -35,7 +37,7 @@ const stations=[
  ['林荫路',null,[-36.34,1.67,-115.4,-35.6,-1.66,-138,51]],
  ['工院台阶',null,[-49.95,1.67,-54.8,-74.8,6.97,-66.23,45.4]],
  ['长椅花架',null,[-35.16,1.67,-53.48,-32.28,0.63,-57.51,57]],
- ['体育馆南公交站',null,[59.42,1.67,240.8,42.34,3.13,228.78,56]],
+ ['体育馆南公交站',null,[-36.4,1.67,232.95,-19.21,2.21,230.23,62]],
  ['芒草花境',null,[-30.07,1.67,-13.7,-29.65,-7.67,-40,54]],
  ['楼间小径',null,[-31.49,1.67,-30.69,-33.18,4.04,-62,43.8]],
  ['体育馆前',null,[15.47,1.67,44.44,26.8,8.52,65,57]],
@@ -99,8 +101,62 @@ stations.push(
  ['雪径东望',[5.609,1.699,18.9501,15.609,0.5572,20.0729,54.6645],[5.609,1.67,18.95,15.609,.53,20.073,54.66]]
 );
 const atGym=i=>i===4||i===10||(i>=47&&i<=50);
+// South walk-ups use final site metres, after the legacy survey pass.
+stations.push(
+ ['东南门进校',null,[-54.98,1.67,444.21,-54.4,3,423.3,59]],
+ ['门内路口',null,[-53.68,1.67,419.38,6,9.58,407.5,58]],
+ ['公主楼全景',null,[79.41,1.67,338.55,83.3,22.6,398.1,66]],
+ ['楼前广场',null,[45.6,1.67,367.55,89.3,9.2,388.4,63]],
+ ['百年校钟',null,[107.5,1.67,360.85,107.77,2.02,368.7,55]],
+ ['球场南沿',null,[22,1.67,350.51,54,2.26,346.92,61]],
+ ['场边看馆',null,[79.06,1.67,351.3,70.9,5.58,280.4,57]],
+ ['南区俯瞰',[-19,132,278,34,9,378,60],[79.33,1.67,348.75,83.36,21.5,398,68]],
+ ['主楼广场',null,[-214.69,1.67,397.78,-228.49,15.6,365.5,52.15]],
+ ['主席像近景',[-222.88,8.96,385.16,-223.31,9.14,381.15,32.6],[-222.1,1.67,391.54,-223.31,7.18,381.15,38.7]],
+ ['国际学院',null,[189.47,1.67,244.29,202.89,8.224,264.21,58.54]],
+ ['北厅与 ICB',null,[196.07,1.67,249.52,200.52,3.72,262.33,61.72]],
+ ['学院西侧',null,[164.4,1.67,281.37,177,8.67,271.77,71.84]],
+ ['操场东南角',null,[203.92,1.67,226.72,223.85,6.46,223.13,61.1]],
+ ['操场东路',null,[208.01,1.67,219.41,211.75,3.17,194.24,63.7]],
+ ['馆前群雕',null,[-8.017,1.67,183.38,1.36,2.47,186.94,43.9]],
+ ['五环广场',null,[-16.57,1.67,180.69,6.88,11.26,195.74,66.6]],
+ ['校车候车区',null,[-30.12,1.67,244.37,-13.26,1.921,244.15,76]],
+ ['体育馆南路',null,[-52.3,1.67,248.4,-55.05,2.09,271.43,61.49]],
+ ['球场西侧',null,[0.31,1.67,262.31,0,2.216,313.44,61]],
+ ['体育馆门厅',null,[-5.82,1.67,212.44,9.34,3.64,204.26,55.3]],
+ ['馆前旗台',null,[-16.03,1.67,208.06,-26.94,5.93,237.74,55.22]]
+);
+const westStart=stations.length;
+stations.push(...westViews);
+const eastStart=stations.length;
+stations.push(...eastViews);
 const northTrail=[[-112.1,-330.42],...[[ -118.2,-357.8],[-126.3,-382.2],[-155.8,-438],[-173.5,-482.8],[-193.1,-530.9]].map(metric)];
 const stroll=new Map([
+ ...eastTargets.map((goal,i)=>[eastStart+i,goal]),
+ ...westViews.map((_,i)=>[westStart+i,i===westViews.length-1||i===8?westTrail[0]:westTrail.at(-1)]),
+ [70,[-54.95,411.1]],
+ [71,[0.15,417.6]],
+ [72,[84,379.33]],
+ [73,[83.34,383.12]],
+ [74,[112.24,373.5]],
+ [75,[75.18,351.39]],
+ [76,[79,257.81]],
+ [77,[83.35,382]],
+ [78,[-217,377.1]],
+ [79,[-229.51,378.74]],
+ [80,[206.62,262.03]],
+ [81,[186.13,262.78]],
+ [82,[189.1,253.89]],
+ [83,[208.94,218.38]],
+ [84,[208.68,174.21]],
+ [85,[-2.1,193.8]],
+ [86,[-5,201.8]],
+ [87,[-17.41,242.13]],
+ [88,[-54.93,294]],
+ [89,[0.99,350.2]],
+ [90,[6.94,205.06]],
+ [91,[-17.42,242.03]],
+ [26,[-17.44,242.036]],
  [65,[13.52,70.12]],
  [60,[169.57,46.94]],[61,[163.41,46.19]],[62,[172.1,35.65]],[63,[174.04,44.35]],[64,[168.02,46.21]],
  [57,[22.45,26.29]],[58,[21.62,32.27]],[59,[26.2,33.57]],
@@ -305,7 +361,7 @@ async function start(webgl){
   if(mouseTap&&(mouseTap.len+=hypot(e.movementX,e.movementY))>8)mouseTap=null
  });
  function orbit(dx,dy){
-  yaw+=dx;pitch=clamp(pitch-dy,-1.38,(atGym(place)||place>=60)?Math.asin(clamp((target.y-(place>=60?.95:.44))/max(1,distance),-1,.985)):place===6?0:place===7?Math.asin(Math.min(1,2.3/distance)):place===1?.008:-.024);changed=true
+  yaw+=dx;pitch=clamp(pitch-dy,-1.38,place===79?min(.84,Math.asin(min(.97,(target.y-1.21)/distance))):(atGym(place)||place>=60)?Math.asin(clamp((target.y-(place>=60?.95:.44))/max(1,distance),-1,.985)):place===6?0:place===7?Math.asin(Math.min(1,2.3/distance)):place===1?.008:-.024);changed=true
  }
  function turnHead(x,y){
   yaw+=x;pitch=clamp(pitch+y,-1.31,1.4);rotated=true;
@@ -367,8 +423,11 @@ async function start(webgl){
  const groups=[
   ['公寓与路', [61,62,63,64,65,52,53,54,9,17,12,40,55,56,57,18]],
   ['图书馆', [70,67,68,69,58,59,60,3,8,7,1,2,16,4,19,20,21,22,13,14,23,24,26,28,29,32,33]],
-  ['体育馆', [5,48,49,11,50,51,46,66,30,27,10,31]],
-  ['教学区等', [41,42,43,44,45,47,6,25,34,35,36,37,38,39,15]]
+  ['体育馆', [5,87,86,91,92,48,49,11,50,51,46,66,30,27,88,89,90,10,31]],
+  ['教学区等', [41,42,43,44,45,47,6,25,34,79,80,35,36,37,38,39,15]],
+  ['南区', [71,72,73,74,75,76,77,78,81,82,83,84,85]],
+  ['西门沿线',westViews.map((_,i)=>westStart+i+1)],
+  ['东南沿线',eastViews.map((_,i)=>eastStart+i+1)]
  ];
  const currentGroup=i=>Math.max(0,groups.findIndex(([,list])=>list.includes(i+1)));
  function chooseGroup(k){
@@ -561,6 +620,8 @@ async function start(webgl){
    if(hypot(line[0][0]-p[0],line[0][1]-p[1])<1.5&&hypot(line.at(-1)[0]-x,line.at(-1)[1]-z)<.1)
     result=line.slice(1);
   }
+  if(place>=westStart&&place<westStart+westViews.length)result=westCourse(nav,p,[x,z]);
+  if(place>=eastStart)result=eastCourse(nav,place-eastStart,p,[x,z]);
   result??=nav.route(p,[x,z]);
   while(result.length&&hypot(result[0][0]-p[0],result[0][1]-p[1])<.045)result.shift();
   if(!result.length){hint(hypot(x-p[0],z-p[1])<.45?'已到达':'这里无法到达，请选择附近的步道',2100);return}
@@ -621,6 +682,14 @@ async function start(webgl){
  function zoom(v){
   if(walk){optics.fov=clamp(optics.fov+v*19,43,92);personalFov=optics.fov;controls[1]()}
   else if(atGym(place)){distance=clamp(distance*Math.exp(v),8.7,326);orbit(0,0)}
+  else if(place===79){
+   // Follow the face when inspecting it, then the whole silhouette.
+   distance=clamp(distance*Math.exp(v),2.34,10.19);
+   const t=clamp((distance-4.04)/6.15,0,1);
+   target.y=9.14+.376*clamp((4.04-distance)/1.7,0,1)-2.279*t;
+   FOV=32.6+t*7.96;
+   orbit(0,0)
+  }
   else if(place>=60){distance=clamp(distance*Math.exp(v),13.5,58);orbit(0,0)}
   else distance=clamp(distance*Math.exp(v),place===7?3.6:place===6?18:51,place===7?8.9:place===1?172:154);
   if(place===7&&!walk)orbit(0,0);
@@ -795,10 +864,14 @@ async function start(webgl){
     }
     else if(guided)[yaw,pitch]=trailView(progress/Math.hypot(traverse[2]-traverse[0],traverse[3]-traverse[1]));
     else{
-     const theta=atan2(dx,-dz)-yaw;
-     yaw+=atan2(sin(theta),cos(theta))*(1-Math.exp(-dt*4.8));
+     const look=place>=eastStart?eastGaze(path,p):null;
+     const theta=(look?.[0]??atan2(dx,-dz))-yaw;
+     // Bound the pan on the tight turn by the college. Leave free walking alone.
+     const delta=atan2(sin(theta),cos(theta))*(1-Math.exp(-dt*(look?3.7:4.8)));
+     const rate=dt*(1.18+.54*max(0,cruise-1.82));
+     yaw+=look?clamp(delta,-rate,rate):delta;
      const ahead=nav.height(p[0]+sin(yaw)*5,p[1]-cos(yaw)*5);
-     pitch+=(.046+clamp((ahead-nav.height(...p))/5,-.045,.045)-pitch)*(1-Math.exp(-dt*2.87))
+     pitch+=((look?.[1]??.046)+clamp((ahead-nav.height(...p))/5,-.045,.045)-pitch)*(1-Math.exp(-dt*2.87))
     }
    }
   }
@@ -867,6 +940,8 @@ async function start(webgl){
    const ratio=innerWidth/innerHeight;
    actualFov=clamp(360/Math.PI*Math.atan(Math.tan(Math.PI/360*FOV)*1.5/ratio),32,94);
   }
+  if(walk&&(place===80||place===81||place===85||place===86||place===eastStart||place===eastStart+11))actualFov=min(101,actualFov+max(0,1-innerWidth/innerHeight)*19);
+  if(!walk&&place===79)actualFov=FOV+max(0,.95-innerWidth/innerHeight)*39;
   if(!walk&&place===60)actualFov=clamp(FOV+max(0,.748-innerWidth/innerHeight)*48,32,96);
   if(walk&&place===51){
    actualFov=clamp(optics.fov+Math.max(0,1.6-innerWidth/innerHeight)*32,32,102)
@@ -886,7 +961,10 @@ async function start(webgl){
  // A walking route ends at the door. A landmark teleport should show the
  // destination from its forecourt, with space to take off above the trees.
  const forecourts=new Map([
-  ['图书馆',[0,1,.29]],['体育馆',[-37,185,.17]],['第三教学楼',[-135.89,-2.43,.21]],
+  ['主楼',[-214.69,397.78,.268]],
+  ['西门',[-480.98,122.1,.108]],['理学院',[-388.46,121.72,.179]],['食品学院',[-140.21,120.25,.141]],
+  ['东南门',[-54.99,444.1,.057]],['一号公寓',[83.36,360.41,.292]],['百年校钟',[107.77,360.56,.055]],
+  ['国际学院',[189.47,244.29,.292]],['体育馆南公交站',[-37.63,246.08,.041]],['图书馆',[0,1,.29]],['体育馆',[-37,185,.17]],['第三教学楼',[-135.89,-2.43,.21]],
   ['工学院',[-54,-64,.24]],['三号公寓',[73,5.5,.28]]
  ]);
  function resizeMap(){

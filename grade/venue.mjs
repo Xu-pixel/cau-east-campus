@@ -247,7 +247,7 @@ export function arena(api){
    // Alternating offsets at each projected crossing, identical to
    // arena-detail.py. Normals are evaluated in physical metre coordinates.
    const amp=.178,rad=.131;
-   api.arenaBand(0xe1dfd8,clay?224:160,clay?24:16,(a,b)=>{
+   api.arenaBand(clay?0xe1dfd8:[0x428ee9,0x252639,0xf34e2e,0xfad11b,0x21c77e][i],clay?224:160,clay?24:16,(a,b)=>{
      const ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b);
      const x=rx-amp*Math.cos(a*2),dx=2*amp*Math.sin(a*2),len=Math.hypot(dx,r);
      const n=[sb*r/len,ca*cb+sa*sb*dx/len,sa*cb-ca*sb*dx/len];

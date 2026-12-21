@@ -1,5 +1,5 @@
 // Campus transport and street furniture. Local positive u points forwards, v to the driver's right.
-export function addProps({box,flat,face,tube,block,halo,sign,group,pick,R,rnd,K,info}) {
+export function addProps({box,flat,face,tube,block,halo,sign,group,pick,R,rnd,K,info},{fleetOnly=false}={}) {
   const {plain,metal,glass,frame,lantern}=K;
   const {PI,cos,sin,abs}=Math, twoPI=PI*2;
   const rubber=0x20262b, chrome=0xb6bdbf, alloy=0x899399, black=0x1b262d, trim=0x383f42,
@@ -144,6 +144,9 @@ export function addProps({box,flat,face,tube,block,halo,sign,group,pick,R,rnd,K,
     }
     hit(10.77,2.59,1.06,.94);
   }
+  const cyclePaint=[0x338697,0x385687,0x505959,0x242932,0xd9a941,0x374557,0x8d433a,0xb5c1c6,0x559fc4];
+  // Build a second fleet on metric coordinates without placing the default cars twice.
+  if(fleetOnly)return {sedan,cycle};
   group('15 交通/校道车辆');
   for(const [z,d,c] of [[-75,1,0x4b555c],[-44,3,0xece8dc],[88,1,0xd7d6cc],[81,3,0x7d8388],[73,1,0x344051]]){
     sedan(-56.24,z,-.085,d,c);
@@ -163,7 +166,7 @@ export function addProps({box,flat,face,tube,block,halo,sign,group,pick,R,rnd,K,
     sedan(x+1.399+R(-.06,.08),58.685+R(-.103,.07),-.022,pick([1,3,3]),pick(colors),false,0);
   }
   // Pushbikes use unbroken concentric tyre sections, linked spoke hubs and real baskets.
-  const cyclePaint=[0x338697,0x385687,0x505959,0x242932,0xd9a941,0x374557,0x8d433a,0xb5c1c6,0x559fc4];
+
   function cycle(x,z,y,dir,electric=false){
     const {P,rod,slab:b,hit}=local(x,y,z,dir,R(-.089,.089));
     const rim=pick([0x696c6a,0xc2c1b9,0x979fa2]), color=pick(cyclePaint), r=electric?.221:.325, step=twoPI/20;

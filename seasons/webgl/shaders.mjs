@@ -1,5 +1,6 @@
 import {winterPlantGLSL,winterPlantDepthGLSL} from '../../grade/winterBotany.mjs';
 import {decemberGLSL,winterSkyGLSL} from './winterLight.mjs';
+import {westShade} from '../westShade.mjs';
 import {cityGLSL} from '../../grade/city.mjs';
 import {lookupIndirect} from './irradiance.mjs';
 import {surfaceGLSL} from '../../grade/surface.mjs';
@@ -61,7 +62,7 @@ ${winterPlantDepthGLSL}
 void main(){
  winterPlantDepth(int(vTint.a+.5),vUv);
  int plant=int(vTint.a+.5);
- if((plant==9||plant==50)&&(plant==50&&uSeason==5.?texture(uPetals,vUv).a:texture(uLeaves,vUv).a)<.282)discard;
+ if((plant==9||plant==50||plant==65)&&(plant==50&&uSeason==5.?texture(uPetals,vUv).a:texture(uLeaves,vUv).a)<.282)discard;
  vec3 diffuse=pow(vTint.rgb/255.,vec3(2.18));
  float cosL=max(0.,dot(uSun,normalize(vN)));
  outf=vec4((uMode>1.5?vec3(.68):diffuse)*cosL,1.);
@@ -160,7 +161,7 @@ void main(){
  int k=int(vTint.a+.1);
  bool flowering=k==50&&uSeason==5.;
  if(k==50)k=9;
- bool evening=uMode>.5&&uMode<1.5,clay=uMode>1.5,foliage=k==9;
+ bool evening=uMode>.5&&uMode<1.5,clay=uMode>1.5,foliage=k==9||k==65;
  if(uPass==1&&p.y<.065)discard;
  if(uPass==3&&(uDormMirror?(p.x>100.52||k==32):(p.z<-45.38||k==25)))discard;
  vec3 ng=normalize(vN),n=ng,V=normalize(cameraPosition-p),a=vTint.rgb*(1./255.);
@@ -183,7 +184,7 @@ void main(){
    }
    if(uSeason==0.||uSeason==5.)a*=vec3(1.02,1.033,.922);
    if(uSeason==4.)a*=vec3(1.038,.956,.801);
-   if(uSeason==7.){
+   if(uSeason==7.&&k!=65){
      float leafAge=smoothstep(.295,.915,.52+.18*sin(p.x*.363)+.16*sin(p.z*.418)+.12*f.r);
      a=mix(a*vec3(.85,.82,.65),vec3(.758,.389,.093)*(.632+.71*f.r),leafAge);
    }
@@ -251,7 +252,7 @@ void main(){
    float value=front+reveal*sideLight+gap*(north?.148:.272);
    a*=sqrt(max(value,.035));
  }
- vec2 uvG=(p.xz+vec2(192.,296.))/vec2(448.,552.);
+ vec2 uvG=(p.xz+vec2(192.,296.))/vec2(448.,752.);
  vec3 bMap=texture(uGround,uvG).rgb;
  if(any(greaterThan(abs(uvG-.5),vec2(.499))))bMap=vec3(1.,0.,0.);
  ao*=mix(1.,bMap.r,(1.-smoothstep(.13,1.65,p.y))*(ng.y>.5?.92:.6));
@@ -279,7 +280,8 @@ void main(){
  if(uSeason==5.||(uWinter&&uSeason==1.))incoming*=.08;
  vec3 indirect=ambient*clamp(.66+.44*n.y,.16,1.)+groundBounce*.54+incoming*(evening?.89:1.06);
  if(evening){
-   float glow=bMap.g*exp(-max(0.,p.y-.04)*.58);
+   float pool=bMap.g;
+   float glow=pool*exp(-max(0.,p.y-.04)*.58);
    indirect+=vec3(1.27,.67,.213)*glow*(uSeason==5.?.045:uSeason==6.?2.392:1.831);
    indirect+=vec3(.257,.267,.245)*exp(-abs(p.z+45.12)*.63-max(0.,abs(p.x-1.22)-3.58)*.96-max(0.,p.y-1.59)*.91);
  }
@@ -605,6 +607,219 @@ void main(){
      float d=min(abs(p.z-36.3),abs(p.z+32.1));
      if(d<3.21&&p.x<79.84&&p.y>5.4&&k!=21) c+=vec3(.069,.082,.081)*(1.-smoothstep(1.06,3.21,d))*smoothstep(.14,1.,fract((p.y-5.3)/3.075));
    }
+ }
+  // ICB north lobby. The glazed drum is continuous over two levels.
+  // Replace random office lights here with a single recessed space: one
+  // projected back wall, a luminous ceiling and chairs inside the doors.
+  if(evening&&!clay&&p.x>164.&&p.x<242.&&p.z>246.&&p.z<291.){
+   float across=p.x-206.62;
+   float zFace=p.z-263.;
+   float h=p.y+.54;
+   if(k==21&&abs(across)<7.92&&zFace>-.34&&zFace<2.16&&h<7.79){
+    float recede=1.74/max(.43,-V.z);
+    float u=across-V.x*recede;
+    float v=h-V.y*recede;
+    float gridX=abs(fract((u+.64)/1.28)-.5)*1.28;
+    float outer=abs(across);
+    float inner=abs(u);
+    float panel=1.-smoothstep(.033,.065,gridX);
+    float edge=smoothstep(6.9,9.6,inner);
+    float door=1.-smoothstep(.05,.097,abs(inner-2.75));
+    float frame=max(door,panel*.42);
+    float stripe=1.-smoothstep(.068,.114,abs(v-3.47));
+    float flanks=smoothstep(2.13,2.22,inner);
+    float notice=flanks*(1.-smoothstep(5.25,5.33,inner))*(1.-smoothstep(.651,.726,abs(v-2.58)));
+    float woodwork=smoothstep(.06,.113,abs(fract((u-.27)/1.73)-.5));
+    float floorLight=.92+.26*smoothstep(1.6,3.94,v);
+    // Noticeboards and the recessed central doors lie behind the mullions.
+    float board=abs(fract((u+.527)/1.47)-.5);
+    float margin=1.-smoothstep(.41,.424,board);
+    float imageTop=1.-smoothstep(.34,.39,abs(v-2.669));
+    float flood=exp(-.157*u*u-.58*(v-2.076)*(v-2.076));
+    float edgeLight=.12+.68*step(.31,fract(u*.48));
+    vec3 lobby=vec3(.49,.441,.332)*floorLight*(1.-frame*.64)*(1.-stripe*.69);
+    lobby+=vec3(.148,.129,.076)*woodwork+vec3(.882,.7,.154)*flood;
+    vec3 noticeTint=vec3(.112,.219,.363)*(.55+.67*edgeLight);
+    float strokes=step(.5,fract(v*12.41))*step(.027,board)*step(board,.33);
+    lobby=mix(lobby,vec3(.824,.728,.548)*(1.-strokes*.41),notice*margin);
+    lobby=mix(lobby,noticeTint,notice*margin*imageTop);
+    float yellow=(1.-smoothstep(.838,.91,abs(u-.489)))*step(v,2.81)*step(1.43,v);
+    lobby=mix(lobby,vec3(1.44,.989,.256),yellow*.79);
+    float frameSide=step(inner,5.86)*step(3.67,inner);
+    float upright=1.-smoothstep(.086,.118,abs(inner-5.7));
+    float casing=1.-smoothstep(.128,.156,abs(inner-1.491));
+    float jamb=max(max(frameSide*panel,upright),max(casing,door));
+    lobby=mix(lobby,vec3(.114,.108,.089),jamb*.75);
+    float floorZone=1.-smoothstep(.968,1.01,v);
+    lobby=mix(lobby,vec3(.476,.426,.311)*(.74+.26*flood),floorZone);
+    float band=smoothstep(4.09,4.19,h)*(1.-smoothstep(5.63,5.67,h));
+    float piers=1.-smoothstep(.112,.212,abs(inner-6.15));
+    lobby=mix(lobby,vec3(.412,.363,.258)*(1.-piers*.67),band);
+    float soffit=smoothstep(5.74,6.01,h);
+    float louvre=.88+.112*cos(u*32.)*(1.-smoothstep(.015,.102,(dist*.0011)));
+    float downlight=abs(fract(u*.476)-.5)*2.1;
+    float spot=1.-smoothstep(.046,.124,length(vec2(downlight,2.*(v-7.76))));
+    lobby=mix(lobby,vec3(.334,.281,.183)*louvre+vec3(2.6,2.49,1.94)*spot,soffit);
+    // A second, nearer projection gives the seats and desk parallax.
+    float nearU=across-.63*recede*V.x;
+    float nearV=h-.63*recede*V.y;
+    float chair=abs(fract((nearU-.25)/1.11)-.5)*1.11;
+    float seat=1.-smoothstep(.037,.061,abs(nearV-1.46));
+    float back=1.-smoothstep(.119,.156,abs(nearV-1.782));
+    float leg=1.-smoothstep(.016,.033,abs(chair-.236));
+    float uprightSeat=leg*step(nearV,1.881);
+    float legs=uprightSeat;
+    float solid=max(seat,back*.961)*(1.-smoothstep(.241,.276,chair));
+    float rail=max(legs,seat*(1.-smoothstep(.243,.315,chair)));
+    float ink=max(solid,rail);
+    float row=smoothstep(1.32,1.45,abs(nearU))*(1.-smoothstep(5.62,5.78,abs(nearU)))*step(.982,nearV);
+    float desk=(1.-smoothstep(.028,.051,abs(nearV-1.721)))*step(abs(nearU+3.04),1.56);
+    float post=(1.-smoothstep(.032,.064,abs(abs(nearU+3.04)-1.308)))*step(nearV,1.72)*step(1.,nearV);
+    float screen=(1.-smoothstep(.26,.291,abs(nearV-1.986)))*step(abs(nearU+3.24),.401);
+    float furniture=max(row*ink,max(max(desk,post),screen*.77));
+    lobby=mix(lobby,vec3(.036,.031,.029),furniture*.97);
+    float twoEnds=smoothstep(4.52,4.57,outer)*(1.-smoothstep(6.71,6.88,outer));
+    float tile=fract(across*.77);
+    float banner=band*twoEnds*step(.1,tile)*step(tile,.921);
+    float sceneTone=.37+.4*step(4.93+.195*cos(6.12*across),h)+.236*smoothstep(.19,.28,tile);
+    lobby=mix(lobby,vec3(.221,.298,.462)*sceneTone,banner*.97);
+    float edgeFall=1.-.48*smoothstep(5.3,8.4,outer);
+    float dim=1.-.39*smoothstep(.614,1.,1.-abs(V.z));
+    emit=lobby*(1.-.58*edge)*edgeFall*dim*.74;
+   }
+   float entry=exp(-.0051*across*across-.038*(zFace+1.8)*(zFace+1.8));
+   float steps=exp(-.58*abs(h-1.03))*entry;
+   float wall=exp(-.029*(p.x-175.4)*(p.x-175.4)-.0075*(p.z-270.2)*(p.z-270.2));
+   float garden=exp(-.882*abs(zFace+3.91));
+   c+=lin*(vec3(.272,.228,.155)*steps+vec3(.14,.138,.123)*wall+vec3(.052,.048,.037)*garden);
+  }
+  // The west side of the arena has recessed glazing below the light fins.
+  if(evening&&!clay&&p.x> -70.&&p.x<18.&&p.z>122.&&p.z<363.){
+   if(k==56){
+    vec3 enamel=pow((vTint/255.).rgb,vec3(2.2));
+    float rim=1.-smoothstep(.21,.74,abs(dot(n,V)));
+    emit=enamel*(3.13+rim*.935)+vec3(.018);
+    if((vTint/255.).r<.21&&(vTint/255.).g<.21){emit=vec3(.035,.053,.117)+vec3(1.28,1.47,2.018)*rim;}
+   }
+   if(p.x>5.06&&p.x<11.11&&p.z>139.&&p.z<235.){
+    float d=fract((p.z-139.)/4.);
+    float bay=1.-smoothstep(.025,.974,d);
+    if(k==53&&ng.x<-.57){
+     float h=p.y-7.46-1.65*step(187.,p.z);
+     float fall=1.-.51*smoothstep(.0,24.,h);
+     float fluting=1.+.073*cos(p.y*11.22);
+     float arch=exp(-.18*abs(h-.58))*bay;
+     float wash=(.044+.794*bay+.27*arch)*fall*fluting;
+     c+=lin*vec3(1.,.92,.768)*wash;
+    }
+    if(p.y<9.19){
+     float distZ=4.*min(d,1.-d);
+     float beam=exp(-distZ*distZ/(.255+.17*max(.0,p.y))-.175*abs(p.y-1.3));
+     float spread=.37*exp(-.46*abs(p.y-6.59));
+     if(k==21||k==15||k==2){
+      emit*=.041;
+      c*=.269;
+     }
+     c+=lin*vec3(.98,.879,.661)*(1.34*beam+spread+.035);
+    }
+   }
+   if(abs(p.z-187.31)<4.28&&abs(p.x-1.36)<2.91&&p.y<6.1){
+    float beam=max(0.,dot(n,normalize(vec3(-.72,.508,.399))));
+    float side=max(0.,dot(n,normalize(vec3(.98,.07,-.83))));
+    c+=lin*(vec3(1.16,.915,.598)*(.049+.554*beam)+vec3(.412,.501,.617)*side);
+   }
+   if(p.y<12.5){
+    float south=exp(-.013*(p.z-243.21)*(p.z-243.21));
+    float aisle=abs(p.x+20.81);
+    float cols=6.54*abs(fract((aisle+3.27)/6.54+.5)-.5);
+    float stop=(1.-smoothstep(10.8,19.,aisle))*south;
+    float canopy=exp(-.24*abs(p.y-2.4)-.053*cols*cols)*stop;
+    float porch=exp(-.025*(p.z-230.32)*(p.z-230.32)-.006*(p.x+25.31)*(p.x+25.31));
+    float road=exp(-.0058*(p.x+54.91)*(p.x+54.91))*(.46+.367*cos((p.z-216.13)*.3533));
+    float promenade=exp(-.013*(p.x+1.11)*(p.x+1.11))*smoothstep(251.,262.,p.z)*(.425+.283*cos((p.z-268.22)*.728));
+    float site=1.-smoothstep(5.,12.,p.y);
+    c+=lin*(vec3(.606,.407,.198)*canopy+vec3(.134,.124,.113)*(porch+road+promenade)*site);
+   }
+  }
+  // Reflected street lighting on the parked cars, bike shelter and lower storeys.
+  if(evening&&!clay&&p.x>198.&&p.x<245.&&p.z>152.&&p.z<249.&&p.y<18.){
+   float aisle=exp(-.0075*(p.x-216.22)*(p.x-216.22));
+   float gap=abs(fract((p.z-175.26)/18.82+.5)-.5)*18.82;
+   float arc=exp(-.024*gap*gap);
+   float lamps=(.046+.192*arc)*(1.-smoothstep(2.3,10.1,p.y));
+   float redWall=exp(-.014*(p.z-169.26)*(p.z-169.26)-.01*abs(p.x-229.12));
+   float rise=exp(-.004*(p.x-225.31)*(p.x-225.31));
+   c+=lin*(vec3(.862,.91,.962)*lamps*aisle+vec3(.21,.168,.129)*redWall*rise);
+  }
+  // West lane. The lamp texture ends before the cross street. Continue the
+  // measured row analytically and fade the pools out at the street corners.
+  if(evening&&!clay&&p.x < -59. && p.x > -518. && p.z>77. && p.z<151. && p.y<19.){
+    float poolX=abs(fract((p.x+75.25)/17.65+.5)-.5)*17.65;
+    float poolZ=p.z-125.83;
+    float span=smoothstep(-503.,-481.,p.x)*(1.-smoothstep(-75.,-59.,p.x));
+    float beam=exp(-.0129*poolZ*poolZ)*(.089+.99*exp(-.027*poolX*poolX))*(1.-smoothstep(2.2,10.7,p.y));
+    float broad=exp(-.006*(p.z-122.15)*(p.z-122.15));
+    float down=clamp(dot(n,normalize(vec3(.14,1.,-poolZ*.137))),0.,1.);
+    float strip=exp(-.012*(p.x+140.2)*(p.x+140.2)-.008*(p.z-96.)*(p.z-96.));
+    float entry=exp(-.021*(p.x+391.54)*(p.x+391.54)-.018*(p.z-136.)*(p.z-136.));
+    float hut=exp(-.118*(p.x+428.)*(p.x+428.)-.035*(p.z-122.)*(p.z-122.));
+    float portal=exp(-.031*(p.x+496.8)*(p.x+496.8)-.018*(p.z-122.)*(p.z-122.));
+    c+=lin*vec3(1.,.859,.599)*((.208+.792*down)*beam+.084*broad)*span;
+    c+=lin*vec3(.876,.93,1.)*(.53*strip+.63*entry+.83*hut+.71*portal)*(1.-smoothstep(3.5,10.,p.y));
+    if(k==17){
+      float nearby=span*smoothstep(96.,115.,p.z)*(1.-smoothstep(137.,151.,p.z))*(1.-smoothstep(13.,19.,p.y));
+      emit*=1.-.74*nearby;
+      c*=1.-.78*nearby;
+    }
+    if(k==22 && a.g>a.r*1.42){emit=vec3(.127,3.86,1.19);}
+    if(k==21){
+      emit=mix(emit,vec3(.57,.703,.827),.554);
+      if(evening&&!clay&&p.x > -158. && p.x < -123. && p.z<106.){emit*=vec3(.48,.61,.82)*(.85+.13*cos(p.x*6.8));}
+    }
+    if(k==14 || k==4 || k==1){
+      float r=abs(fract((p.x+73.1)/7.35+.5)-.5)*7.35;
+      float dapple=pow(max(0.,.49+.51*sin((p.x-.26*p.z)*3.14+sin(p.z*4.7+p.x)*.82)),2.);
+      float shade=exp(-2.3*r*r)*(.18+.117*dapple);
+      c*=1.-shade*broad*span;
+    }
+  }
+  if(evening&&!clay&&p.x > -67. && p.x< -42. && p.z>62. && p.z<155. && p.y<5.){
+    float verge=smoothstep(-67.,-62.,p.x)*(1.-smoothstep(-48.,-42.,p.x))*smoothstep(62.,76.,p.z)*(1.-smoothstep(101.,151.,p.z));
+    c+=lin*vec3(.514,.476,.365)*(.35+.27*cos((p.z-81.7)*.312))*verge*(1.-smoothstep(2.,5.,p.y));
+  }
+  // BLD-01. Local facade washers and pedestal spots west of the lamp atlas.
+  if(evening&&!clay&&p.x > -290. && p.x < -169. && p.z>364.7 && p.z<386.){
+   float dx=abs(p.x+223.31);
+   float y=p.y+.407;
+   if(dx<3.6&&abs(p.z-381.15)<2.8&&y>-.22){
+    float spread=abs(fract(dx/1.33+.5)-.5)*1.33;
+    float beams=exp(-spread*spread*5.5/(.19+y*.37));
+    float sculpt=.055+.633*max(0.,dot(n,normalize(vec3(1.03,.596,.69))));
+    c+=lin*vec3(1.,.94,.808)*(sculpt+beams*.34)*(.42+.49*smoothstep(.7,4.,y));
+   }
+   if(k==21&&p.z<370.58){emit*=vec3(.29,.74,1.45);}
+   if(p.z>374.&&p.z<381.&&p.x< -234. && p.x> -246.){
+    c+=lin*vec3(.083,.071,.061);
+   }
+   if(p.z<370.58&&!pane&&k!=7&&k!=16){
+    float tower=1.-smoothstep(8.34,8.92,dx);
+    float band=abs(y-mix(15.8,19.97,tower));
+    float ledge=exp(-band*1.97)+tower*exp(-abs(y-15.79)*2.49);
+    float spacing=mix(3.281,3.322,smoothstep(.1,2.,p.x+223.31));
+    float side=spacing*abs(fract((dx-8.25)/spacing+.5)-.5);
+    float pillar=3.06*abs(fract(dx/3.06)-.5);
+    float down=exp(-.59*abs(y-7.41)-pillar*pillar*2.62);
+    float up=exp(-.38*abs(y-.49)-side*side*1.83);
+    float faceLight=.021+ledge*.49+mix(.74*up,.079+down*.71,tower);
+    float canopy=tower*exp(-abs(y-8.13)*1.86);
+    c+=lin*vec3(1.,.795,.498)*(faceLight+canopy*.34)*(.45+.55*max(0.,n.z));
+   }
+  }
+ ${westShade(false)}
+ if(evening && abs(p.x)<3.3 && abs(p.z-346.71)<4. && p.y<1.6){
+  if(k==22)emit=vec3(11.3,.087,.034);
+  float ring=abs(p.x-2.27*round(p.x/2.27)),delta=p.z-346.71;
+  if(ng.y>.5)c+=vec3(.31,.006,.003)*exp(-8.*ring*ring-.344*delta*delta);
  }
  c+=emit;
  float fog=1.-exp(-pow(dist*(evening?.00172:clay?.0023:uWinter?.00113:.00148),1.45));

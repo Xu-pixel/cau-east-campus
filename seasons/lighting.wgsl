@@ -36,9 +36,10 @@ fn radiance(p:vec3f,n0:vec3f,tint:vec4f,f:vec4f,st:vec2f,eye:vec3f,sun:vec3f,key
  let bed=k==7||k==8;
  let flatGround=top&&(walk||k==61||k==13||k==27||k==28||street||k==29||k==0||k==1||k==8);
  if(capture&&plane.y>.5&&flatGround&&p.y<.47){discard;}
- let lightUV=(p.xz+vec2f(192.,296.))/vec2f(448.,552.);
+ let lightUV=(p.xz+vec2f(192.,296.))/vec2f(448.,752.);
  let inMap=all(lightUV>=vec2f(0.))&&all(lightUV<=vec2f(1.));
- let map=select(vec2f(1.,0.),textureSampleLevel(ground,clampS,lightUV,clamp(log2(footprint*8.),0.,6.)).rg,inMap);
+ let lightLod=clamp(log2(footprint*8.),0.,6.);
+ let map=select(vec2f(1.,0.),textureSampleLevel(ground,clampS,lightUV,lightLod).rg,inMap);
  // Premultiplied branch atlas. Decode colour and normal *after* mip
  // interpolation. The crown normal stays fixed when the camera walks past.
  if((deciduous||k==65)&&m!=2.){
@@ -421,6 +422,177 @@ fn radiance(p:vec3f,n0:vec3f,tint:vec4f,f:vec4f,st:vec2f,eye:vec3f,sun:vec3f,key
    let wash=(.17+max(0.,dot(n,normalize(flank))))/(1.+r3*.047);
    col+=albedo*(vec3f(1.08,.78,.425)*strength+vec3f(.354,.31,.247)*wash);
   }
+  // ICB north lobby. The glazed drum is continuous over two levels.
+  // Replace random office lights here with a single recessed space: one
+  // projected back wall, a luminous ceiling and chairs inside the doors.
+  if(p.x>164.&&p.x<242.&&p.z>246.&&p.z<291.){
+   let across=p.x-206.62;
+   let zFace=p.z-263.;
+   let h=p.y+.54;
+   if(k==21&&abs(across)<7.92&&zFace>-.34&&zFace<2.16&&h<7.79){
+    let recede=1.74/max(.43,-view.z);
+    let u=across-view.x*recede;
+    let v=h-view.y*recede;
+    let gridX=abs(fract((u+.64)/1.28)-.5)*1.28;
+    let outer=abs(across);
+    let inner=abs(u);
+    let panel=1.-smoothstep(.033,.065,gridX);
+    let edge=smoothstep(6.9,9.6,inner);
+    let door=1.-smoothstep(.05,.097,abs(inner-2.75));
+    let frame=max(door,panel*.42);
+    let stripe=1.-smoothstep(.068,.114,abs(v-3.47));
+    let flanks=smoothstep(2.13,2.22,inner);
+    let notice=flanks*(1.-smoothstep(5.25,5.33,inner))*(1.-smoothstep(.651,.726,abs(v-2.58)));
+    let woodwork=smoothstep(.06,.113,abs(fract((u-.27)/1.73)-.5));
+    let floorLight=.92+.26*smoothstep(1.6,3.94,v);
+    // Noticeboards and the recessed central doors lie behind the mullions.
+    let board=abs(fract((u+.527)/1.47)-.5);
+    let margin=1.-smoothstep(.41,.424,board);
+    let imageTop=1.-smoothstep(.34,.39,abs(v-2.669));
+    let flood=exp(-.157*u*u-.58*(v-2.076)*(v-2.076));
+    let edgeLight=.12+.68*step(.31,fract(u*.48));
+    var lobby=vec3f(.49,.441,.332)*floorLight*(1.-frame*.64)*(1.-stripe*.69);
+    lobby+=vec3f(.148,.129,.076)*woodwork+vec3f(.882,.7,.154)*flood;
+    let noticeTint=vec3f(.112,.219,.363)*(.55+.67*edgeLight);
+    let strokes=step(.5,fract(v*12.41))*step(.027,board)*step(board,.33);
+    lobby=mix(lobby,vec3f(.824,.728,.548)*(1.-strokes*.41),notice*margin);
+    lobby=mix(lobby,noticeTint,notice*margin*imageTop);
+    let yellow=(1.-smoothstep(.838,.91,abs(u-.489)))*step(v,2.81)*step(1.43,v);
+    lobby=mix(lobby,vec3f(1.44,.989,.256),yellow*.79);
+    let frameSide=step(inner,5.86)*step(3.67,inner);
+    let upright=1.-smoothstep(.086,.118,abs(inner-5.7));
+    let casing=1.-smoothstep(.128,.156,abs(inner-1.491));
+    let jamb=max(max(frameSide*panel,upright),max(casing,door));
+    lobby=mix(lobby,vec3f(.114,.108,.089),jamb*.75);
+    let floorZone=1.-smoothstep(.968,1.01,v);
+    lobby=mix(lobby,vec3f(.476,.426,.311)*(.74+.26*flood),floorZone);
+    let band=smoothstep(4.09,4.19,h)*(1.-smoothstep(5.63,5.67,h));
+    let piers=1.-smoothstep(.112,.212,abs(inner-6.15));
+    lobby=mix(lobby,vec3f(.412,.363,.258)*(1.-piers*.67),band);
+    let soffit=smoothstep(5.74,6.01,h);
+    let louvre=.88+.112*cos(u*32.)*(1.-smoothstep(.015,.102,footprint));
+    let downlight=abs(fract(u*.476)-.5)*2.1;
+    let spot=1.-smoothstep(.046,.124,length(vec2f(downlight,2.*(v-7.76))));
+    lobby=mix(lobby,vec3f(.334,.281,.183)*louvre+vec3f(2.6,2.49,1.94)*spot,soffit);
+    // A second, nearer projection gives the seats and desk parallax.
+    let nearU=across-.63*recede*view.x;
+    let nearV=h-.63*recede*view.y;
+    let chair=abs(fract((nearU-.25)/1.11)-.5)*1.11;
+    let seat=1.-smoothstep(.037,.061,abs(nearV-1.46));
+    let back=1.-smoothstep(.119,.156,abs(nearV-1.782));
+    let leg=1.-smoothstep(.016,.033,abs(chair-.236));
+    let uprightSeat=leg*step(nearV,1.881);
+    let legs=uprightSeat;
+    let solid=max(seat,back*.961)*(1.-smoothstep(.241,.276,chair));
+    let rail=max(legs,seat*(1.-smoothstep(.243,.315,chair)));
+    let ink=max(solid,rail);
+    let row=smoothstep(1.32,1.45,abs(nearU))*(1.-smoothstep(5.62,5.78,abs(nearU)))*step(.982,nearV);
+    let desk=(1.-smoothstep(.028,.051,abs(nearV-1.721)))*step(abs(nearU+3.04),1.56);
+    let post=(1.-smoothstep(.032,.064,abs(abs(nearU+3.04)-1.308)))*step(nearV,1.72)*step(1.,nearV);
+    let screen=(1.-smoothstep(.26,.291,abs(nearV-1.986)))*step(abs(nearU+3.24),.401);
+    let furniture=max(row*ink,max(max(desk,post),screen*.77));
+    lobby=mix(lobby,vec3f(.036,.031,.029),furniture*.97);
+    let twoEnds=smoothstep(4.52,4.57,outer)*(1.-smoothstep(6.71,6.88,outer));
+    let tile=fract(across*.77);
+    let banner=band*twoEnds*step(.1,tile)*step(tile,.921);
+    let sceneTone=.37+.4*step(4.93+.195*cos(6.12*across),h)+.236*smoothstep(.19,.28,tile);
+    lobby=mix(lobby,vec3f(.221,.298,.462)*sceneTone,banner*.97);
+    let edgeFall=1.-.48*smoothstep(5.3,8.4,outer);
+    let dim=1.-.39*smoothstep(.614,1.,1.-abs(view.z));
+    fill=lobby*(1.-.58*edge)*edgeFall*dim*.74;
+   }
+   let entry=exp(-.0051*across*across-.038*(zFace+1.8)*(zFace+1.8));
+   let steps=exp(-.58*abs(h-1.03))*entry;
+   let wall=exp(-.029*(p.x-175.4)*(p.x-175.4)-.0075*(p.z-270.2)*(p.z-270.2));
+   let garden=exp(-.882*abs(zFace+3.91));
+   col+=albedo*(vec3f(.272,.228,.155)*steps+vec3f(.14,.138,.123)*wall+vec3f(.052,.048,.037)*garden);
+  }
+  // The west side of the arena has recessed glazing below the light fins.
+  if(p.x> -70.&&p.x<18.&&p.z>122.&&p.z<363.){
+   if(k==56){
+    let enamel=pow(tint.rgb,vec3f(2.2));
+    let rim=1.-smoothstep(.21,.74,abs(dot(n,view)));
+    fill=enamel*(3.13+rim*.935)+vec3f(.018);
+    if(tint.r<.21&&tint.g<.21){fill=vec3f(.035,.053,.117)+vec3f(1.28,1.47,2.018)*rim;}
+   }
+   if(p.x>5.06&&p.x<11.11&&p.z>139.&&p.z<235.){
+    let d=fract((p.z-139.)/4.);
+    let bay=1.-smoothstep(.025,.974,d);
+    if(k==53&&ng.x<-.57){
+     let h=p.y-7.46-1.65*step(187.,p.z);
+     let fall=1.-.51*smoothstep(.0,24.,h);
+     let fluting=1.+.073*cos(p.y*11.22);
+     let arch=exp(-.18*abs(h-.58))*bay;
+     let wash=(.044+.794*bay+.27*arch)*fall*fluting;
+     col+=albedo*vec3f(1.,.92,.768)*wash;
+    }
+    if(p.y<9.19){
+     let distZ=4.*min(d,1.-d);
+     let beam=exp(-distZ*distZ/(.255+.17*max(.0,p.y))-.175*abs(p.y-1.3));
+     let spread=.37*exp(-.46*abs(p.y-6.59));
+     if(k==21||k==15||k==2){
+      fill*=.041;
+      col*=.269;
+     }
+     col+=albedo*vec3f(.98,.879,.661)*(1.34*beam+spread+.035);
+    }
+   }
+   if(abs(p.z-187.31)<4.28&&abs(p.x-1.36)<2.91&&p.y<6.1){
+    let beam=max(0.,dot(n,normalize(vec3f(-.72,.508,.399))));
+    let side=max(0.,dot(n,normalize(vec3f(.98,.07,-.83))));
+    col+=albedo*(vec3f(1.16,.915,.598)*(.049+.554*beam)+vec3f(.412,.501,.617)*side);
+   }
+   if(p.y<12.5){
+    let south=exp(-.013*(p.z-243.21)*(p.z-243.21));
+    let aisle=abs(p.x+20.81);
+    let cols=6.54*abs(fract((aisle+3.27)/6.54+.5)-.5);
+    let stop=(1.-smoothstep(10.8,19.,aisle))*south;
+    let canopy=exp(-.24*abs(p.y-2.4)-.053*cols*cols)*stop;
+    let porch=exp(-.025*(p.z-230.32)*(p.z-230.32)-.006*(p.x+25.31)*(p.x+25.31));
+    let road=exp(-.0058*(p.x+54.91)*(p.x+54.91))*(.46+.367*cos((p.z-216.13)*.3533));
+    let promenade=exp(-.013*(p.x+1.11)*(p.x+1.11))*smoothstep(251.,262.,p.z)*(.425+.283*cos((p.z-268.22)*.728));
+    let site=1.-smoothstep(5.,12.,p.y);
+    col+=albedo*(vec3f(.606,.407,.198)*canopy+vec3f(.134,.124,.113)*(porch+road+promenade)*site);
+   }
+  }
+  // Reflected street lighting on the parked cars, bike shelter and lower storeys.
+  if(p.x>198.&&p.x<245.&&p.z>152.&&p.z<249.&&p.y<18.){
+   let aisle=exp(-.0075*(p.x-216.22)*(p.x-216.22));
+   let gap=abs(fract((p.z-175.26)/18.82+.5)-.5)*18.82;
+   let arc=exp(-.024*gap*gap);
+   let lamps=(.046+.192*arc)*(1.-smoothstep(2.3,10.1,p.y));
+   let redWall=exp(-.014*(p.z-169.26)*(p.z-169.26)-.01*abs(p.x-229.12));
+   let rise=exp(-.004*(p.x-225.31)*(p.x-225.31));
+   col+=albedo*(vec3f(.862,.91,.962)*lamps*aisle+vec3f(.21,.168,.129)*redWall*rise);
+  }
+  // BLD-01. Local facade washers and pedestal spots west of the lamp atlas.
+  if(p.x > -290. && p.x < -169. && p.z>364.7 && p.z<386.){
+   let dx=abs(p.x+223.31);
+   let y=p.y+.407;
+   if(dx<3.6&&abs(p.z-381.15)<2.8&&y>-.22){
+    let spread=abs(fract(dx/1.33+.5)-.5)*1.33;
+    let beams=exp(-spread*spread*5.5/(.19+y*.37));
+    let sculpt=.055+.633*max(0.,dot(n,normalize(vec3f(1.03,.596,.69))));
+    col+=albedo*vec3f(1.,.94,.808)*(sculpt+beams*.34)*(.42+.49*smoothstep(.7,4.,y));
+   }
+   if(k==21&&p.z<370.58){fill*=vec3f(.29,.74,1.45);}
+   if(p.z>374.&&p.z<381.&&p.x< -234. && p.x> -246.){
+    col+=albedo*vec3f(.083,.071,.061);
+   }
+   if(p.z<370.58&&!glazing&&k!=7&&k!=16){
+    let tower=1.-smoothstep(8.34,8.92,dx);
+    let band=abs(y-mix(15.8,19.97,tower));
+    let ledge=exp(-band*1.97)+tower*exp(-abs(y-15.79)*2.49);
+    let spacing=mix(3.281,3.322,smoothstep(.1,2.,p.x+223.31));
+    let side=spacing*abs(fract((dx-8.25)/spacing+.5)-.5);
+    let pillar=3.06*abs(fract(dx/3.06)-.5);
+    let down=exp(-.59*abs(y-7.41)-pillar*pillar*2.62);
+    let up=exp(-.38*abs(y-.49)-side*side*1.83);
+    let faceLight=.021+ledge*.49+mix(.74*up,.079+down*.71,tower);
+    let canopy=tower*exp(-abs(y-8.13)*1.86);
+    col+=albedo*vec3f(1.,.795,.498)*(faceLight+canopy*.34)*(.45+.55*max(0.,n.z));
+   }
+  }
   let groundLight=map.g*exp(-max(p.y-.42,.0)*.396)*select(1.,.62+.28*zenith,k==38);
   col+=vec3f(1.22,.738,.344)*albedo*groundLight*3.15;
   if(k==11||k==19||k==22||k==30||k==55){fill+=select(vec3f(6.9,4.45,2.25),vec3f(8.,9.,10.),k==30)*select(1.,4.,k==22||k==11);}
@@ -435,9 +607,53 @@ fn radiance(p:vec3f,n0:vec3f,tint:vec4f,f:vec4f,st:vec2f,eye:vec3f,sun:vec3f,key
   if(abs(p.z+40.)<1.51&&p.x> -30.&&p.x<54.&&k==1&&abs(ng.x)>.58&&sizeST.x>.25){
    col+=vec3f(.56,.363,.137)*pow(max(.0,cos(p.y*1.54)),5.)*(.269+.731*abs(ng.x));
   }
+  // West lane. The lamp texture ends before the cross street. Continue the
+  // measured row analytically and fade the pools out at the street corners.
+  if(p.x < -59. && p.x > -518. && p.z>77. && p.z<151. && p.y<19.){
+    let poolX=abs(fract((p.x+75.25)/17.65+.5)-.5)*17.65;
+    let poolZ=p.z-125.83;
+    let span=smoothstep(-503.,-481.,p.x)*(1.-smoothstep(-75.,-59.,p.x));
+    let beam=exp(-.0129*poolZ*poolZ)*(.089+.99*exp(-.027*poolX*poolX))*(1.-smoothstep(2.2,10.7,p.y));
+    let broad=exp(-.006*(p.z-122.15)*(p.z-122.15));
+    let down=clamp(dot(n,normalize(vec3f(.14,1.,-poolZ*.137))),0.,1.);
+    let strip=exp(-.012*(p.x+140.2)*(p.x+140.2)-.008*(p.z-96.)*(p.z-96.));
+    let entry=exp(-.021*(p.x+391.54)*(p.x+391.54)-.018*(p.z-136.)*(p.z-136.));
+    let hut=exp(-.118*(p.x+428.)*(p.x+428.)-.035*(p.z-122.)*(p.z-122.));
+    let portal=exp(-.031*(p.x+496.8)*(p.x+496.8)-.018*(p.z-122.)*(p.z-122.));
+    col+=albedo*vec3f(1.,.859,.599)*((.208+.792*down)*beam+.084*broad)*span;
+    col+=albedo*vec3f(.876,.93,1.)*(.53*strip+.63*entry+.83*hut+.71*portal)*(1.-smoothstep(3.5,10.,p.y));
+    if(k==17){
+      let nearby=span*smoothstep(96.,115.,p.z)*(1.-smoothstep(137.,151.,p.z))*(1.-smoothstep(13.,19.,p.y));
+      fill*=1.-.74*nearby;
+      col*=1.-.78*nearby;
+    }
+    if(k==22 && tint.g>tint.r*1.42){fill=vec3f(.127,3.86,1.19);}
+    if(k==21){
+      fill=mix(fill,vec3f(.57,.703,.827),.554);
+      if(p.x > -158. && p.x < -123. && p.z<106.){fill*=vec3f(.48,.61,.82)*(.85+.13*cos(p.x*6.8));}
+    }
+    if(k==14 || k==4 || k==1){
+      let r=abs(fract((p.x+73.1)/7.35+.5)-.5)*7.35;
+      let dapple=pow(max(0.,.49+.51*sin((p.x-.26*p.z)*3.14+sin(p.z*4.7+p.x)*.82)),2.);
+      let shade=exp(-2.3*r*r)*(.18+.117*dapple);
+      col*=1.-shade*broad*span;
+    }
+  }
+  if(p.x > -67. && p.x< -42. && p.z>62. && p.z<155. && p.y<5.){
+    let verge=smoothstep(-67.,-62.,p.x)*(1.-smoothstep(-48.,-42.,p.x))*smoothstep(62.,76.,p.z)*(1.-smoothstep(101.,151.,p.z));
+    col+=albedo*vec3f(.514,.476,.365)*(.35+.27*cos((p.z-81.7)*.312))*verge*(1.-smoothstep(2.,5.,p.y));
+  }
+  // The three retractable posts along the residential lane carry red rings.
+  if(abs(p.x)<3.3 && abs(p.z-346.71)<4. && p.y<1.6){
+   if(k==22){fill=vec3f(11.3,.087,.034);}
+   let u=abs(p.x-2.27*round(p.x/2.27));
+   let v=p.z-346.71;
+   if(ng.y>.5){col+=vec3f(.31,.006,.003)*exp(-8.*u*u-.344*v*v);}
+  }
   col=mix(passiveLight,col,look.w);
   fill=mix(constantFill,fill,look.w);
  }
+ // @westShade
  return vec4f(aerial(col+fill,dist,sunlight,key,sky,look,climate),dist);
 }
 // A sun-facing layer of warm haze and a cooler, diffuse extinction colour
