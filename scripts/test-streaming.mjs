@@ -17,7 +17,7 @@ try{
   const url=route.request().url();
   started.push(url);
   await gate;
-  if(broken&&url.includes('asphalt_04_color')){
+  if(broken&&/\/(?:tatami-asphalt|asphalt_04_color)(?:-[\w-]+)?\.jpg$/.test(url)){
    broken=false;
    return route.abort()
   }
@@ -74,6 +74,7 @@ try{
  release();
  await p.waitForSelector('#view[data-detail="failed"]');
  await p.keyboard.press('c');
+ assert.match(await p.textContent('#detailInfo'),/加载失败/);
  await p.click('#retryDetail');
  await p.waitForSelector('#view[data-detail="ready"]',{timeout:80000});
  await p.keyboard.press('Escape');

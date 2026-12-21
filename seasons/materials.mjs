@@ -15,7 +15,8 @@ async function detail(inputs,notify){
    const i=index++;
    try{
     result[i]=await download(inputs[i]);
-    notify?.(++completed,inputs.length)
+    // Late siblings must not overwrite the failure or a newer retry.
+    if(!stopped)notify?.(++completed,inputs.length)
    }catch(error){stopped=true;throw error}
   }
  }
