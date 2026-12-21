@@ -1,5 +1,5 @@
 // Render a stable comparison on a CPU-only GitHub runner. No credentials,
- // webhooks or network textures are needed after the two local builds.
+// webhooks or network textures are needed after the two local builds.
 import {mkdirSync,readdirSync} from 'node:fs';
 import {join} from 'node:path';
 import {launchBrowser} from './browser.mjs';
@@ -17,21 +17,45 @@ async function render(folder,tag){
   return new Response(null,{status:404})
  }});
  const p=await browser.newPage({viewport:{width:768,height:432}});
+ console.log('Rendering',tag);
+ p.setDefaultTimeout(120000);
  const errors=[];
  p.on('pageerror',err=>errors.push(err.message.slice(0,300)));
- p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,300))});
+ p.on('console',m=>{
+  if(m.type()==='error')errors.push(m.text().slice(0,300));
+  if(['warning','error'].includes(m.type()))console.log(tag,m.type(),m.text().slice(0,300))
+ });
  try{
   await p.goto('http://127.0.0.1:'+server.port+'/?renderer=webgl&light=3#1');
   await p.waitForSelector('#loader[hidden]',{state:'attached',timeout:180000});
-  if(await p.locator('#detailInfo').count())
-   await p.waitForSelector('#view[data-detail="ready"][data-light="ready"]',{timeout:120000});
+  console.log(tag,'First frame');
+  if(await p.locator('#detailInfo').count()){
+   // The software renderer can block long enough during shader compilation
+   // to trip the first volume's timeout. Exercise the normal recovery path.
+   for(let attempt=0;attempt<2;attempt++){
+    await p.waitForFunction(()=>{
+     const {detail,light}=document.querySelector('#view').dataset;
+     return [detail,light].every(value=>value==='ready'||value==='failed')
+    },null,{polling:500,timeout:240000});
+    const {detail,light}=await p.locator('#view').evaluate(v=>({...v.dataset}));
+    console.log(tag,{detail,light});
+    if(detail==='ready'&&light==='ready')break;
+    if(attempt)throw Error('Missing lighting or material data after retry');
+    if(light==='failed')await p.locator('#retryLight').evaluate(b=>b.click());
+    if(detail==='failed')await p.locator('#retryDetail').evaluate(b=>b.click())
+   }
+  }
   await p.addStyleTag({content:'#hud,#aim{display:none!important}'});
   for(const id of [1,5]){
+   console.log(tag,'View',id);
    await p.evaluate(id=>location.hash=String(id),id);
-   await p.evaluate(()=>new Promise(r=>{let n=7;function next(){if(--n)requestAnimationFrame(next);else r(true)}requestAnimationFrame(next)}));
+   await p.evaluate(()=>new Promise(r=>{let n=4;function next(){if(--n)requestAnimationFrame(next);else r(true)}requestAnimationFrame(next)}));
    if(errors.length)throw Error(errors[0]);
    await p.screenshot({path:out+'/'+tag+'-'+id+'.jpg',quality:91})
   }
+ }catch(err){
+  console.error(tag,errors,await p.locator('#view').evaluate(v=>({...v.dataset})).catch(()=>null));
+  throw err
  }finally{await p.close();server.stop(true)}
 }
 try{
