@@ -1,4 +1,4 @@
-import {chromium} from 'playwright-core';
+import {launchBrowser} from './browser.mjs';
 import {readFileSync,mkdirSync} from 'node:fs';
 import {previewSite} from './preview-site.mjs';
 import assert from 'node:assert/strict';
@@ -8,8 +8,7 @@ const snow=file==='snow';
 const nature=snow||file==='wind';
 const out=snow?'artifacts/checks/snow-ui/':nature?'artifacts/checks/nature-ui/':'artifacts/checks/light-ui/';
 mkdirSync(out,{recursive:true});
-const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'msedge',headless:true,
- args:['--force-high-performance-gpu','--use-angle=d3d11','--disable-background-networking']});
+const browser=await launchBrowser();
 const p=await browser.newPage({viewport:{width:1440,height:900},acceptDownloads:true});
 const errors=[];
 const wait=n=>p.evaluate(n=>new Promise(resolve=>{
@@ -64,11 +63,11 @@ try{
  else if(nature)await check(67,'08:25',2,0);
  else await check(1,'06:23',2,0);
  assert.equal(await p.inputValue('#quality'),'auto');
- assert.deepEqual(await p.locator('#view').evaluate(c=>[c.width,c.height]),[2133,1200]);
+ assert.deepEqual(await p.locator('#view').evaluate(c=>[c.width,c.height]),[1848,1039]);
  await p.keyboard.press('c');
  await p.locator('#advanced').evaluate(d=>d.open=true);
  await p.selectOption('#quality','fine');await wait(6);
- assert.deepEqual(await p.locator('#view').evaluate(c=>[c.width,c.height]),[3226,1814]);
+ assert.deepEqual(await p.locator('#view').evaluate(c=>[c.width,c.height]),[2133,1200]);
  await p.keyboard.press('Escape');
  await p.setViewportSize({width:1440,height:810});await wait(12);
  assert.equal(await p.inputValue('#quality'),'fine');
@@ -109,14 +108,14 @@ try{
  }
  await p.keyboard.press('c');
  const saved=p.waitForEvent('download',{timeout:90000});
- await p.click('#save4');
+ await p.click('#save');
  const path=out+(snow?'snow.png':nature?'ginkgo.png':'twilight.png');
  await (await saved).saveAs(path);
  const bytes=readFileSync(path);
- assert.deepEqual([bytes.readUInt32BE(16),bytes.readUInt32BE(20)],[3840,2160]);
- await p.waitForSelector('#captureStatus',{state:'hidden'});
+ assert.deepEqual([bytes.readUInt32BE(16),bytes.readUInt32BE(20)],[1440,810]);
+
  assert.deepEqual(errors,[]);
- console.log('Local WebGPU and 4K PNG OK',bytes.length)
+ console.log('Local WebGPU and PNG OK',bytes.length)
 }finally{
  if(errors.length)console.error(errors.slice(0,4));
  await browser.close();await site?.close()

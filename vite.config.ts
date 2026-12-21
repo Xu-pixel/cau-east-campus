@@ -46,7 +46,7 @@ function campus(): Plugin {
 }
 
 export default defineConfig({
-  root, publicDir:false, assetsInclude:['**/*.hdr'], plugins:[campus()],
+  root, publicDir:false, assetsInclude:['**/*.hdr','**/*.bin'], plugins:[campus()],
   server:{fs:{allow:[repo]}},
   resolve:{dedupe:['three']},
   esbuild:{keepNames:true},

@@ -1,9 +1,10 @@
-import {chromium} from 'playwright-core';
+import {launchBrowser} from './browser.mjs';
 import {previewSite} from './preview-site.mjs';
+import {nearestTime} from '../seasons/lightSlots.mjs';
 import {writeFileSync,mkdirSync} from 'node:fs';
 const [label='base',views='52.4',width=1280,height=720,file='cinema']=process.argv.slice(2);
 const dst='artifacts/checks/'+label+'/';mkdirSync(dst,{recursive:true});
-const b=await chromium.launch({executablePath:'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true,args:['--force-high-performance-gpu','--use-angle=d3d11','--disable-background-timer-throttling','--disable-background-networking']});
+const b=await launchBrowser();
 const p=await b.newPage({viewport:{width:+width,height:+height}});
 let site,errors=[],warnings=[],remote=[];
 try{
@@ -24,7 +25,18 @@ if(!errors.length&&await p.locator('#loader').isHidden()){
  await p.addStyleTag({content:'body>*:not(#view){display:none!important}'});
  for(const view of views.split(',')){
   const [id,light]=view.split('.');
-  await p.evaluate(({id,light})=>{document.querySelector('[data-place="'+id+'"]').click();if(light.includes('_')){let [season,time,weather]=light.split('_');document.querySelector('[data-year="'+season+'"]').click();document.querySelector('[data-weather="'+weather+'"]').click();let slider=document.querySelector('#clockSlider');slider.value=time;slider.dispatchEvent(new Event("input"));}else document.querySelector('[data-mode="'+light+'"]').click()},{id,light});
+  const [season,time,weather]=light.split('_').map(Number);
+  await p.evaluate(({id,season,time,weather,archived})=>{
+   document.querySelector('[data-place="'+id+'"]').click();
+   if(time===null){document.querySelector('[data-mode="'+season+'"]').click();return}
+   document.querySelector('[data-year="'+season+'"]').click();
+   document.querySelector('[data-weather="'+weather+'"]').click();
+   const readout=document.querySelector('#clockSlider');
+   if(archived&&!document.querySelector('#timeSlots')){
+    readout.value=time;readout.dispatchEvent(new Event('input'))
+   }else document.querySelector('[data-hour="'+time+'"]').click();
+   if(Number(readout.value)!==time)throw Error('Wrong lighting time '+readout.value);
+  },{id,season,time:time===undefined?null:nearestTime(time),weather,archived:file.endsWith('.html')});
   await p.evaluate(()=>new Promise(r=>{let i=0;function tick(){if(++i>34)r(1);else requestAnimationFrame(tick)}requestAnimationFrame(tick)}));
   if(errors.length)break;
   await p.screenshot({path:dst+view+'.jpg',quality:97});console.log(view,Date.now()-start);

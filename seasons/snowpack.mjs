@@ -3,7 +3,7 @@ import {altitude} from '../grade/relief.mjs';
 // Surface heights and footprints are supplied by the site after its survey
 // transform. Each section has a soft shoulder and a turned-down lip. Only
 // planted ground gets a skirt onto the paving. Keep seats clear underneath.
-export function snowPack({map,snowSupports=[]},emit){
+export function snowPack({map,snowSupports=[],plants=[]},emit){
  const {abs,ceil,cos,hypot,max,min,round,sign,sin,sqrt}=Math;
  const P=[],N=[],C=[],UV=[],I=[];
  const counts={bed:0,hedge:0,seat:0,screen:0,channel:0};
@@ -21,6 +21,7 @@ export function snowPack({map,snowSupports=[]},emit){
   const hard=!bed&&!bush&&!channel;
   const height=channel?.138:bed?.192:bush?.154:kind==='seat'?.114:.093;
   const A=w*.5,B=d*.5;
+  const stems=bed?plants.filter(([X,Z])=>abs(X-x)<A+.61&&abs(Z-z)<B+.61):[];
   const roll=min(min(A,B)*.79,bed?.32:bush?.18:.104);
   const spacing=hard?.214:bush?.34:.54;
   const U=axis(A,roll,spacing),V=axis(B,roll,spacing);
@@ -32,9 +33,18 @@ export function snowPack({map,snowSupports=[]},emit){
    const rim=sqrt(a*a+b*b-a*a*b*b);
    const ripple=.51*sin(px*2.6+pz*1.5)+.32*cos(pz*4.97-px*3.8)+.17*sin(px*9.4+pz*8.7);
    const gust=.56*sin(.82*px+.59*pz)+.44*cos(.69*pz-.33*px);
-   const thickness=height*(1+.16*gust+(bush?.29:hard?.115:.19)*ripple);
+   // Dark bark warms first. Sink the snow up against the actual stems and
+   // let gusts erode the open side of a bed instead of rounding every lip equally.
+   let melt=0;
+   for(const [X,Z,h] of stems){
+    const radius=min(.81,.315+.026*h);
+    const d2=((px-X)**2+(pz-Z)**2)/(radius*radius);
+    melt=max(melt,.84*max(0,1-d2)**2)
+   }
+   const fluted=bed?.137*sin(px*5.49+pz*.42)*cos(px*.76-pz*3.32):0;
+   const thickness=height*(1+.179*gust+(bush?.26:hard?.115:.314)*ripple+fluted)*(1-melt)*(bed?.84:1);
    const drift=.5+.31*gust+.19*ripple;
-   const spread=bed?.115+.252*drift:(hard?.009:.026)*(.38+drift);
+   const spread=bed?.037+.229*drift:(hard?.009:.026)*(.38+drift);
    const corner=bed?.19:.39;
    const X=px+sign(u)*a*((roll+spread*a*a)*sqrt(1-corner*b*b)-roll);
    const Z=pz+sign(v)*b*((roll+spread*b*b)*sqrt(1-corner*a*a)-roll);

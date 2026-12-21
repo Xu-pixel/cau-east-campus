@@ -3,3 +3,4 @@
 *.mjs text
 *.md text
 *.html text
+/docs/reference/east-campus-plan.png binary

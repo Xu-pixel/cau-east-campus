@@ -28,33 +28,27 @@ function cells(b,box,step){
 }
 
 export function campusMeshes(scene,material){
- const parts=[],lots=new Map();
+ const parts=[];
  function emit(b){
   const {name}=b,zone=parseInt(name),cover=name.includes('地被细节');
-  const tree=zone===14||name.includes('冬季/乔木'),bike=zone===24,car=zone===15;
-  const coat=name.includes('挡风被'),snow=name.includes('融雪');
+  const tree=zone===14||name.includes('冬季/乔木'),street=zone===15;
+  const snow=name.includes('融雪');
   const season=zone===23?1:(zone===14&&!name.includes('常绿_')||zone===8&&(cover||name.includes('镜面水渠与石墩')))?-1:0;
   const attrs={position:new T.BufferAttribute(b.position,3),normal:new T.BufferAttribute(b.normal,3,true),
                tint:new T.BufferAttribute(b.color,4),uv:new T.BufferAttribute(b.uv,2,true)};
   const bounds=new T.Box3().setFromBufferAttribute(attrs.position);
   const size=b.index.length/3;
-  const step=zone===30?29:zone===25?108:zone===29?142:bike||size<3500?0:cover?12:tree?21:snow||car||coat?26:size>7200?35:0;
+  const step=zone===30?29:zone===25?108:zone===29?142:size<3500?0:cover?12:tree?21:snow||street?26:size>7200?35:0;
   for(const c of cells(b,bounds,step)){
    const g=new T.BufferGeometry();
    for(const key in attrs)g.setAttribute(key,attrs[key]);
    g.setIndex(new T.BufferAttribute(c.index,1));
    g.boundingBox=c.box;g.boundingSphere=c.box.getBoundingSphere(new T.Sphere());
-   if(bike&&name.endsWith('/远景')){
-    const lot=lots.get(name.slice(0,-3));
-    lot.proxy=g;lot.box.union(c.box);
-    continue
-   }
    const m=new T.Mesh(g,material);
    m.name=name;m.castShadow=b.shadow;m.matrixAutoUpdate=false;
    const lod=b.lodCount?c.lod:null,far=b.farCount?c.far:null;
-   m.userData={season,zone,tree,cover,car,bike,coat,snow,land:zone===7||zone===29,
-     box:bike?c.box.clone():c.box,lod,far,full:g,proxy:null,simple:false};
-   if(bike)lots.set(name,m.userData);
+   m.userData={season,zone,tree,cover,street,snow,land:zone===7||zone===29,
+     box:c.box,lod,far,full:g};
    scene.add(m);parts.push(m)
   }
  }
@@ -68,12 +62,12 @@ export function campusMeshes(scene,material){
 const cores=[
  [-24,48,-130,-50,34.7],[-125.1,-66.15,-34.04,-13.95,26.8],
  [-111.6,-67.63,-111.03,-90.8,26.8],[-97.76,-79.83,-90.49,-34.29,27.3],
- [-200.5,-92.3,11.48,28.6,22.21],
+ [-200.5,-92.3,16.88,28.6,22.21],
  [-82,-62.18,10.3,22.9,12.68],
  [-139.6,-119.1,28.95,48.77,11.31],
  [-196.25,-66.6,49.3,68.15,17.26],
  [9.55,79.2,126.4,221.4,15.86],
- [9,76,66.6,104.4,16.35],[16,74,104.9,125.2,14.62]
+ [9,75.6,66.6,104.4,6.53],[16,74,104.9,125.2,14.62]
 ].map(([x,r,z,b,h])=>[SX(x),SX(r),ZAt(x,z),ZAt(x,b),h]);
 cores.push([102.5,118.1,-45,39.2,47.8],[79.8,101.9,-45,-29,47.8],[79.8,101.9,22.9,39.2,47.8],[119,163,23,39.2,47.8]);
 function inside(p,lo,hi,t,u,a,b){
@@ -103,7 +97,7 @@ export function viewFilter(parts){
   for(const m of parts){
    const d=m.userData;
    m.visible=d.active=active(m);
-   m.geometry=d.full;m.geometry.setDrawRange(0,Infinity);
+   m.geometry.setDrawRange(0,Infinity);
    m.frustumCulled=true
   }
  }
@@ -127,15 +121,10 @@ export function viewFilter(parts){
    const range=box.distanceToPoint(eye)/zoom;
    if(d.zone===30&&(reflection||range>48))continue;
    if(d.cover&&range>(fast?(d.zone===8?54:27):58))continue;
-   if((d.car||d.bike||d.coat)&&range>(reflection?(fast?46:65):fast?(d.coat?68:106):158))continue;
+   if(d.street&&range>(reflection?(fast?46:65):fast?106:158))continue;
    if(fast){
     if(d.snow&&range>(reflection?26:74))continue;
     if(d.tree&&range>(reflection?135:315))continue
-   }
-   if(d.proxy){
-    // Hysteresis keeps an entire row intact on both sides of the transition.
-    if(!reflection)d.simple=fast&&range>(d.simple?43:51);
-    m.geometry=(reflection?fast&&range>12:d.simple)?d.proxy:d.full
    }
    if(d.lod!==null){
     const coarse=d.far!==null&&fast&&range>(reflection?27:d.zone===14?84:69);

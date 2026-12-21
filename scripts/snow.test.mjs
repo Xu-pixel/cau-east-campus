@@ -1,4 +1,4 @@
-import test from 'node:test';
+import {test} from 'bun:test';
 import assert from 'node:assert/strict';
 import {build} from '../grade/site.mjs';
 import {navigation} from '../grade/nav.mjs';
@@ -6,7 +6,7 @@ import {altitude} from '../grade/relief.mjs';
 import {metric} from '../grade/survey.mjs';
 import {snowPack} from '../seasons/snowpack.mjs';
 
-const data=build({webLOD:true});
+const data=build();
 test('Both plaza crossings allow a direct route, including the former lamp bases',()=>{
  const nav=navigation(data);
  for(const center of [5.08,16.88]){

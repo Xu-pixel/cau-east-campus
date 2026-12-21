@@ -1,3 +1,5 @@
+import {entranceRamp,rampLevel} from './hallPlan.mjs';
+import {courtLevel} from './streetProfile.mjs';
 import {icbHeight} from './icbAccess.mjs';
 import {terraceLevel} from './eastTerrace.mjs';
 import {altitude} from './relief.mjs';
@@ -150,7 +152,15 @@ export function navigation(data){
   return path
  }
  function height(x,z){
-  const level=altitude(x,z);
+  const level=altitude(x,z),stepHeight=courtLevel(x,z);
+  if(stepHeight!==undefined)return level+stepHeight;
+  if(x>=-172.46&&x<entranceRamp.east+6*.48&&Math.abs(z+147.25)<8){
+   return level+.554-.096*Math.max(0,Math.floor((x-entranceRamp.east)/.48))
+  }
+  const {west,east,north,south}=entranceRamp;
+  if(x>=west&&x<=east&&z>=north&&z<=south)return level+rampLevel(z);
+  if(x>=-143.6&&x<=-132.22&&z>9.93&&z<16.5)
+   return level+Math.min(.668,.127*(1+Math.floor((z-9.93)/.364))+.035);
   if(x> -32.055&&x< -9.565&&z>240.913&&z<245.633)return level+.11;
   const terrace=terraceLevel(x,z);
   if(terrace!==undefined)return level+terrace;

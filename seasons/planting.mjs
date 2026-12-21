@@ -3,6 +3,7 @@
 import * as T from 'three/webgpu';
 import {attribute,varying,positionLocal,uv,positionWorld,cameraPosition,wgslFn} from 'three/tsl';
 import {altitude} from '../grade/relief.mjs';
+import {boxwoodTexture} from '../grade/plantTextures.mjs';
 import leaves from './sprigs.wgsl';
 import surface from './bladeNormals.wgsl';
 import growth from './growth.wgsl';
@@ -119,10 +120,10 @@ export function undergrowth(){
   // sampled, once per instance update, never once per blade vertex.
   function soil(x,z,attribute,idx){
    const u=Math.min(212,Math.max(-184,x)),v=Math.min(254,Math.max(-164,z));
-   const i=Math.floor(566+(u+184)*7+(x-u)*1.41),j=Math.floor(1070+(v+164)*6.44+(z-v)*1.415);
-   const u0=Math.floor((x+192)*8),v0=Math.floor((z+296)*4096/552);
-   const k=4*(u0+3584*v0),inMap=u0>=0&&v0>=0&&u0<3584&&v0<4096;
-   attribute.setXYZ(idx,(imprint[4*(i+3584*j)+2]||0)/255,inMap?imprint[k]/255:1,inMap?imprint[k+1]/255:0)
+   const i=Math.floor(283+(u+184)*3.5+(x-u)*.705),j=Math.floor(535+(v+164)*3.22+(z-v)*.7075);
+   const u0=Math.floor((x+192)*4),v0=Math.floor((z+296)*2048/752);
+   const k=4*(u0+1792*v0),inMap=u0>=0&&v0>=0&&u0<1792&&v0<2048;
+   attribute.setXYZ(idx,(imprint[4*(i+1792*j)+2]||0)/255,inMap?imprint[k]/255:1,inMap?imprint[k+1]/255:0)
   }
   const socket=attribute('socket','vec4'),axis=attribute('axis','vec4');
   const mat=new T.NodeMaterial();
@@ -216,26 +217,4 @@ export function undergrowth(){
  return {collect,attach}
 }
 
-// Layered, seamless boxwood colour + relief tile. Under the actual sprays this
-// provides leaf-sized occlusion variation at distances where they become subpixel.
-export function boxwood(){
- const canvas=document.createElement('canvas'),s=canvas.height=canvas.width=1536;
- const ctx=canvas.getContext('2d',{alpha:false});let seed=2177;
- const r=()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296};
- ctx.fillStyle='#182513';ctx.fillRect(0,0,s,s);
- for(let j=0;j<11200;j++){
-  const x=r()*s,y=r()*s,ang=6.28*r(),scale=14+18*r(),w=scale*(.34+.28*r()),k=r(),v=(.41+.59*j/11200)*(.52+.62*r());
-  const c=(t)=>'rgb('+Math.round((68+31*k)*v*t)+','+Math.round((105+21*k)*v*t)+','+Math.round((41+14*k)*v*t)+')';
-  for(let dx of [0,x<54?s:x>s-54?-s:null])for(let dy of [0,y<54?s:y>s-54?-s:null]){
-   if(dx===null||dy===null)continue;
-   ctx.save();ctx.translate(x+dx,y+dy);ctx.rotate(ang);ctx.scale(scale,w);
-   ctx.beginPath();ctx.ellipse(.06,.17,1.19,1.13,0,0,6.284);ctx.fillStyle='rgba(8,16,3,.44)';ctx.fill();
-   for(const side of [-1,1]){
-    ctx.beginPath();ctx.moveTo(-1,0);ctx.bezierCurveTo(-.57,1.35*side,.46,1.25*side,1,0);ctx.closePath();
-    ctx.fillStyle=c(side<0?.872:1.092);ctx.fill()
-   }
-   ctx.fillStyle=c(1.41);ctx.fillRect(-1,-.022,1.64,.045);ctx.restore()
-  }
- }
- const t=new T.CanvasTexture(canvas);t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8;return t
-}
+export function boxwood(){return boxwoodTexture(T)}

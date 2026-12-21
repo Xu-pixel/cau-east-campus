@@ -37,9 +37,9 @@ export function postChain(renderer,hdr,cam,{lens,shared,exposure,look,sun,key,so
  const previousEye=new T.Vector3(),now=new T.Matrix4(),basis=new T.Matrix4();
  const px=shared.px;
  const clip=uniform(new T.Vector4());
- const eye=uniform(new T.Vector3());
+ const eye=uniform(new T.Vector3()),eyeSun=uniform(new T.Vector3());
  const temporal=quad(develop(screenUV,tex,prev,sampler(tex),px,it,vp,delta,params,texture(hdr.depthTexture),clip,
-   eye,sun,key,solar,shadow.matrix,shadow.tex));
+   eye,sun,key,solar,shadow.matrix,shadow.tex,eyeSun));
  const levels=[];
  for(let j=0;j<4;j++){
   const a=target(),b=target(),step=uniform(new T.Vector2());
@@ -86,6 +86,7 @@ export function postChain(renderer,hdr,cam,{lens,shared,exposure,look,sun,key,so
    if(cut){j=0;hold=0;previousEye.copy(cam.position)}
    if(moving)hold=0;
    eye.value.copy(cam.position);
+   eyeSun.value.copy(sun.value).transformDirection(cam.matrixWorldInverse);
    const p=cam.projectionMatrix;
    // History lives on the output pixel grid. Using either frame's Halton
    // offset here would turn sampling jitter into apparent camera motion.

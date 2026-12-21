@@ -1,23 +1,17 @@
-import { readFileSync } from 'node:fs';
-import { basename } from 'node:path';
-import {
-  readManifest, validateManifest, manifestPath, downloadURL, download, candidate,
-  buildInput, cacheFile, writeAtomic
-} from './asset-lib.mjs';
-
-// A new pin is usable by a clean clone only after the public copy is available.
-const [id, path] = process.argv.slice(2);
-const doc = readManifest();
-const i = doc.assets.findIndex(a => a.id === id);
-if (!path || i < 0) throw Error('用法 npm run assets:register -- 素材ID 本地文件');
-const old = doc.assets[i];
-const bytes = readFileSync(path);
-const entry = candidate(old, basename(path), bytes);
-entry.url = downloadURL(entry);
-doc.assets[i] = entry;
-validateManifest(doc);
-buildInput(entry, bytes);
-await download(entry);
-writeAtomic(cacheFile(entry), bytes);
-writeAtomic(manifestPath, Buffer.from(JSON.stringify(doc,null,2) + '\n'));
-console.log(id, old.version, '→', entry.version, entry.sha256, entry.url);
+// Produce a reviewable receipt, never mutate production pins locally.
+import {readFileSync,existsSync} from 'node:fs';
+import {basename,join} from 'node:path';
+import {readManifest,root,sha256,writeAtomic} from './asset-lib.mjs';
+import {checkInput,declarations} from './intake.mjs';
+const [id,path,url,source,license,flag]=process.argv.slice(2);
+if(!license||(id!=='archive'&&flag!=='--public'))
+ throw Error('用法 bun run assets:register ID 本地文件 GitHub附件URL 来源 授权 [--public]');
+const bytes=readFileSync(path);
+const a={id,file:basename(path),url,source,license,public:id!=='archive',bytes:bytes.length,sha256:sha256(bytes)};
+await checkInput(a,bytes);
+const file=join(root,'assets/incoming',a.sha256+'.json');
+if(existsSync(file))throw Error('已有同内容的登记');
+const {rmSync}=await import('node:fs');
+writeAtomic(file,Buffer.from(JSON.stringify(a,null,2)+'\n'));
+try{declarations(readManifest())}catch(err){rmSync(file);throw err}
+console.log('请随 PR 提交登记文件',file)

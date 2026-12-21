@@ -6,7 +6,7 @@
 
 ## 风动和细节
 
-风力的范围是 0–150%，默认 82%。数值控制动画幅度。风场在地面坐标中传播，树冠、近枝和草坪跟随同一股阵风。叶柄带动叶片转动，草根固定，草尖随阵风弯曲。把风力设为零可以比较静态画面。冬季与白模暂停风动。静止视角在完成初始累积后，风动最多触发约 30 次重绘每秒，移动时跟随浏览器刷新。隐藏页面时暂停。4K 导出会固定风场时刻再采样 16 帧。
+风力的范围是 0–150%，默认 82%。数值控制动画幅度。风场在地面坐标中传播，树冠、近枝和草坪跟随同一股阵风。叶柄带动叶片转动，草根固定，草尖随阵风弯曲。把风力设为零可以比较静态画面。冬季与白模暂停风动。静止视角在完成初始累积后，风动最多触发约 30 次重绘每秒，移动时跟随浏览器刷新。隐藏页面时暂停。
 
 - `seasons/leaf-template.mjs` 从已贴合地形的落叶树上索引枝梢。四种可复用的枝条模板各有 84 片独立叶片。银杏有两瓣扇形轮廓，阔叶有弯曲中脉。近景叶片与细枝合计最多四次额外绘制。
 - `seasons/canopy.mjs` 按相机位置、视锥和预算筛选近枝。约从有效半径的 53% 开始，逐步缩小几何叶片，同时让远景枝叶面片显现。树冠密集时，两层的切换距离会一起缩短。松柏使用独立的针叶面片。
@@ -17,11 +17,10 @@
 | 标准 | 6.5 m | 330 | 27,720 |
 | 高画质 | 8.2 m | 590 | 49,560 |
 | 电影 | 9.5 m | 800 | 67,200 |
-| 4K 或原图导出 | 11 m | 1,050 | 88,200 |
 
 ## 花园灯位与积雪
 
-新版把 10 盏圆顶庭院灯和 12 盏矮灯放入绿地，检修箱随灯迁移。横向步道在局部坐标 z = 5.08 和 z = 16.88 处贯通。灯具底座、碰撞体和光斑共用位置，光斑跨越测绘分段时仍由灯杆坐标确定中心。三教附近的街灯避开路口转角。运行 `npm run test:snow` 会检查原灯位、两条步道的直行与自动寻路、灯座与车道的关系，以及积雪几何和离线交互。
+新版把 10 盏圆顶庭院灯和 12 盏矮灯放入绿地，检修箱随灯迁移。横向步道在局部坐标 z = 5.08 和 z = 16.88 处贯通。灯具底座、碰撞体和光斑共用位置，光斑跨越测绘分段时仍由灯杆坐标确定中心。三教附近的街灯避开路口转角。运行 `bun run test:snow` 会检查原灯位、两条步道的直行与自动寻路、灯座与车道的关系，以及积雪几何和离线交互。
 
 `seasons/snowpack.mjs` 从场地读取地面与家具的实际支承高度。按模型比例，种植区、绿篱、座椅、木屏和休眠水渠中心的基础雪厚分别为 19.2、15.4、11.4、9.3、13.8 厘米，各处随局部起伏变化。路缘堆雪的生成参数为 15.5 至 30.1 厘米，向两端收薄。雪层随地势抬升，按空间分块裁剪，仅在积雪天气绘制。
 
@@ -43,17 +42,17 @@ Windows、Edge、RTX 4050 Laptop GPU。窗口 1600 × 900，缩放 100%。高画
 六个常规移动机位平均每帧耗时在高画质档由 9.07 变为 9.35 毫秒，在电影档由 12.32 变为 12.87 毫秒。单个近景的新增开销更明显，雪后机位则因省去额外的路面反射绘制而节省了时间。
 
 ```sh
-npm run build
-npm run test:scene
-npm run test:nature
-npm run bench:nature
-node scripts/bench-light.mjs nature-fine 1600 900 fine . nature
+bun run build
+bun run test:scene
+bun run test:nature
+bun run bench:nature
+bun scripts/bench-light.mjs nature-fine 1600 900 fine . nature
 ```
 
 性能日志位于 `artifacts/checks/bench/`。静态对照的 67–69 号机位在旧版中没有预设，复测时需要把三个相机坐标附加到旧版的本地测试副本，保持其渲染代码不变。用 `scripts/seasons-check.mjs` 分别生成两组 1600 × 900 的同名截图后，可运行下面的命令生成离线对照页。
 
 ```sh
-node scripts/compare-light.mjs nature-before nature-after "artifacts/校园风雪·同机位对照.html" nature
+bun scripts/compare-light.mjs nature-before nature-after "artifacts/校园风雪·同机位对照.html" nature
 ```
 
 ### 复测厚雪
@@ -69,9 +68,9 @@ node scripts/compare-light.mjs nature-before nature-after "artifacts/校园风�
 在仓库根目录运行以下命令。旧版对照使用 1.5.0 的本地测试副本，额外添加同一条 70 号相机记录。两版共用同一批素材。
 
 ```sh
-npm run build
-npm run test:snow
-node scripts/bench-light.mjs snow-deep 1600 900 auto . snow
-node scripts/seasons-check.mjs depth-release "70.3_1077_3,70.3_728_3,70.1_748_0,69.3_671_3,58.3_768_3,60.3_841_3,42.3_668_3,42.3_1018_3,2.3_1020_3,67.3_920_3,3.3_1090_3" 1600 900 snow
-node scripts/compare-light.mjs depth-original depth-release "artifacts/厚雪与灯位·同机位对照.html" snow
+bun run build
+bun run test:snow
+bun scripts/bench-light.mjs snow-deep 1600 900 auto . snow
+bun scripts/seasons-check.mjs depth-release "70.3_1077_3,70.3_728_3,70.1_748_0,69.3_671_3,58.3_768_3,60.3_841_3,42.3_668_3,42.3_1018_3,2.3_1020_3,67.3_920_3,3.3_1090_3" 1600 900 snow
+bun scripts/compare-light.mjs depth-original depth-release "artifacts/厚雪与灯位·同机位对照.html" snow
 ```

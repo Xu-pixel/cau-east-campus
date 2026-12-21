@@ -1,10 +1,10 @@
-import {chromium} from 'playwright-core';
+import {scans} from './asset-lib.mjs';
+import {launchBrowser} from './browser.mjs';
 import {previewSite} from './preview-site.mjs';
 import assert from 'node:assert/strict';
 
 const file=process.argv[2]||'';
-const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'msedge',headless:true,
- args:['--force-high-performance-gpu','--use-angle=d3d11','--disable-background-networking']});
+const browser=await launchBrowser();
 const page=await browser.newPage({viewport:{width:1280,height:720}});
 const errors=[];
 page.on('pageerror',e=>errors.push(e.message));
@@ -45,7 +45,13 @@ try{
   await site.goto('');
   await page.locator('#loader').waitFor({state:'hidden',timeout:120000});
   assert.equal(await page.textContent('#rendererName'),'WebGL 2');
-  assert(!requests.some(url=>/three-webgpu-|\.(hdr|jpg)$/.test(url)));
+  assert(!requests.some(url=>/three-webgpu-|\.hdr$/.test(url)));
+  await page.waitForSelector('#view[data-detail="ready"]',{timeout:60000});
+  const maps=requests.filter(url=>url.endsWith('.jpg'));
+  assert.equal(maps.length,scans.length+1);
+  for(const id of [...scans,'asphalt']){
+   assert(maps.some(url=>url.includes('/assets/'+id+'-')),id)
+  }
   await menu('m','mapBox');
   await page.selectOption('#destinations',{label:'攀岩墙'});
   assert.match(await page.textContent('#hint'),/攀岩墙/);

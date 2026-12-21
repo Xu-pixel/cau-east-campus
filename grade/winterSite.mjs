@@ -44,7 +44,7 @@ export function plazaDetails({box,flat,face,front,post,tube,hoop,block,halo,tone
  }
 }
 export function winterSite(api){
- const {box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R,rnd,K,info,blender,map,plants,sedan,cycle,bin,lawn,bench,planter,shuttle}=api;
+ const {box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R,rnd,K,info,blender,map,plants,bin,lawn,bench,planter}=api;
  const {plain,stone,glass,frame,pave,strip,brick,hedge,grass,metal,light,window,road,slat,wood,lit,lantern,tile,worn,plaster,ac,perforated,snow}=K;
  const {cos,sin,PI}=Math,iron=0x2f3435,steel=0x9b9b93,ivory=0xe4dfd4,grey=0x807972,slate=0x404b52,brown=0x974732,pane=0x3a4c56;
  group('07 广场/两侧长条石板与人行道',false);

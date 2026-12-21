@@ -36,16 +36,20 @@ export function twigTemplate(fan,variant=0){
   stem(start,stemEnd,.0011);
   const curl=rand(-.247,.14),twist=rand(-.255,.255);
   function point(x,y){
-   const bow=y*y*curl+Math.abs(x)*.097+twist*x*y;
+   // Fan leaves fold out from the petiole. Carry the local derivative
+   // of each shallow pleat into the normals without tessellating the leaf.
+   const pleat=phase+x*9.8,fold=fan?y*y*.026:0;
+   const bow=y*y*curl+Math.abs(x)*.097+twist*x*y+fold*sin(pleat);
    const p=add(add(add(stemEnd,along,y*len),side,x*w),n,len*bow);
-   const normal=add(add(n,side,-.32*x-twist*y),along,-2*y*curl);
+   const normal=add(add(n,side,-.32*x-twist*y-fold*9.8*cos(pleat)),along,-2*y*curl-twist*x);
    return vert(p,normal,.5+.5*x,y,stemEnd,phase)
   }
   const b=point(0,0),m=point(0,.49);
   if(fan){
    // A pair of broad, scalloped lobes with a notch above the central fork.
-   const rim=[[-.69,.421],[-.965,.693],[-.943,.823],[-.726,.938],[-.483,.982],[-.146,1.017],[0,rand(.76,.9)],
-     [.166,1.027],[.48,1.001],[.735,.94],[.969,.798],[.93,.638],[.69,.42]].map(([x,y])=>point(x,y));
+   const rim=[[-.543,.362],[-.89,.559],[-.984,.681],[-.934,.807],[-.72,.936],[-.417,.982],[-.121,1.015],[0,rand(.76,.926)],
+     [.123,1.016],[.441,.988],[.732,.936],[.931,.819],[.982,.689],[.884,.555],[.537,.348]]
+     .map(([x,y],i)=>point(x*(.984+.027*cos(i*1.61+phase)),y+.023*sin(i*2.19+phase)));
    index.push(b,m,rim[0],b,rim[rim.length-1],m);
    for(let i=0;i<rim.length-1;i++)index.push(m,rim[i],rim[i+1])
   }else{

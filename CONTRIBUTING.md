@@ -1,6 +1,6 @@
 # 贡献指南
 
-代码和文档通过 Pull Request（PR）提交。只交模型或素材时，在任务 Issue 下附文件或只读下载链接即可，无需开空 PR 或申请网盘权限。
+代码和文档通过 Pull Request（PR）提交。只交模型或素材时，按[素材流程](docs/assets.md)提交登记 JSON。Issue 和外部链接仅供讨论。
 
 ## 认领任务
 
@@ -10,11 +10,11 @@
 
 ## 提交代码或文档
 
-- **代码改动**先运行 `npm run build`、`npm run test:web` 和 `npm run test:scene`。用 `npm run preview` 复查改动。修改场地时，走一遍相邻道路，检查碰撞、地面高度和地图定位。
+- **代码改动**先运行 `bun run build`、`bun run test:web` 和 `bun run test:scene`。用 `bun run preview` 复查改动。修改场地时，走一遍相邻道路，检查碰撞、地面高度和地图定位。
 - **画面或交互改动**请附一段浏览器实机录屏，建议 10–30 秒。先停在改动处，再走近、转动镜头或演示操作。注明机位、季节、时间、天气和画质。视频放在 PR 或 Issue 中，也可贴只读链接。
 - **纯文档改动**核对命令和链接即可，无需构建或录屏。
 
-暂存文件后运行 `npm run check:git`。Git 只收文本。PR 中写明关联任务、复查步骤、测试结果和仍待核实的尺寸。验收通过后再勾选任务，附上 PR 或提交链接。
+暂存文件后运行 `bun run check:git`。除已登记的[校园平面图](docs/reference/east-campus-plan.png)外，Git 只收文本。PR 中写明关联任务、复查步骤、测试结果和仍待核实的尺寸。验收通过后再勾选任务，附上 PR 或提交链接。
 
 ## 提交模型或素材
 
@@ -23,13 +23,13 @@
 | [Blender 白模](docs/white-model.md) | 只打包改过的单栋 `.blend`，附楼栋编号、基线版本和改动说明 |
 | 贴图、HDR 或几何数据 | 文件、用途、来源和授权说明。有对比图时请使用同一机位和光照 |
 
-公开仓库的附件任何人都能下载。只分享有权公开的文件，勿上传私人照片或凭据。维护者核验后按[素材管理流程](docs/assets.md)发布并更新清单。
+公开仓库的附件任何人都能下载。只分享有权公开的文件，勿上传私人照片或凭据。合并后由 GitHub Actions 归档到 Google Drive。
 
-本地试用新素材时，无需修改 `assets/manifest.json`。以草地贴图为例，首次启动后在仓库根目录执行以下命令。
+本地试用新素材时，无需修改 `assets/manifest.json`。以沥青贴图为例，首次启动后在仓库根目录执行以下命令。
 
 ```sh
-npm run assets:preview -- grassColor ../incoming/grass_ground_diff_4k-v1.1.0.jpg
-npm run preview
+bun run assets:preview asphalt ../incoming/asphalt_02_diff_1k-v1.1.0.jpg
+bun run preview
 ```
 
-记录效果后停止预览，运行 `npm run build` 恢复清单中的正式素材。
+记录效果后停止预览，运行 `bun run build` 恢复清单中的正式素材。

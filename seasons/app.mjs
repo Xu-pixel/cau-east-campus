@@ -1,5 +1,7 @@
 import {clock,months,weathers,presets,skyRig} from './daylight.mjs';
+import {commonTimes,nearestTime} from './lightSlots.mjs';
 import {frameAt,duration} from './itinerary.mjs';
+import {bridge} from '../grade/hallPlan.mjs';
 import {altitude} from '../grade/relief.mjs';
 import {handheld,sensor,traverse,trailView} from '../grade/motion.mjs';
 import {navigation} from '../grade/nav.mjs';
@@ -100,6 +102,7 @@ stations.push(
  ['水畔园路',[17.34,2.49,35.62,11.72,2.8,18.71,49],[17.36,1.67,35.62,11.72,2.52,18.71,53]],
  ['雪径东望',[5.609,1.699,18.9501,15.609,0.5572,20.0729,54.6645],[5.609,1.67,18.95,15.609,.53,20.073,54.66]]
 );
+import {photoViews} from '../grade/photoViews.mjs';
 const atGym=i=>i===4||i===10||(i>=47&&i<=50);
 // South walk-ups use final site metres, after the legacy survey pass.
 stations.push(
@@ -130,6 +133,9 @@ const westStart=stations.length;
 stations.push(...westViews);
 const eastStart=stations.length;
 stations.push(...eastViews);
+const photoStart=stations.length;
+const padPhoto=n=>String(n).padStart(2,'0');
+for(const {number,label,pose} of photoViews)stations.push([padPhoto(number)+' '+label,null,pose]);
 const northTrail=[[-112.1,-330.42],...[[ -118.2,-357.8],[-126.3,-382.2],[-155.8,-438],[-173.5,-482.8],[-193.1,-530.9]].map(metric)];
 const stroll=new Map([
  ...eastTargets.map((goal,i)=>[eastStart+i,goal]),
@@ -178,7 +184,7 @@ const starts=new Map([
  ['climb', [60,0,561,0,0]],
  ['cinema',[57,1,813,0,0]]
 ]);
-async function start(webgl){
+async function start(webgl,starter){
  const search=new URLSearchParams(location.search);
  const startKey=search.get('start')||location.pathname.split('/')[1];
  const [homeStation,year,minutes,weather,glPreset]=starts.get(startKey)||starts.get('snow');
@@ -189,12 +195,18 @@ async function start(webgl){
   $('rendererName').textContent='WebGL 2';
   $('calendarToggle').title='光照预设（L）';
   $('calendarToggle').setAttribute('aria-controls','cameraBox');
-  $('save4').hidden=$('openSky').hidden=true;
-  $('quality').querySelector('[value="ultra"]').remove();
+  $('openSky').hidden=true;
   $('quickViews').open=true;
  }
  $('quality').value=defaultQuality;
- const engine=await renderer.init(view,defaultQuality),{cam,data,T}=engine,nav=navigation(data);
+ function lightChange(state,id){
+  view.dataset.light=state;
+  view.dataset.slot=id;
+  $('retryLight').hidden=state!=='failed';
+  if(state==='failed')hint('当前使用基础光照，可在相机面板重试');
+  if(state==='ready'){changed=true;engine.discontinuity()}
+ }
+ const engine=await renderer.init(view,defaultQuality,starter,lightChange),{cam,data,T}=engine,nav=navigation(data);
  const flight=flightController(data.bounds,engine.scene.children);
  const startLight=Number(search.get('light')??([48,49].includes(+location.hash.slice(1))?'1':[11,51].includes(+location.hash.slice(1))?'0':'4'));
  let calendar=[1,813,0],keeping=false,busy=false;
@@ -213,7 +225,7 @@ async function start(webgl){
  const focusView=()=>view.focus({preventScroll:true});
  const knobs=[
   ['height','视线高度',1.25,1.95,.01,x=>x.toFixed(2)+' m'],
-  ['fov','垂直视角',43,92,1,x=>Math.round(x)+'°'],
+  ['fov','垂直视角',26,102,1,x=>Math.round(x)+'°'],
   ['sway','步行晃动',0,1.7,.05,x=>Math.round(x*100)+'%'],
   ['sensitivity','鼠标灵敏度',.25,2.5,.05,x=>Math.round(x*100)+'%'],
   ['bloom','高光辉光',0,1.8,.01,x=>Math.round(x*100)+'%'],
@@ -233,7 +245,7 @@ async function start(webgl){
  function collapseSky(){
   $('calendar').hidden=true;$('calendarToggle').setAttribute('aria-expanded','false')
  }
- function toggleSky(){
+ function toggleSky(event){
   if(webgl){releaseForPanel();cameraMenu();return}
   const open=$('calendar').hidden;
   closePanels();
@@ -243,6 +255,7 @@ async function start(webgl){
   resetKeys();$('calendar').hidden=false;
   $('calendarToggle').setAttribute('aria-expanded','true');
   $('calendar').scrollTop=0;
+  if(!event?.detail)switchTime.find(b=>b.tabIndex===0).focus()
  }
  function cameraMenu(show=$('cameraBox').hidden){
   if(show&&flight.height)resetKeys();
@@ -284,33 +297,31 @@ async function start(webgl){
  function filename(ext){
   return '东校区-'+(stations[place]?.[0]||'漫游')+'-'+months[calendar[0]]+weathers[calendar[2]]+'-'+clock(calendar[1]).replace(':','')+ext+'-'+Date.now()+'.png'
  }
+ let detailTask;
+ const detailInfo=$('detailInfo');
+ function loadDetails(){
+  if(!starter||view.dataset.detail==='ready')return Promise.resolve(true);
+  if(detailTask)return detailTask;
+  view.dataset.detail='loading';$('retryDetail').hidden=true;
+  detailInfo.textContent='正在后台加载高清材质';
+  detailTask=engine.enhance((n,total)=>{
+   detailInfo.textContent=n<total?'高清材质加载中 · '+n+' / '+total:'正在准备高清材质'
+  }).then(size=>{
+   detailInfo.textContent='1K'+' 材质已就绪';
+   view.dataset.detail='ready';changed=true;
+   return true
+  }).catch(error=>{
+   console.warn('保留基础材质',error);
+   view.dataset.detail='failed';$('retryDetail').hidden=false;
+   detailInfo.textContent='高清材质加载失败，已保留基础材质';
+   hint('可继续漫游，在相机面板重试高清材质');
+   return false
+  }).finally(()=>{detailTask=null});
+  return detailTask
+ }
+ $('retryDetail').onclick=loadDetails;
+ $('retryLight').onclick=()=>engine.irradiance.select(calendar);
  const next=()=>new Promise(requestAnimationFrame);
- $('save4').onclick=async()=>{
-  if(busy)return;
-  busy=true;closePanels();resetKeys();
-  const overlay=$('captureStatus');overlay.hidden=false;
-  try{
-   await next();engine.resize(true);position();
-   const eyeFov=cam.fov;
-   if(cam.view?.enabled)cam.setViewOffset(3840,2160,0,-2160*.323,3840,2160);
-   cam.fov=eyeFov;cam.aspect=16/9;
-   for(let n=0;n<16;n++){
-    if(n%4===0){
-     overlay.textContent='4K　·　正在采样  '+(n+4)+' / 16';
-     await next()
-    }
-    engine.render(.016,walk,false,n===0);
-    if(n%4===3&&n<15)await engine.ready()
-   }
-   const blob=await new Promise(resolve=>view.toBlob(resolve,'image/png'));
-   if(!blob)throw Error('无法导出图片');
-   const a=document.createElement('a');a.href=URL.createObjectURL(blob);
-   a.download=filename('-3840x2160');a.click();
-   setTimeout(()=>URL.revokeObjectURL(a.href),30000);
-   hint('已保存 3840 × 2160 无界面画面')
-  }catch(e){console.warn(e);hint('4K 导出失败，请检查显存与下载权限')}
-  finally{engine.resize();overlay.hidden=true;busy=false;prev=performance.now();changed=true}
- };
  $('lock').onchange=()=>{optics.lock=engine.lens.lock=$('lock').checked;if(!optics.lock)engine.resetExposure();changed=true};
 
  $('quality').onchange=()=>{engine.setQuality($('quality').value);clearRate();changed=true};
@@ -417,7 +428,10 @@ async function start(webgl){
   if(duration)hintTimer=setTimeout(()=>{$('hint').style.opacity=0},duration)
  }
  const buttons=stations.map(([name],i)=>{
-  let btn=document.createElement('button');btn.dataset.place=String(i+1);btn.textContent=name;btn.title=name+(i<10?'  '+(i+1)%10:'');btn.onclick=()=>jump(i);
+  let btn=document.createElement('button');btn.dataset.place=String(i+1);btn.textContent=name;btn.title=name+(i<10?'  '+(i+1)%10:'');
+  const view=photoViews[i-photoStart];
+  if(view?.clip)btn.title=view.clip+' · '+view.time+' 秒 · '+view.label;
+  btn.onclick=()=>i>=photoStart?selectPhoto(i-photoStart):jump(i);
   $('places').insertBefore(btn,$('location'));return btn
  });
  const groups=[
@@ -427,7 +441,10 @@ async function start(webgl){
   ['教学区等', [41,42,43,44,45,47,6,25,34,79,80,35,36,37,38,39,15]],
   ['南区', [71,72,73,74,75,76,77,78,81,82,83,84,85]],
   ['西门沿线',westViews.map((_,i)=>westStart+i+1)],
-  ['东南沿线',eastViews.map((_,i)=>eastStart+i+1)]
+  ['东南沿线',eastViews.map((_,i)=>eastStart+i+1)],
+  ['实拍点',photoViews.slice(0,18).map(v=>photoStart+v.number)],
+  ['信电夜景',photoViews.slice(18,22).map(v=>photoStart+v.number)],
+  ['视频路线',photoViews.slice(22).map(v=>photoStart+v.number)]
  ];
  const currentGroup=i=>Math.max(0,groups.findIndex(([,list])=>list.includes(i+1)));
  function chooseGroup(k){
@@ -447,14 +464,32 @@ async function start(webgl){
  const colorChips=['#89d4ff','#677ebc','#fffaf1','#bdd8e7','#f3ac4f','#f5adbe','#b8c3ff','#f47790','#232b4f'];
  modes.forEach((b,i)=>{b.style.setProperty('--chip',colorChips[i]);b.style.order=[0,6,8,1,2,3,5,4,7][i]});
  const switchYear=[...document.querySelectorAll('[data-year]')],switchWeather=[...document.querySelectorAll('[data-weather]')];
+ const slotColors=['#969bd8','#e3a28b','#f6c688','#f6daa1','#a5d6f0','#abd3e1','#f4bd79','#ee936f','#d78780','#9d90bf','#7889bb','#64769b'];
+ const switchTime=commonTimes.map((minutes,i)=>{
+  const button=document.createElement('button');
+  button.type='button';button.dataset.hour=minutes;button.textContent=clock(minutes);
+  button.style.setProperty('--sky',slotColors[i]);
+  $('timeSlots').append(button);
+  return button
+ });
+ function syncButtons(buttons,index,focusIndex=index){
+  buttons.forEach((b,i)=>{
+   b.setAttribute('aria-pressed',String(i===index));
+   b.tabIndex=i===focusIndex?0:-1
+  })
+ }
  function updateCalendar(){
   const [y,t,w]=calendar;
   $('wind').disabled=y===3||mode===2;
   $('windLevel').textContent=$('wind').disabled?'静止':+$('wind').value?$('wind').value+'%':'无风';
-  $('clockSlider').value=t;$('clockSlider').setAttribute('aria-valuetext',clock(t));$('hours').value=clock(t);
+  const index=commonTimes.indexOf(t),closest=nearestTime(t);
+  $('clockSlider').value=t;$('hours').value=clock(t);
+  $('timeSource').textContent=calendar[3]?'实拍时刻':index<0?'预设时刻':'当前';
+  $('hours').title=index<0?'切换季节或天气将采用 '+clock(closest):clock(t);
   $('sunLabel').textContent=webgl?modes[mode].textContent:months[y]+'　'+clock(t)+'　'+(mode===2?'白模':weathers[w]);
-  switchYear.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===y)));
-  switchWeather.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===w)))
+  syncButtons(switchYear,y);
+  syncButtons(switchWeather,w);
+  syncButtons(switchTime,index,commonTimes.indexOf(closest))
  }
  function lighting(m,custom){
   calendar=[...(custom||presets[m])];
@@ -463,20 +498,30 @@ async function start(webgl){
   clearRate();engine.setMode(m,custom);sound.ambience(evening(m));changed=true;updateCalendar()
  }
  function changePart(i,value){
-  const values=calendar.slice();values[i]=value;
+  // Only a manual sky change leaves the dated photo / director lighting.
+  // Opening the panel or changing wind and wear preserves the original shot.
+  const values=calendar.slice(0,3);values[i]=value;
+  values[1]=nearestTime(values[1]);
   if(i===2&&value===3)values[0]=3;
   if(i===0&&value!==3&&values[2]===3)values[2]=0;
   lighting(-1,values)
  }
- switchYear.forEach((b,i)=>b.onclick=()=>changePart(0,i));
- switchWeather.forEach((b,i)=>b.onclick=()=>changePart(2,i));
- $('hours').onchange=()=>{if(!$('hours').value){updateCalendar();return}
-   const [h,m]=$('hours').value.split(':').map(Number);changePart(1,h*60+m)};
- $('clockSlider').oninput=e=>changePart(1,+e.target.value);
- for(const b of document.querySelectorAll('[data-hour]'))b.onclick=()=>{
-   const y=calendar[0],rise=[330,285,375,425][y];
-   changePart(1,[210,rise+17,720,1440-rise-26,1275][+b.dataset.hour])
- };
+ function bindChoices(buttons,part){
+  // One Tab stop per group. Moving within the grid must not move the camera.
+  const count=buttons.length,stride=count>4?4:1;
+  buttons.forEach((button,i)=>{
+   button.onclick=()=>changePart(part,part===1?commonTimes[i]:i);
+   button.onkeydown=e=>{
+    if(e.altKey||e.ctrlKey||e.metaKey)return;
+    const target={ArrowLeft:i-1,ArrowRight:i+1,ArrowUp:i-stride,ArrowDown:i+stride,Home:0,End:count-1}[e.key];
+    if(target===undefined)return;
+    e.preventDefault();e.stopPropagation();
+    const next=buttons[(target+count)%count];
+    next.focus();next.click()
+   }
+  })
+ }
+ bindChoices(switchYear,0);bindChoices(switchTime,1);bindChoices(switchWeather,2);
  function setWear(percent){
   $('wear').value=percent;
   $('wearLevel').textContent=percent+'%';
@@ -506,7 +551,30 @@ async function start(webgl){
  $('calendarToggle').onclick=toggleSky;
  $('openSky').onclick=toggleSky;
  modes.forEach((b,i)=>b.onclick=()=>{lighting(i);cameraMenu(false)});
+ function selectPhoto(index){
+  const {number,minutes,day}=photoViews[index];
+  jump(photoStart+index);
+  if(!search.has('light')){
+   lighting(webgl?(minutes>1080?8:3):-1,[3,minutes,0,day])
+  }
+  history.replaceState(null,'','#photo-'+number)
+ }
+ function stepPhoto(delta){
+  const i=place-photoStart;
+  if(i>=0&&i<photoViews.length)selectPhoto((i+delta+photoViews.length)%photoViews.length)
+ }
+ $('photoPrev').onclick=()=>stepPhoto(-1);
+ $('photoNext').onclick=()=>stepPhoto(1);
+ $('photoTitle').onclick=()=>cameraMenu(true);
  function updateButton(){
+  const shot=photoViews[place-photoStart];
+  $('photoBar').hidden=!shot;
+  if(place<0&&(location.hash.startsWith('#photo-')||location.hash==='#lamps'||(!flight.height&&location.hash==='#bridge')))history.replaceState(null,'',location.pathname+location.search);
+  if(shot){
+   $('photoCount').textContent=padPhoto(shot.number)+' / '+photoViews.length;
+   $('photoName').textContent=shot.label;
+   $('photoTitle').title=shot.clip?shot.clip+' · '+shot.time+' 秒，查看全部机位（C）':'查看全部实拍机位（C）'
+  }
   const active=path.length>0&&!paused;
   const action=active?'暂停漫步':paused?'继续漫步':'自动漫步';
   $('playHint').textContent=action;
@@ -593,6 +661,7 @@ async function start(webgl){
   rig.snap(yaw,pitch);clearRate();engine.discontinuity();updateButton();changed=true
  }
  function jump(i,onFoot=false){
+  if(i<photoStart&&(location.hash.startsWith('#photo-')||location.hash==='#lamps'||location.hash==='#bridge'))history.replaceState(null,'',location.pathname+location.search);
   flight.stop();eyeShift=0;
   resetKeys();place=max(0,i);i=place;walk=onFoot||!stations[i][1];
   if(lockMouse()&&!walk)document.exitPointerLock();
@@ -621,7 +690,7 @@ async function start(webgl){
     result=line.slice(1);
   }
   if(place>=westStart&&place<westStart+westViews.length)result=westCourse(nav,p,[x,z]);
-  if(place>=eastStart)result=eastCourse(nav,place-eastStart,p,[x,z]);
+  if(place>=eastStart&&place<photoStart)result=eastCourse(nav,place-eastStart,p,[x,z]);
   result??=nav.route(p,[x,z]);
   while(result.length&&hypot(result[0][0]-p[0],result[0][1]-p[1])<.045)result.shift();
   if(!result.length){hint(hypot(x-p[0],z-p[1])<.45?'已到达':'这里无法到达，请选择附近的步道',2100);return}
@@ -680,7 +749,7 @@ async function start(webgl){
  });
  $('full').onclick=full;
  function zoom(v){
-  if(walk){optics.fov=clamp(optics.fov+v*19,43,92);personalFov=optics.fov;controls[1]()}
+  if(walk){optics.fov=clamp(optics.fov+v*19,26,102);personalFov=optics.fov;controls[1]()}
   else if(atGym(place)){distance=clamp(distance*Math.exp(v),8.7,326);orbit(0,0)}
   else if(place===79){
    // Follow the face when inspecting it, then the whole silhouette.
@@ -770,9 +839,11 @@ async function start(webgl){
   if(film){
    e.preventDefault();if(!e.repeat)endStory();return
   }
-  if(e.target.tagName==='INPUT'&&e.target.type==='time'&&k!=='Escape'&&k!=='KeyL')return;
   if(k==='Escape'&&!$('calendar').hidden){closePanels();focusView();return}
   if(k==='Escape'&&!$('mapBox').hidden){mapToggle(false);return}
+  if(place>=photoStart&&(k==='BracketLeft'||k==='BracketRight')){
+   e.preventDefault();if(!e.repeat)stepPhoto(k==='BracketRight'?1:-1);return
+  }
   if(k==='KeyM'){e.preventDefault();if(!e.repeat){document.body.classList.remove('hide');mapToggle()}return}
   if(!$('mapBox').hidden)return;
   if(k==='KeyL'){e.preventDefault();if(!e.repeat)toggleSky();return}
@@ -864,7 +935,7 @@ async function start(webgl){
     }
     else if(guided)[yaw,pitch]=trailView(progress/Math.hypot(traverse[2]-traverse[0],traverse[3]-traverse[1]));
     else{
-     const look=place>=eastStart?eastGaze(path,p):null;
+     const look=place>=eastStart&&place<photoStart?eastGaze(path,p):null;
      const theta=(look?.[0]??atan2(dx,-dz))-yaw;
      // Bound the pan on the tight turn by the college. Leave free walking alone.
      const delta=atan2(sin(theta),cos(theta))*(1-Math.exp(-dt*(look?3.7:4.8)));
@@ -950,6 +1021,13 @@ async function start(webgl){
    const r=place===47?4/3:place===48?401/306:1.49;
    actualFov=clamp(360/Math.PI*Math.atan(Math.tan(FOV*Math.PI/360)*max(1,r/(innerWidth/innerHeight))),20,114)
   }
+  const reference=photoViews[place-photoStart];
+  if(walk&&reference){
+   // Never crop a portrait clip to fit a landscape window. The calibrated
+   // vertical angle is exact at the source aspect, then expand the short axis.
+   const scale=max(1,reference.aspect/cam.aspect);
+   actualFov=min(114,360/Math.PI*Math.atan(Math.tan(optics.fov*Math.PI/360)*scale))
+  }
   cam.fov=actualFov;
   Object.assign(engine.lens,optics);
   if(!$('mapBox').hidden&&performance.now()-mapTime>=50)drawMap()
@@ -965,7 +1043,9 @@ async function start(webgl){
   ['西门',[-480.98,122.1,.108]],['理学院',[-388.46,121.72,.179]],['食品学院',[-140.21,120.25,.141]],
   ['东南门',[-54.99,444.1,.057]],['一号公寓',[83.36,360.41,.292]],['百年校钟',[107.77,360.56,.055]],
   ['国际学院',[189.47,244.29,.292]],['体育馆南公交站',[-37.63,246.08,.041]],['图书馆',[0,1,.29]],['体育馆',[-37,185,.17]],['第三教学楼',[-135.89,-2.43,.21]],
-  ['工学院',[-54,-64,.24]],['三号公寓',[73,5.5,.28]]
+  ['工学院',[-54,-64,.24]],['三号公寓',[73,5.5,.28]],
+  ['信电学院',[-155.9,-145.48,.246]],['曾宪梓报告厅',[-138.7,-82.2,.31]],
+  ['水利实验室',[-84.59,-148.27,.121]]
  ]);
  function resizeMap(){
   // Keep lettering legible on phones without changing the map's aspect ratio.
@@ -1110,6 +1190,10 @@ async function start(webgl){
    rect(x+1.8,z+1.9,u+1.8,v+1.9,'#45554d3d');
    rect(x,z,u,v,['#ba8063','#ac5e49','#8b958e','#cfb288'][t])
   }
+  // A lighter span distinguishes the elevated bridge from both solid footprints.
+  const {west,east,z,depth}=bridge;
+  rect(west,z-depth/2,east,z+depth/2,'#c3a994');
+  for(const side of [-1,1])line([[west,z+side*depth/2],[east,z+side*depth/2]],'#785c49',.42);
   for(const [X,Z,w,d,k] of data.map)if(k!==4)rect(X-w/2,Z-d/2,X+w/2,Z+d/2,['#709167','#9cb589','#86bac9','#ae826b'][k]);
   for(const [x,z,w,h,r,c] of [[105.24,50.54,92.52,176.92,46.26,'#bf7765'],[115,60.3,73,157.4,36.5,'#80ab84']]){
    g.beginPath();g.roundRect(SX(x),SZ(z),SX(x+w)-SX(x),SZ(z+h)-SZ(z),[new DOMPoint((SX(x+w)-SX(x))/2,SZ(z+r)-SZ(z))]);g.fillStyle=c;g.fill()
@@ -1195,16 +1279,37 @@ async function start(webgl){
   stamp=now
  }
  function fromAlbum(){
+  if(location.hash==='#lamps'){
+   jump(41);
+   p=nav.spawn(-67.13,-3.847);groundY=nav.height(...p);
+   yaw=Math.atan2(-21.87,11.635);pitch=.011;
+   rig.snap(yaw,pitch);history.replaceState(null,'','#lamps');
+   if(!search.has('light'))webgl?lighting(6):lighting(-1,[3,1018,3]);
+   return true
+  }
+  if(location.hash==='#bridge'){
+   // Match the overhead field check at 20 m AGL, looking south-west.
+   jump(photoStart+19);
+   p=[-157.78,-146.14];flight.start(p,20);place=-1;
+   yaw=atan2((bridge.west+bridge.east)*.5-p[0],p[1]-bridge.z);pitch=-.372;optics.fov=49;controls[1]();
+   rig.snap(yaw,pitch);showAltitude();updateButton();
+   if(!search.has('light'))webgl?lighting(6):lighting(-1,[3,1077,3]);
+   return true
+  }
+  const photo=Number(location.hash.match(/^#photo-(\d{1,2})$/)?.[1]);
+  if(photoViews[photo-1]){selectPhoto(photo-1);return true}
   const id=Number(location.hash.slice(1));
   if(!Number.isInteger(id)||id<1||id>stations.length)return false;
-  jump(id-1);return true
+  if(id>photoStart)selectPhoto(id-photoStart-1);else jump(id-1);
+  return true
  }
  // Explicit photo links keep their exact orbit framing.
  if(!fromAlbum())jump(homeStation,true);
  lookHint();
  if(search.has('light'))lighting(Number.isInteger(startLight)&&startLight>=0&&startLight<modes.length?startLight:0);
- else if(webgl)lighting(glPreset);
- else lighting(-1,homeSky);
+ else if(place<photoStart&&location.hash!=='#bridge'&&location.hash!=='#lamps'){
+  if(webgl)lighting(glPreset);else lighting(-1,homeSky)
+ }
  addEventListener('hashchange',()=>{if(!fromAlbum())jump(homeStation,true)});
  let lastAir=0,adaptUntil=0,film=null,shot=-1;
  function drawStory(seconds,dt,still=0){
@@ -1260,9 +1365,14 @@ async function start(webgl){
   }
   requestAnimationFrame(loop)
  }
+ $('status').textContent='正在编译着色器与绘制首帧';
+ await next();await next();
  position();engine.render(.033,walk,true);await engine.ready?.();prev=performance.now();requestAnimationFrame(loop);
- $('loader').style.opacity=0;setTimeout(()=>{$('loader').hidden=true},440);
+ $('loader').style.opacity=0;setTimeout(()=>{
+  $('loader').hidden=true;
+  if(starter)loadDetails()
+ },440);
  view.addEventListener('gpucontextlost',e=>{e.preventDefault();fail(Error('图形设备已断开，恢复后请重新加载页面。'))});
  /* DEV */
 }
-export function boot(webgl=false){requestAnimationFrame(()=>{start(webgl).catch(fail)})}
+export function boot(webgl=false,starter){requestAnimationFrame(()=>{start(webgl,starter).catch(fail)})}

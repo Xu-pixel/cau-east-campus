@@ -1,6 +1,6 @@
-// Run with node --test scripts/west-walk.test.mjs. Test the same geometry,
+// Run with bun test scripts/west-walk.test.mjs. Test the same geometry,
 // surfaces and collision routines that are used by the campus viewer.
-import test from 'node:test';
+import {test} from 'bun:test';
 import assert from 'node:assert/strict';
 import {build} from '../grade/site.mjs';
 import {navigation} from '../grade/nav.mjs';
@@ -99,12 +99,7 @@ test('viewpoints, map arrivals and both forecourts stay accessible',()=>{
  assert(!nav.open(-372.66,126.61))
 });
 
-test('parked cars keep metric lengths across changes in survey scale',()=>{
+test('west parking bays have no invisible vehicle collisions',()=>{
  const bays=data.obstacles.filter(([l,n,r,b])=>l< -225&&l> -346&&n>118&&n<120&&b>119&&r-l>3);
- assert(bays.length>=7);
- for(const [l,n,r,b] of bays){
-  assert(r-l>4.5&&r-l<4.8,'car length '+(r-l));
-  assert(b-n>1.81&&b-n<2.06,'car width '+(b-n));
-  assert(!nav.open((l+r)/2,(b+n)/2))
- }
+ assert.equal(bays.length,0);
 });

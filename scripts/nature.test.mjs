@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import {test} from 'bun:test';
 import {shootIndex,twigTemplate} from '../seasons/leaf-template.mjs';
 import {curbSnow} from '../seasons/drifts.mjs';
 

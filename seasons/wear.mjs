@@ -2,10 +2,11 @@
 // stay reserved for ambient shadow and lighting. We can share the same GPU
 // binding for shelter and traffic without giving up a material texture.
 import {altitude} from '../grade/relief.mjs';
+import {bridge,entranceRamp,hall} from '../grade/hallPlan.mjs';
 const {min,max,floor,ceil,abs,round,sin,cos,hypot}=Math;
 const clip=(x,lo,hi)=>max(lo,min(hi,x));
-const px=x=>566+(clip(x,-184,212)+184)*7+(x-clip(x,-184,212))*1.41;
-const py=z=>1070+(clip(z,-164,254)+164)*6.44+(z-clip(z,-164,254))*1.415;
+const px=x=>(566+(clip(x,-184,212)+184)*7+(x-clip(x,-184,212))*1.41)*.5;
+const py=z=>(1070+(clip(z,-164,254)+164)*6.44+(z-clip(z,-164,254))*1.415)*.5;
 const X=i=>-184+(clip(i,566,3338)-566)/7+(i-clip(i,566,3338))/1.41;
 const Z=i=>-164+(clip(i,1070,3761.92)-1070)/6.44+(i-clip(i,1070,3761.92))/1.415;
 export const debrisID=63;
@@ -40,8 +41,8 @@ export function useFields(){
   }
  }
  function bake(data,rgba,w,h){
-  if(w!==3584||h!==4096)throw Error('Unexpected ground atlas size');
-  const xs=Float32Array.from({length:w},(_,i)=>X(i+.5)),zs=Float32Array.from({length:h},(_,i)=>Z(i+.5));
+  if(w!==1792||h!==2048)throw Error('Unexpected ground atlas size');
+  const xs=Float32Array.from({length:w},(_,i)=>X(2*i+1)),zs=Float32Array.from({length:h},(_,i)=>Z(2*i+1));
   for(let i=3;i<rgba.length;i+=4)rgba[i]=0;
   // First rows, otherwise unused by the material masks. The shader needs
   // a relative height above grade even along the sloped northern streets.
@@ -52,7 +53,7 @@ export function useFields(){
   function line(x,z,X,Z,radius,weight,channel=2,drift=0){
    const a=X-x,b=Z-z,inv=1/max(.000001,a*a+b*b);
    const coarse=x< -184||x>212||z< -164||z>254;
-   const r=max(coarse?.67:.158,radius),v=r+abs(drift);
+   const r=max(coarse?1.18:.29,radius),v=r+abs(drift);
    const i0=max(0,floor(px(min(x,X)-v))),i1=min(w-1,ceil(px(max(x,X)+v)));
    const j0=max(159,floor(py(min(z,Z)-v))),j1=min(h-1,ceil(py(max(z,Z)+v)));
    for(let j=j0;j<=j1;j++){
@@ -74,9 +75,15 @@ export function useFields(){
    const a=x-.5*l,b=x+.5*l,m=z-.5*d,n=z+.5*d;
    line(a,m,b,m,r,f);line(b,m,b,n,r,f);line(b,n,a,n,r,f);line(a,n,a,m,r,f)
   }
-  for(const edge of edges){line(...edge,.6,.62);line(...edge,.23,.98)}
+  // A thin contact seam and a wider, weaker fan for splash and grit.
+  // Keeping the profiles separate avoids a continuous bright snow stripe.
+  for(const edge of edges){line(...edge,.83,.535);line(...edge,.245,.98)}
   for(const edge of channels)line(...edge,.43,.91);
-  for(const [x,z] of inlets)line(x,z,x,z,.79,.97);
+  // Runoff washes the casting clear, with residue further out.
+  for(const [x,z] of inlets){
+   line(x,z,x,z,.96,.47);
+   line(x,z,x,z,.74,.98,3)
+  }
   for(const [x,z,l,d,k] of data.map)rim(x,z,l,d,k===1?.51:.33,k===1?.92:.78);
   for(const [x,z,l,d,feather,s] of data.ao){
    if(s<.19||l>d*500||min(l,d)<.04)continue;
@@ -100,10 +107,27 @@ export function useFields(){
      const shift=width<4.95?0:side*width*.25;
      for(let tire of [-.765,.765]){
       const t=shift+tire;
-      line(x+dx*t,z+dz*t,u+dx*t,v+dz*t,.81,.69,3,.14);
-      line(x+dx*t,z+dz*t,u+dx*t,v+dz*t,.43,.96,3,.14)
+      line(x+dx*t,z+dz*t,u+dx*t,v+dz*t,.76,.61,3,.14);
+      line(x+dx*t,z+dz*t,u+dx*t,v+dz*t,.34,.98,3,.14)
      }
     }
+   }
+  }
+  // Walks around the lecture hall and the accessible ramp use site metres.
+  line(-161.31,-167.8,-161.31,-109.5,1.35,.71,3,.13);
+  line(-166.89,-147.25,-158.9,-147.25,2.16,.73,3);
+  const ramp=(entranceRamp.west+entranceRamp.east)*.5;
+  line(ramp,entranceRamp.north,ramp,entranceRamp.south+.7,.66,.79,3);
+  line(hall.west-1.1,hall.north-3.5,hall.west-1.1,hall.south,1.13,.65,3,.09);
+  // The overhead walkway shelters the kerbs. Its footprint is independent
+  // of the running direction of the road, and feathered against wind drift.
+  const north=bridge.z-bridge.depth/2,south=bridge.z+bridge.depth/2;
+  for(let j=floor(py(north));j<=ceil(py(south));j++){
+   const dz=min(zs[j]-north,south-zs[j]);
+   for(let i=floor(px(bridge.west));i<=ceil(px(bridge.east));i++){
+    const shade=clip(min(dz,xs[i]-bridge.west,bridge.east-xs[i])/.93,0,1);
+    const p=4*(j*w+i)+2;
+    rgba[p]=round(rgba[p]*(1-.86*shade))
    }
   }
   // Walking corridors between the existing library, dormitory and main

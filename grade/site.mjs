@@ -10,7 +10,7 @@ import {southCampus} from './south.mjs';
 import {westCorner} from './west.mjs';
 import {streetDetail} from './streetDetail.mjs';
 import {dorm} from './dorm.mjs';
-import {winterFleet} from './life.mjs';
+import {libraryPlanters} from './life.mjs';
 import {winterSite,plazaDetails} from './winterSite.mjs';
 import {engineering} from './engineering.mjs';
 import {garden} from './garden.mjs';
@@ -23,7 +23,9 @@ import {addProps} from './props.mjs';
 import {kerb} from './kerb.mjs';
 import {portal} from './portal.mjs';
 import {videoSite} from './videoSite.mjs';
-export const K={plain:0,stone:1,glass:2,frame:3,pave:4,strip:5,brick:6,hedge:7,grass:8,leaf:9,metal:10,light:11,window:12,water:13,road:14,spandrel:15,bark:16,city:17,slat:18,glow:19,wood:20,lit:21,lantern:22,tile:23,curtain:24,entry:25,inlay:26,tartan:27,turf:28,paint:29,flood:30,plaster:31,lobby:32,ac:33,wrap:34,plane:35,twig:36,straw:37,snow:38,dryleaf:39,perforated:40,wintercoat:41,worn:42,cedar:43,terrazzo:44,wire:45,fabric:46,gymNorth:47,gymGrille:48,gymSouth:49,blossom:50,gymClerestory:51,gymRoof:52,gymPearl:53,gymGraphite:54,gymDiffuser:55,gymBadge:56,gymEnd:57,gymReturn:58,rockPanel:59,resin:60,crashPad:61,gripBolt:62,needles:65,ginkgo:66,panel:67,wideJoint:68};
+export const K={plain:0,stone:1,glass:2,frame:3,pave:4,strip:5,brick:6,hedge:7,grass:8,leaf:9,metal:10,light:11,window:12,water:13,road:14,spandrel:15,bark:16,city:17,slat:18,glow:19,wood:20,lit:21,lantern:22,tile:23,curtain:24,entry:25,inlay:26,tartan:27,turf:28,paint:29,flood:30,plaster:31,lobby:32,ac:33,wrap:34,plane:35,twig:36,straw:37,snow:38,dryleaf:39,perforated:40,wintercoat:41,worn:42,cedar:43,terrazzo:44,wire:45,fabric:46,gymNorth:47,gymGrille:48,gymSouth:49,blossom:50,gymClerestory:51,gymRoof:52,gymPearl:53,gymGraphite:54,gymDiffuser:55,gymBadge:56,gymEnd:57,gymReturn:58,rockPanel:59,resin:60,crashPad:61,gripBolt:62,needles:65,ginkgo:66,panel:67,wideJoint:68,
+ ceramic:69,splitStone:70,blind:71,studio:72,fan:73,book:74,flagA:75,flagB:76,directory:77,slow:78,
+ zinc:79,thaw:80,boxleaf:81,granite:82,litter:83,trunk:84,grille:85,seal:86,emergency:87,riser:88,clay:89,tar:90,slabs:91,led:92,marble:93,perforation:94,glazing:95,steel:96,foyer:97,chain:98};
 export const bounds=[SX(-550),SX(373),SZ(-766),SZ(464)];
 const {PI,sin,cos,sqrt,max,min,abs,floor,round,ceil}=Math, TAU=2*PI;
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -33,9 +35,10 @@ const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
 const unit=p=>{let l=Math.hypot(...p)||1;return p.map(a=>a/l)};
 const mul=(a,b)=>[a[0]*b,a[1]*b,a[2]*b];
 const zN=[0,0,1],zS=[0,0,-1],xP=[1,0,0],xM=[-1,0,0],top=[0,1,0],btm=[0,-1,0];
+import {fieldWalk} from './fieldWalk.mjs';
 import {altitude} from './relief.mjs';
 import {installGrade} from './terrain.mjs';
-export function build({blender=false,emit=()=>{},webLOD=false,undraped=false,filteredJoints=false}={}){
+export function build({blender=false,emit=()=>{},undraped=false,filteredJoints=false}={}){
 // WebGPU can integrate the true panel joints over a pixel. The editable
 // meshes and legacy shaders still need physical gaps and solid tiles.
 const panelFaces=filteredJoints&&!blender;
@@ -75,7 +78,7 @@ function arenaBand(c,rows,cols,at){
  }
 }
 function group(n,s=true){flush();name=n;shadow=s}
-function face(c,k,a,b,d,e=null,n=null){
+function face(c,k,a,b,d,e=null,n=null,other=null){
  if(terrain&&a[1]<=.081&&a[1]>=-.255&&!name.startsWith('29 地形')&&terrain.reserve(name,c,k,a,b,d,e))return;
  let i=P.length/3;P.push(...a,...b,...d);if(e)P.push(...e);
  Q.push(e?4:3);if(blender){C.push(k);return}
@@ -83,6 +86,9 @@ function face(c,k,a,b,d,e=null,n=null){
  let x=round(n[0]*127),y=round(n[1]*127),z=round(n[2]*127),r=c>>16,g=(c>>8)&255,v=c&255;
  N.push(x,y,z,x,y,z,x,y,z);C.push(r,g,v,k,r,g,v,k,r,g,v,k);UV.push(0,0,255,0,255,255);I.push(i,i+1,i+2);
  if(e){N.push(x,y,z);C.push(r,g,v,k);UV.push(0,255);I.push(i,i+2,i+3)}
+ // The outer two vertices of a round shaft share the next meridian's
+ // normal. End caps and mechanical joints keep their hard edges.
+ if(other)for(let j=0;j<3;j++)N[3*i+3+j]=N[3*i+6+j]=round(other[j]*127);
  if(P.length>450000)flush()
 }
 // All box heights start at y. Faces use a consistent outward winding.
@@ -100,8 +106,18 @@ function rib(c,k,x,w,y,z,Y,Z,d){ // sloping soffit, back and reveals
 }
 function tube(c,k,a,b,r,r2=r,n=7,cap=true,draw=face){
  let ax=unit(sub(b,a)),u=unit(cross(ax,abs(ax[1])<.9?top:zN)),v=cross(ax,u),p,q,pp,qq;
- for(let i=0;i<=n;i++){let t=TAU*i/n,dir=add(mul(u,cos(t)),mul(v,sin(t)));p=add(a,mul(dir,r));q=add(b,mul(dir,r2));
- if(i){draw(c,k,pp,p,q,qq);if(cap){draw(c,k,a,p,pp);draw(c,k,b,qq,q)}}pp=p;qq=q}
+ const roundShaft=k===metal&&n>=10,tilt=roundShaft?mul(ax,(r-r2)/max(.0001,Math.hypot(...sub(b,a)))):null;
+ let prev=null;
+ for(let i=0;i<=n;i++){
+  const t=TAU*i/n,dir=add(mul(u,cos(t)),mul(v,sin(t)));
+  p=add(a,mul(dir,r));q=add(b,mul(dir,r2));
+  const normal=tilt?unit(add(dir,tilt)):null;
+  if(i){
+   draw(c,k,pp,p,q,qq,prev,normal);
+   if(cap){draw(c,k,a,p,pp);draw(c,k,b,qq,q)}
+  }
+  pp=p;qq=q;prev=normal
+ }
 }
 function post(c,k,x,y,z,r,h,n=10,r2=r){tube(c,k,[x,y,z],[x,y+h,z],r,r2,n)}
 function hoop(c,k,x,y,z,r,s,axis='z',n=24){
@@ -226,6 +242,13 @@ for(let i=0;i<bars.length;i++){
  if(foot)fold(gx,g,foot,foot===18.3?10.38:foot===14.25?6.55:2.97,glass,crystal);
 }
 // Keep the rest of the site's procedural landscaping independent of the entrance.
+group('02 南立面/西端馆徽与竖排馆名');
+front(0xd6c9b0,K.seal,-26.51,32.298,F+.038,2.81,2.76);
+for(const [i,glyph] of Array.from('图书馆').entries()){
+ const y=27.74-4.857*i;
+ sign(glyph,-26.514,y-.037,F+.043,2.085,2.311,'s','#987f6b','serif');
+ sign(glyph,-26.55,y,F+.096,2.086,2.31,'s','#392e29','serif')
+}
 group('04 南门/侧墙与折板收边');
 for(let [x,a,b,A,B] of [[3.2,18.3,10.38,14.25,6.55],[6.93,14.25,6.55,8.6,2.97]]){
  const left=[x,b,F-5.7],right=[x,a,F],tip=[x,A,F],heel=[x,B,F-5.7];
@@ -404,10 +427,10 @@ function tree(x,z,h,r=h*.34,style=0){
  if(!customPlanting && ((x< -57.95&&x> -206&&z>-8.05&&z<99.5)||(x< -58.4&&x>-61.15&&z> -13.8&&z<=-8.05)))return;
  plants.push([x,z,h,r,style]);if(x>-68&&x<69&&z>-150&&z<153)block(x,z,.36,.36,1.12,.72)
 }
-function planter(x,z,w,d,h=.52,border=false){
+function planter(x,z,w,d,h=.52,border=false,extent=d){
  const c=pick([0x6d8537,0x748942,0x5e7833,0x789044,0x556c32]);
  box(border?0x995636:tone(c,.75),border?wood:hedge,x,.025,z,w,h*.68,d);box(c,hedge,x,h*.63,z,w-.055,h*.39,d-.04);
- let n=ceil(max(w,d)/.42);
+ let n=ceil(max(w,extent)/.42);
  for(let j=0;j<n;j++){
  let t=(j+.5)/n-.5;
  box(tone(c,R(.92,1.12)),hedge,x+(w>d?t*w:0),h*.87,z+(d>=w?t*d:0),w>d?w/n+.019:w*R(.95,1.01),h*R(.13,.19),w>d?d*R(.95,1.04):d/n+.018)
@@ -425,10 +448,18 @@ function bench(x,z,len=3.9,along=true){
  block(x,z,along?len:.7,along?.7:len,.76);halo(x,z,along?len+1:1.51,along?1.51:len+1,.56)
 }
 function screen(x,z,len=8.5){
- box(0x604232,wood,x,.04,z,.23,1.32,len);box(0xffd49c,light,x,1.21,z,.43,.076,len+.04);
- for(let j=0;j<len/.225;j++)box(0x9d6442,wood,x,.028,z-len/2+j*.225,.395,1.39,.117);
- snowSupports.push([x,z,.395,len,1.418,'screen']);
- block(x,z,.41,len,.67);halo(x,z,1.73,len+.7,.43)
+ // Rolled corten sheet with a turned foot. Lettering faces the east approach.
+ const h=1.004,start=z-len/2;
+ box(0x583829,metal,x,.04,z,.172,h,len);
+ for(let i=0;i<3;i++){
+  const l=start+len*i/3,r=l+len/3-.012;
+  face(0x7e4736,K.book,[x+.093,.148,r],[x+.093,.148,l],[x+.093,h+.029,l],[x+.093,h+.029,r]);
+  box(0x744533,metal,x,.971,(l+r)/2,.193,.083,r-l);
+  face(0x663d2e,metal,[x+.166,.04,r],[x+.166,.04,l],[x+.094,.155,l],[x+.094,.155,r]);
+  box(0x634333,metal,x+.109,.028,(l+r)/2,.151,.044,r-l)
+ }
+ snowSupports.push([x,z,.19,len,1.054,'screen']);
+ block(x,z,.34,len,.67);halo(x,z,1.73,len+.7,.43)
 }
 group('08 景观/中轴花箱与西街口');
 plazaDetails({box,flat,face,front,post,tube,hoop,block,halo,tone,group,R,rnd,map,K,blender});
@@ -459,8 +490,20 @@ for(let x of [-40.2,-35.5,-30.6,14.77,20.45,27.4,35.37,43.08,49.5,55.51]){
  if((x===27.4||x===35.37)&&z===23.66)continue;
  if(x===-30.6&&z===37.1)continue;
  let X=x+R(-.54,.54),w=x<0?2.81:R(2.63,3.97);
+ // Leave a straight walk between the book garden and the roadside tree line.
+ const extent=d;
+ if(z===37.1){
+  // Keep the original foundation registered with the road mesh. The last
+  // strip of each bed now carries paving rather than raised ground cover.
+  box(0xb7b4a5,stone,X,.022,z,w,.013,d);
+  d=8.67;
+  z-=(extent-d)/2
+ }
  lawn(X,z,w,d);
- if(rnd()>.21)planter(X-w*.21,z,1.03,d-R(.39,2.56),.48);
+ if(rnd()>.21){
+  const inset=R(.39,2.56);
+  planter(X-w*.21,z,1.03,d-inset,.48,false,extent-inset)
+ }
  tree(X+.51,z+R(-1.22,1.22),R(7.32,10.52),R(1.79,2.66),x===14.77||x<0||z===10.96?1:0);
  if(rnd()>.61&&x>0)bench(X+w/2+.37,z,4.54,false);
  }}
@@ -487,21 +530,36 @@ for(let s of [-1,1])for(let j=0;j<5;j++){
 }
 for(let z=-129;z<144;z+=8.2){
  if(abs(z)<7||abs(z-47)<6)continue;
- tree(-59.96,z,R(6.6,9.81));if(z>53)tree(-41.12,z,R(7.2,9.81))
+ tree(-59.96,z,R(6.6,9.81));if(z>53){
+  const h=R(7.2,9.81);
+  if(z>126)tree(-41.12,z,h)
+ }
 }
 for(let x=-158;x<-62;x+=7.37)for(let z of [-6.8,7.3])tree(x,z,R(8.3,13.32),R(2.45,4.8));
-for(let x=-37.2;x<62;x+=8.94)tree(x,53.85,R(6.5,9.47),R(1.97,2.7));
+for(let x=-37.2;x<62;x+=8.94){
+ const h=R(6.5,9.47),r=R(1.97,2.7);
+ if(x<50)tree(x,53.85,h,r)
+}
 for(let x=3;x<57;x+=6.8)tree(x,-147.75,R(7.8,11.5));
 function lamp(x,z,h=6,arm=.95){
- post(rail,metal,x,0,z,.144,.54,9);post(0x81847f,metal,x,.52,z,.078,h-.55,8,.052);
+ post(rail,metal,x,0,z,.144,.54,9);post(0x81847f,metal,x,.52,z,.078,h-.55,18,.052);
  tube(rail,metal,[x,h-.18,z],[x+arm,h+.17,z],.056,.045);
  box(rail,metal,x+arm,h+.1,z,.76,.137,.28);box(0xffebbd,lantern,x+arm,h+.07,z,.69,.056,.261);
- block(x,z,.24,.24,.59);halo(x+arm,z,6.98,6.7,.5);info.push([x+arm,h+.05,z,1.17])
+ block(x,z,.24,.24,.59);info.push([x+arm,h+.05,z,1.06,arm>0?1:2])
 }
 group('09 小品/路灯与导视牌');
-for(let z=-126;z<141;z+=18.5)if(abs(z)>6&&abs(z-47)>5){lamp(-42.6,z,6.62,-1.25);lamp(58.26,z,6.56,1.11)}
+for(let z=-126;z<141;z+=18.5)if(abs(z)>6&&abs(z-47)>5){if(z<53||z>126)lamp(-42.6,z,6.62,-1.25);lamp(58.26,z,6.56,1.11)}
 // The planted verge and streetlights on the westward arm are constructed together in teaching.mjs.
-for(let x=-34.8;x<58;x+=18.76)lamp(x,42.3,5.99,.21);
+for(let x=-34.8;x<58;x+=18.76){
+ lamp(x,42.3,5.99,.21);
+ for(const s of [-1,1]){
+  const Z=42.3+s*.339;
+  box(0x9c342b,frame,x,2.275,Z,.066,1.59,.513);
+  face(0xae543f,s>0?K.flagA:K.flagB,[x+.037,2.28,Z+.256],[x+.037,2.28,Z-.256],[x+.037,3.86,Z-.256],[x+.037,3.86,Z+.256]);
+  face(0xae543f,s>0?K.flagB:K.flagA,[x-.037,2.28,Z-.256],[x-.037,2.28,Z+.256],[x-.037,3.86,Z+.256],[x-.037,3.86,Z-.256]);
+  for(const h of [2.26,3.876])box(0x8d8580,metal,x,h,Z,.054,.033,.706)
+ }
+}
 // Short path lights sit within the planted corners, off the north/south shortcuts.
 for(const [x,z] of [
  [-30.21,-11.42],[15.4,-11.98],[35.37,-11.25],[51.62,-11.87],
@@ -542,18 +600,19 @@ seed=2305147485;
 for(let j=0;j<12;j++){tree(GX-4.7,GZ+3.92+j*7.4,R(5.1,6.18),1.97);tree(GX+4.2+j*5.14,GZ-4.1,5.42,1.78)}
 
 cityDetail({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R,rnd,K,info,blender});
-seed=7748509;
-const fleet=addProps({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R,rnd,K,info,blender});
-const seedBeforeVideo=seed;
-videoSite({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R,rnd,K,info,blender,map,plants,...fleet});
+const furniture=addProps({box,flat,block,group,K});
+// Preserve the planting stream independently of parking occupancy.
+const seedBeforeVideo=37126288;
+seed=seedBeforeVideo;
+videoSite({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R,rnd,K,info,blender,map,plants,...furniture});
 seed=seedBeforeVideo;
 // Ground luminaires stay in their original beds when a planting is removed.
 const emptyBeds=[];
-const sharedApi={snowSupports,vacantBed:()=>emptyBeds.push(plants.length),planting:v=>customPlanting=v,engineeringFootprint,box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R,rnd,K,info,blender,map,plants,...fleet,lawn,bench,planter};
+const sharedApi={snowSupports,vacantBed:()=>emptyBeds.push(plants.length),planting:v=>customPlanting=v,engineeringFootprint,box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R,rnd,K,info,blender,map,plants,...furniture,lawn,bench,planter};
 seed=204915;
 winterSite(sharedApi);
 seed=seedBeforeVideo;
-// Keep entrance collisions, lights, trees, shelters, bikes and the map on
+// Keep entrance collisions, lights, trees, shelters and the map on
 // the same grid as the building, including the two small service wings.
 function courtSpan(){
  const rows=[obstacles,ao,lights,signs,info,map,snowSupports],counts=rows.map(a=>a.length),n=plants.length;
@@ -568,8 +627,7 @@ const closeDorm=courtSpan();
 dorm(sharedApi);closeDorm();
 eastCourt(sharedApi);
 climbing(sharedApi);
-seed=55132;
-winterFleet({...sharedApi,courtSpan,webLOD:webLOD&&!blender});
+libraryPlanters(sharedApi);
 seed=172971;
 streetDetail(sharedApi);
 seed=50712;
@@ -577,6 +635,7 @@ const layout=grounds(sharedApi);
 westCorner(sharedApi,layout);
 garden({face,group,tone,K,blender,map,plants,emit});
 kerb({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R,rnd,K,info,blender,map,plants});
+fieldWalk(sharedApi,layout);
 portal({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R,rnd,K,info,blender,map,plants});
 // Append these trees last so existing plant slots, props and seeds stay fixed.
 const beforeSouth=seed;seed=20241016;

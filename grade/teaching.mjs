@@ -1,6 +1,7 @@
 // 三教与南翼。以现状图上的屋角、院界、图书馆和工学院为基准。
 // 此文件用已拟合的场地米制坐标，窗格、檐口与铺地共用相同尺度。
 // 斜角照片中看不到的西半部窗数和屋顶设备按可见的标准跨估计。
+import {northEntrance} from './northEntrance.mjs';
 import {DX,DZ,SX,SZ} from './survey.mjs';
 
 function measured(api,plan){
@@ -123,11 +124,17 @@ export function teaching(api,plan){
    for(const dy of [.36,.77])tube(alu,metal,[x0,h+dy,z0],[x1,h+dy,z1],.023,.023,5,false)
  }
  g('北翼主楼与开间');
- mass(-211.42,12.55,-99.2,37.56,22.79,red);
- row(wall('n',12.55,-211.42,-99.2),24,6,3.694,{top:.747,band:true,columns:4,ac:3});
+ mass(-211.42,12.55,-161.4,37.56,22.79,red);
+ mass(-161.4,16.5,-119.91,37.56,22.79,red);
+ mass(-119.91,12.55,-99.2,37.56,22.79,red);
+ for(const [l,r,n] of [[-211.42,-161.4,11],[-119.91,-99.2,5]]){
+  row(wall('n',12.55,l,r),n,6,3.694,{top:.747,band:true,columns:4,ac:3});
+ }
+ northEntrance(api,measured(api,plan),wall);
+ g('北翼主楼与开间');
  row(wall('s',37.56,-211.42,-99.2),24,6,3.694,{top:.805,ac:2,simple:true});
  row(wall('w',-211.42,12.55,37.56),6,6,3.69,{top:.67,band:true,simple:true});
- for(const [l,r] of [[-211.42,-189.64],[-180.81,-169.2],[-161.4,-119.91],[-111.46,-99.2]]){
+ for(const [l,r] of [[-211.42,-189.64],[-180.81,-169.2],[-111.46,-99.2]]){
    const f=wall('n',11.12,l,r);
    mass(l,11.12,r,12.55,22.87,terr);
    row(f,Math.max(2,Math.round((r-l)/4.5)),6,3.69,{top:.788,ac:3,band:true,columns:4})
@@ -260,7 +267,6 @@ export function teaching(api,plan){
   block(x,z,onX?1.26:end-start,onX?end-start:1.26,.827);
   const [a,,b]=f.pt(m,0,2.44);halo(a,b,8,6,1.27)
  };
- foyer('n',11.12,-143.82,-136.56,'第三教学楼');
  foyer('e',-126.75,46.08,53.69,'第三教学楼');
  foyer('w',-152.58,46.08,53.69,'第三教学楼');
  foyer('s',81.86,-143.82,-136.56,'食品学院');
@@ -297,16 +303,42 @@ function landscape(api,plan){
    if(DX(x)<=-68)block(x,z,.366,.366,1.07,.62)
  }
  function lamp(x,z,dir,h=5.06,s=.96){
-   const post=(col,y,r,h,r2=r)=>tube(col,metal,[x,y,z],[x,y+h,z],r,r2,8);
-   post(iron,-.082,.152,.435,.099);post(0x83898a,.326,.074,h-.42,.052);
-   const arm=dir<0?-1:1;
-   tube(0x949692,metal,[x,h-.28,z],[x,h+.046,z+arm*.51],.055,.044,7);
-   tube(0x949692,metal,[x,h+.046,z+arm*.51],[x,h+.108,z+arm*.91],.044,.039,7);
-   box(iron,metal,x,h+.045,z+arm*1.02,.348,.132,.681);
-   box(0xffd6a4,lantern,x,h+.015,z+arm*1.02,.273,.048,.574);
-   halo(x,z+arm*1.24,10.51,9.25,s);
-   info.push([...at([x,h-.018,z+arm*1.021]),.94]);
-   block(x,z,.247,.247,.49)
+   const m=0x69747b,gasket=0x353d42,finish=0x929896;
+   const shaft=(col,base,rise,r,t=r,n=20)=>tube(col,metal,[x,base,z],[x,base+rise,z],r,t,n);
+   const side=dir<0?-1:1;
+   // Tapered galvanised pole with an inspection hatch on the pavement
+   // side. Rings are seated on the flange, with a gap below the upper cap.
+   shaft(0x6b7170,-.099,.262,.182,.169,12);
+   shaft(gasket,.162,.018,.161);
+   shaft(m,.18,.026,.158,.153);
+   for(const u of [-1,1])for(const v of [-1,1]){
+    const a=x+u*.087,b=z+v*.087;
+    tube(iron,metal,[a,.205,b],[a,.232,b],.018,.017,6);
+    tube(0x858886,metal,[a,.232,b],[a,.243,b],.009,.009,8)
+   }
+   shaft(0x7a8283,.204,.35,.093,.082);
+   shaft(iron,.554,.012,.084);
+   shaft(m,.566,.036,.085,.072);
+   shaft(finish,.602,h-.683,.074,.048,32);
+   shaft(m,h-.081,.045,.052,.05);
+   shaft(0x41484b,h-.036,.013,.05,.044);
+   box(gasket,metal,x,.83,z-side*.069,.071,.249,.009);
+   box(0x777f7e,metal,x,.837,z-side*.075,.063,.235,.005);
+   for(const y of [.855,1.054])tube(iron,metal,[x,y,z-side*.077],[x,y,z-side*.081],.005,.005,7);
+   // Cast elbow, lower stay, a ribbed housing and two recessed light modules.
+   const pt=(a,y)=>[x,h+y,z+side*a];
+   tube(m,metal,pt(0,-.32),pt(.53,.019),.053,.044,12);
+   tube(m,metal,pt(.505,.011),pt(.895,.072),.045,.039,12);
+   tube(m,metal,pt(.008,-.585),pt(.53,.012),.019,.017,9);
+   shaft(iron,h-.598,.045,.057);
+   const head=(col,k,a,y,w,H,d)=>box(col,k,...pt(a,y),w,H,d);
+   head(0x2d363d,metal,1.075,.028,.331,.084,.718);
+   head(0x606c71,metal,1.083,.11,.299,.023,.642);
+   for(let i=0;i<8;i++)head(iron,metal,.876+i*.06,.133,.245,.021,.019);
+   head(0x172129,metal,1.112,.017,.309,.012,.588);
+   for(let i=0;i<2;i++)head(0xd5dcd8,lantern,.975+i*.274,.013,.257,.011,.251);
+   info.push([...at(pt(1.112,-.007)),.79+.13*s,side===1?3:4]);
+   block(x,z,.294,.294,.49)
  }
  function seat(x,z,w){
    box(0x8c8a83,stone,x,-.027,z,w-.18,.387,.452);
@@ -352,25 +384,33 @@ function landscape(api,plan){
  const south=[[-77.38,18.93,5.824],[-88.36,17.84,5.61],[-99.77,16.83,5.215],[-108.02,17.32,5.131],[-119.84,16.1,4.54],[-130.26,15.92,4.35],[-150,16.32,4.688],[-161.68,15.94,4.67],[-171.41,14.11,4.22],[-183.58,14.5,4.6],[-196.22,15.47,4.44],[-206.24,14.86,4.27]];
  for(const [j,[x,h,r]] of south.entries()){
    const z=4.591+hash(x,h)*.136;
+   const verge=x< -119&&x> -165;
    bed(x-3.6,3.566,x+3.802,5.663);
    // The first bed at the plaza is low planting only, in every season.
    if(j===0)api.vacantBed();
+   else if(verge)plant(x,z,8.6,r*.48,1);
    else plant(x,z,h,r,j<3?3:0);
+   if(x< -119&&x> -165)continue;
    for(let s of [-1,1])shrub(x+s*2.186,z,2.609,1.46,.36,0x517033);
 
+ }
+ for(const x of [-154.84,-145,-136.3,-126.12]){
+  bed(x-.864,3.58,x+.856,5.692);
+  plant(x,4.646,7.49+hash(x,4)*1.51,1.681,1)
  }
  for(let j=0;j<14;j++){
    const x=-70.85-10.371*j;
    if((x< -152.05&&x> -162.97)||(x< -104&&x> -116))continue;
    let z=-5.273;
    bed(x-2.038,z-.986,x+2.038,z+1.023);
+   if(j===7){plant(-157.39,-4.832,14.96,4.34);continue}
    plant(x,z,10.38+3.168*hash(x,z),3.27+.714*hash(z,x),j%4===3?1:0)
  }
  for(let j=0;j<10;j++){
    const x=-68.62-15.18*j;
    // The fifth interval lands on a junction flare. Set it back on the verge.
-   if(j!==6)lamp(j===5?x+1.14:x,-4.37,1,5.77,1.45);
-   if(j!==5)lamp(x-3.55,3.714,-1,5.421,1.032)
+   if(j!==6)lamp(j===5?-151.96:x,j===5?-4.57:-4.37,1,j===5?4.742:5.77,1.45);
+   if(j!==5)lamp(j===6?-167.07:x-3.55,j===6?4.399:3.714,-1,5.421,1.032)
  }
  for(let j=0;j<4;j++){
    let x=-73.54-j*11.863;

@@ -8,27 +8,35 @@ import {curbSnow} from './drifts.mjs';
 import {canopy,sway} from './canopy.mjs';
 import {undergrowth,boxwood} from './planting.mjs';
 import {presets,skyRig} from './daylight.mjs';
+import {fieldTexture} from './field.mjs';
 import {resources} from './resources.ts';
 import {build,K} from '../grade/site.mjs';
 import {campusMeshes,viewFilter} from '../grade/visibility.mjs';
 import {winterPlantTexture} from '../grade/winterBotany.mjs';
 import {leafTexture} from '../grade/trees.mjs';
-import {makeSurfaceTexture} from '../grade/surface.mjs';
+import {materialBank} from './materials.mjs';
+import {makeSurfaceTexture,barkTexture} from '../grade/surface.mjs';
 import {occlusionMap,textSigns} from './maps.mjs';
+import {bakedLight,unpack} from './bakedLight.mjs';
+import horizon from './horizon.wgsl';
+import lampSource from './lamps.wgsl';
 import radiance from './lighting.wgsl';
 import skySource from './atmosphere.wgsl';
+import finishes from './finishes.wgsl';
 import weathering from './wear.wgsl';
 import {useFields,fallenLeaves,roadInlets} from './wear.mjs';
 import {westShade} from './westShade.mjs';
-const lightingSource=radiance.replace('// @wear',weathering).replace('// @westShade',westShade(true));
+const lightingSource=radiance.replace('// @finishes',finishes).replace('// @wear',weathering).replace('// @lamps',lampSource).replace('// @horizon',horizon).replace('// @westShade',westShade(true));
 import {postChain} from './post.mjs';
 import {CampusCamera,reverseDepth,drawPerspective} from './depth.mjs';
 const {Fn,vec3,vec4,uniform,attribute,texture,uv,cameraPosition,positionWorld,normalLocal,select,mix,If,float,normalize,sampler,wgslFn}=N;
 const v=(...a)=>new T.Vector3(...a);
 const label=document.getElementById('status');
 const progress=async s=>{label.textContent=s;await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))};
-function hdr(bytes){
- const {width,height,data}=new HDRLoader().setDataType(T.HalfFloatType).parse(bytes.buffer);
+function hdr(bytes,preview=false){
+ const {width,height,data}=preview?
+  {width:256,height:128,data:new Uint16Array(unpack(bytes,256*128*8).buffer)}:
+  new HDRLoader().setDataType(T.HalfFloatType).parse(bytes.buffer);
  const src=new T.DataTexture(data,width,height,T.RGBAFormat,T.HalfFloatType);
  src.wrapS=T.RepeatWrapping;src.magFilter=T.LinearFilter;src.minFilter=T.LinearMipmapLinearFilter;src.generateMipmaps=true;src.needsUpdate=true;return src
 }
@@ -59,9 +67,9 @@ export function recommendedQuality(){
  // manual choices on resize or during a tour.
  return innerWidth*innerHeight*Math.max(devicePixelRatio,1.26)**2>3400000?'auto':'fine'
 }
-export async function init(canvas,quality='fine'){
+export async function init(canvas,quality='fine',starter,lightChange){
  if(!navigator.gpu)throw Error('这里没有可用的 WebGPU。请用开启图形加速的 Edge 或 Chrome 打开，或切换至 WebGL 流畅版。');
- const {grassColor,grassNormal,crackedFile,dayFile,duskFile}=await resources();
+ const {dayFile,duskFile}=starter?{dayFile:starter[17],duskFile:starter[18]}:await resources();
  const renderer=new T.WebGPURenderer({canvas,alpha:false,antialias:false,powerPreference:'high-performance',trackTimestamp:false});
  await renderer.init();
  if(!renderer.backend.isWebGPUBackend)throw Error('浏览器没有提供原生 WebGPU，请开启硬件加速或打开流畅版。');
@@ -75,18 +83,13 @@ export async function init(canvas,quality='fine'){
  renderer.setClearColor(0xffffff,1);renderer.outputColorSpace=T.SRGBColorSpace;
  const lens={lock:false,ev:0,grain:1},shared={px:uniform(new T.Vector2())};
  const sun=uniform(v()),key=uniform(v()),sky=uniform(v()),look=uniform(new T.Vector4()),season=uniform(0),climate=uniform(new T.Vector4()),exposure=uniform(1);
- const day=texture(hdr(dayFile)),dusk=texture(hdr(duskFile));
- await progress('正在载入 4K 草坪与绿篱');
- const [lawn,lawnN]=await Promise.all([grassColor,grassNormal].map(async payload=>{
-  const t=new T.Texture(await createImageBitmap(new Blob([payload],{type:'image/jpeg'})));
-  t.flipY=false;t.anisotropy=8;t.wrapS=t.wrapT=T.RepeatWrapping;t.needsUpdate=true;
-  return texture(t)
- }));
+ const day=texture(hdr(dayFile,!!starter)),dusk=texture(hdr(duskFile,!!starter));
+ await progress('正在准备校园材质');
+ const bank=await materialBank(T,starter);
+ const surfaces=texture(bank.surfaces),cracks=texture(bank.cracks);
  const shrub=texture(boxwood());
- const leaf=texture(leafTexture(T,false,2)),winter=texture(winterPlantTexture(T));
- const scan=new T.Texture(await createImageBitmap(new Blob([crackedFile],{type:'image/jpeg'})));
- scan.flipY=false;scan.wrapS=scan.wrapT=T.RepeatWrapping;scan.anisotropy=8;scan.needsUpdate=true;
- const asphalt=texture(scan);
+ const leaf=texture(leafTexture(T)),winter=texture(winterPlantTexture(T));
+ const markings=texture(fieldTexture(T));
  const surface=makeSurfaceTexture(T);
  const tile=i=>{
   const {data,width:w}=surface.image;
@@ -94,18 +97,18 @@ export async function init(canvas,quality='fine'){
   a.minFilter=T.LinearMipmapLinearFilter;a.magFilter=T.LinearFilter;a.generateMipmaps=true;
   a.wrapS=a.wrapT=T.RepeatWrapping;a.anisotropy=8;a.needsUpdate=true;return texture(a)
  };
- const noise=tile(0),granite=tile(1),wood=tile(2),bark=tile(3);
+ const noise=tile(0),granite=tile(1),bark=texture(barkTexture(T));
  // Only the lookup and its mip chain are sampled by the three main passes.
- const solar=uniform(new T.Vector3());
+ const solar=uniform(new T.Vector3()),winterClear=uniform(0);
  const atlasSky=new T.RenderTarget(3072,832,{type:T.HalfFloatType,depthBuffer:false});
  atlasSky.texture.wrapS=T.RepeatWrapping;
  atlasSky.texture.generateMipmaps=true;
  atlasSky.texture.minFilter=T.LinearMipmapLinearFilter;
  const environment=texture(atlasSky.texture);
- const skyPass=new T.QuadMesh(nodeMaterial(wgslFn(skySource)(N.screenUV,solar,season,day,dusk,sampler(day),noise,sampler(noise))));
+ const skyPass=new T.QuadMesh(nodeMaterial(wgslFn(skySource)(N.screenUV,solar,season,day,dusk,sampler(day),noise,sampler(noise),winterClear)));
  skyPass.material.depthTest=skyPass.material.depthWrite=false;
  const shadowCams=[194,976].map((span,i)=>{
-  const size=i?4096:4096,rt=new T.RenderTarget(size,size,{type:T.UnsignedByteType,depthBuffer:true});
+  const size=2048,rt=new T.RenderTarget(size,size,{type:T.UnsignedByteType,depthBuffer:true});
   rt.texture.magFilter=rt.texture.minFilter=T.NearestFilter;
   const camera=new T.OrthographicCamera(-span/2,span/2,span/2,-span/2,1,2200);
   // Anchor the solar grid to the polar axis. A vertical up vector rotates
@@ -118,7 +121,7 @@ export async function init(canvas,quality='fine'){
  const {parts,emit}=campusMeshes(scene,primary),visibility=viewFilter(parts);
  const use=useFields(),patina=uniform(1),planting=undergrowth(),crowns=canopy();
  const wind=uniform(new T.Vector4(0,.82,0,0));
- const data=build({emit:b=>{use.collect(b);crowns.collect(b);if(planting.collect(b))emit(patchGeometry(b))},webLOD:true,filteredJoints:true});
+ const data=build({emit:b=>{use.collect(b);crowns.collect(b);if(planting.collect(b))emit(patchGeometry(b))},filteredJoints:true});
  use.inlets.push(...roadInlets(data,use.markings,b=>emit(patchGeometry(b))));
  curbSnow(data,use.edges,use.inlets,b=>emit(patchGeometry(b)));
  snowPack(data,b=>emit(patchGeometry(b)));
@@ -126,14 +129,21 @@ export async function init(canvas,quality='fine'){
  for(const m of parts){
   const attrs=m.geometry.attributes;
   attrs.normal.normalized=false;attrs.tint.normalized=true;
-  if(m.userData.proxy){m.userData.proxy.attributes.tint.normalized=true;m.userData.proxy.attributes.normal.normalized=false}
  }
+ const irradiance=bakedLight(T,lightChange);
  const occ=texture(occlusionMap(data,use));const {geometry,atlas}=textSigns(data);
  await progress('正在准备天空、玻璃与树木');
  const tint=attribute('tint','vec4'),id=tint.a.mul(255).round();
  const foliage=(near=false)=>Fn(()=>{
   const a=uv(),cover=vec4(1).toVar();
   const gx=N.dFdx(a).toVar(),gy=N.dFdy(a).toVar();
+  If(id.equal(K.perforation),()=>{
+   a.mul(N.vec2(16,9)).fract().sub(.5).length().lessThan(.226).discard()
+  });
+  If(id.equal(K.chain),()=>{
+   const s=positionWorld.x.add(positionWorld.z),h=positionWorld.y;
+   N.min(s.add(h).mul(9).fract().sub(.5).abs(),s.sub(h).mul(9).fract().sub(.5).abs()).greaterThan(.032).discard()
+  });
   If(id.equal(K.leaf).or(id.equal(K.needles)).or(id.equal(K.ginkgo)),()=>{
    cover.assign(leaf.sample(a).grad(gx,gy));
    const alpha=cover.a.toVar();
@@ -166,6 +176,9 @@ export async function init(canvas,quality='fine'){
   const z=float(.5).sub(positionWorld.dot(sun).div(2400)),d=z.mul(255);
   return vec4(d.floor().div(255),d.fract(),0,cover.a)
  })());
+ // Only one precomputed volume resides on the GPU at a time.
+ const bounceMap=texture(irradiance.volume);
+ const useBake=uniform(new URLSearchParams(location.search).get('gi')==='0'?0:1);
  const env=wgslFn(lightingSource);
  const capturePlane=uniform(new T.Vector4()),surfacePlane=uniform(new T.Vector4());
  const mirrorTarget=()=>new T.RenderTarget(4,4,{type:T.HalfFloatType,depthTexture:new T.DepthTexture(4,4,T.FloatType)});
@@ -175,8 +188,8 @@ export async function init(canvas,quality='fine'){
  const shade=(point,normal,base,mask,st,secondary=false)=>env(
   point,normal,base,mask,st,cameraPosition,sun,key,sky,look,season,climate,
   shadowCams[0].matrix,shadowCams[1].matrix,shadowCams[0].tex,shadowCams[1].tex,
-  environment,sampler(environment),noise,granite,wood,bark,lawn,lawnN,shrub,sampler(lawn),occ,sampler(occ),asphalt,
-  secondary?fake:waterMap,secondary?fake:wallMap,waterVP,wallVP,secondary?capturePlane:surfacePlane,patina
+  environment,sampler(environment),noise,granite,surfaces,bark,cracks,shrub,sampler(surfaces),occ,sampler(occ),markings,
+  secondary?fake:waterMap,secondary?fake:wallMap,waterVP,wallVP,secondary?capturePlane:surfacePlane,patina,bounceMap,useBake
  );
  primary.fragmentNode=Fn(()=>shade(positionWorld,normalLocal,tint,foliage(),uv()))();
  const foliageMaterial=nodeMaterial(Fn(()=>shade(positionWorld,normalLocal,tint,foliage(true),uv()))());
@@ -210,19 +223,14 @@ export async function init(canvas,quality='fine'){
  const hdrTarget=new T.RenderTarget(4,4,{type:T.HalfFloatType,depthTexture,samples:4});
  const post=postChain(renderer,hdrTarget,cam,{lens,shared,exposure,look,sun,key,solar,shadow:shadowCams[0]});
  let mode=-1,cut=true,dirty=true,frames=0;
- let fullDetail=false,frozen=false;
- function resize(output4k=false){
-  const ultra=quality==='ultra',fine=quality==='fine'||ultra;
-  const maxPixels=fine?3840*2160:quality==='auto'?2560000:1450000;
-  const s=Math.min(ultra?Infinity:fine?Math.max(devicePixelRatio,1.26):Math.max(1,devicePixelRatio),Math.sqrt(maxPixels/(innerWidth*innerHeight)),device.limits.maxTextureDimension2D/Math.max(innerWidth,innerHeight));
-  const w=output4k?3840:Math.max(4,Math.round(innerWidth*s)),h=output4k?2160:Math.max(4,Math.round(innerHeight*s));
+ function resize(){
+  const fine=quality==='fine';
+  const maxPixels=fine?2560000:quality==='auto'?1920000:1280000;
+  const s=Math.min(Math.max(devicePixelRatio,1),Math.sqrt(maxPixels/(innerWidth*innerHeight)),device.limits.maxTextureDimension2D/Math.max(innerWidth,innerHeight));
+  const w=Math.max(4,Math.round(innerWidth*s)),h=Math.max(4,Math.round(innerHeight*s));
   cam.aspect=w/h;cam.updateProjectionMatrix();renderer.setSize(w,h,false);
   hdrTarget.setSize(w,h);
-  frozen=output4k;fullDetail=output4k||ultra;
-  const scale=fullDetail?.87:fine?.64:quality==='auto'?.52:.41;
-  // Both maps are bound even when only one reflection is visible. When
-  // switching to 4K or resizing on a dry road, the unused target would
-  // otherwise still reference the texture disposed by setSize().
+  const scale=fine?.64:quality==='auto'?.52:.41;
   const current=renderer.getRenderTarget();
   try{
    for(const rt of [liquid,facade]){
@@ -238,8 +246,9 @@ export async function init(canvas,quality='fine'){
   mode=m;cut=dirty=true;
   calendar=controls||presets[m];
   if(calendar[2]===3)calendar=[3,calendar[1],3];
+  irradiance.select(calendar);
   const [year,time,weather]=calendar;
-  const rig=skyRig(year,time,weather);
+  const rig=skyRig(year,time,weather,calendar[3]);
   const [dir,rgb,amb,power,sunset,haze,e]=controls?
     [rig.dir,rig.key,rig.sky,rig.power,rig.sunset,rig.haze,rig.exposure]:palettes[m];
   sun.value.set(...dir).normalize();sky.value.set(...amb);key.value.set(...rgb);
@@ -248,6 +257,7 @@ export async function init(canvas,quality='fine'){
   // with it while allowing twilight and night to cross the horizon.
   const twilight={1:-.08,5:-.019,6:-.047,7:-.04,8:-.4};
   const alt=controls?rig.altitude:(twilight[m]??sun.value.y);
+  winterClear.value=year===3&&weather===0?1:0;
   solar.value.set(alt,controls?rig.overcast:m===6?.82:m===1?.43:0,Math.atan2(dir[2],dir[0]));
   look.value.set(power,sunset,haze,controls?rig.lamp:[1,5,6,7,8].includes(m)?1:0);
   envExposure=e;if(!lens.lock||!frames)exposure.value=e
@@ -291,7 +301,7 @@ export async function init(canvas,quality='fine'){
   mat.value.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
   capturePlane.value.set(axis==='x'?side:0,axis==='y'?side:0,axis==='z'?side:0,-offset*side);
   dome.position.copy(mirror.position);
-  visibility.select(mirror,cam.position,!fullDetail,axis==='y'?1:axis==='x'?3:2,capturePlane.value);
+  visibility.select(mirror,cam.position,true,axis==='y'?1:axis==='x'?3:2,capturePlane.value);
   drawPerspective(renderer,dst,scene,mirror)
  }
  // Tight receiver extents in the surveyed coordinates, including the 17.43 m
@@ -310,7 +320,7 @@ export async function init(canvas,quality='fine'){
  function refresh(cache,tag,moving){
   // Project from the last *actual* mirror matrix between updates. Pure head
   // turns preserve the geometry, translations invalidate much sooner.
-  if(moving&&!cut&&!fullDetail&&tag===cache.tag&&frames-cache.stamp<5&&
+  if(moving&&!cut&&tag===cache.tag&&frames-cache.stamp<5&&
      Math.abs(cam.fov-cache.fov)<.6&&cache.eye.distanceToSquared(cam.position)<.115**2&&
      1-Math.abs(cache.rot.dot(cam.quaternion))<.00045)return false;
   cache.tag=tag;cache.stamp=frames;cache.rot.copy(cam.quaternion);
@@ -343,25 +353,35 @@ export async function init(canvas,quality='fine'){
  function inBreeze(){return wind.value.y>0&&calendar[0]!==3&&calendar[2]!==3&&mode!==2}
  function render(dt,walk,moving=false,capture=false,airStep=dt){
   const activeWind=inBreeze();
-  if(activeWind&&!capture&&!frozen)wind.value.x+=Math.min(.15,airStep);
+  if(activeWind&&!capture)wind.value.x+=Math.min(.15,airStep);
   wind.value.w=activeWind?1:0;
   garden.hide();branches.hide();cam.updateMatrixWorld();cam.updateProjectionMatrix();
   const q=shadowCams[0].center;
   if(dirty||q.distanceToSquared(cam.position)>24**2)bake();
   if(cut||moving||!cached||capture)reflectViews(moving&&!capture);
   cached=!moving;
-  post.prepare(cut,moving,activeWind&&!capture&&!frozen);
+  post.prepare(cut,moving,activeWind&&!capture);
   dome.position.copy(cam.position);
-  visibility.select(cam,cam.position,!fullDetail,0);
+  visibility.select(cam,cam.position,true,0);
   const cold=calendar[0]===3||calendar[2]===3;
   garden.prepare(cam,mode===2||calendar[2]===3,cold);
-  branches.prepare(cam,cold||mode===2?0:fullDetail?11:quality==='smooth'?6.5:quality==='auto'?8.2:9.5,fullDetail?1050:quality==='smooth'?330:quality==='auto'?590:800);
+  branches.prepare(cam,cold||mode===2?0:quality==='smooth'?6.5:quality==='auto'?8.2:9.5,quality==='smooth'?330:quality==='auto'?590:800);
   drawPerspective(renderer,hdrTarget,scene,cam);
   post.render(dt,cut,moving,capture);frames++;cut=false
  }
  resize();
  label.textContent='正在计算日照与电影色彩';
- return {data,renderer,gpu,T,cam,scene,lens,shared,render,resize,setMode,
+ async function enhance(notify){
+  const [textures,skyFiles]=await Promise.all([materialBank(T,null,notify),resources()]);
+  const next=[textures.surfaces,textures.cracks,hdr(skyFiles.dayFile),hdr(skyFiles.duskFile)];
+  const nodes=[surfaces,cracks,day,dusk];
+  // Three lazily clones bindings for objects that enter the frustum later.
+  // Disposing the small original textures would clear those sampler references.
+  for(const [i,node] of nodes.entries())node.value=next[i]
+  dirty=cut=true;
+  return textures.surfaces.image.width
+ }
+ return {data,renderer,gpu,T,cam,scene,lens,shared,render,resize,setMode,enhance,irradiance,
   inBreeze,setWind(v){wind.value.y=Math.min(1.6,Math.max(0,v));cut=true},
   get windState(){return wind.value.toArray()},
   setWear(v){patina.value=Math.min(1.4,Math.max(0,v));cut=true},

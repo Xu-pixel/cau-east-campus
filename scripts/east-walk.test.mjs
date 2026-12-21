@@ -1,6 +1,6 @@
-// Run with node --test scripts/east-walk.test.mjs. Check the same measured
+// Run with bun test scripts/east-walk.test.mjs. Check the same measured
 // geometry, paths and foot-level surfaces used by both renderers.
-import test from 'node:test';
+import {test} from 'bun:test';
 import assert from 'node:assert/strict';
 import {build} from '../grade/site.mjs';
 import {altitude} from '../grade/relief.mjs';

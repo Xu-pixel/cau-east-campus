@@ -1,15 +1,14 @@
 // Reproduce the summer close-up at 00:27.30 without changing the public app.
 // Hold wind and the camera still while advancing the sun at the film's rate.
 import {createServer} from 'vite';
-import {chromium} from 'playwright-core';
+import {launchBrowser} from './browser.mjs';
 import assert from 'node:assert/strict';
 
 const server=await createServer({server:{host:'127.0.0.1',port:0,hmr:false}});
 let browser;
 try{
  await server.listen();
- browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'msedge',headless:true,
-  args:['--force-high-performance-gpu','--use-angle=d3d11','--disable-background-networking']});
+ browser=await launchBrowser();
  const page=await browser.newPage({viewport:{width:1280,height:720},deviceScaleFactor:1});
  const errors=[];
  page.on('pageerror',e=>errors.push(e.message.slice(0,300)));

@@ -1,8 +1,9 @@
+import {makeLabels} from "./labels.mjs";
 import * as T from 'three/webgpu';
 const {sin,cos,PI,max,min,round,floor}=Math;
 function canvas(w,h){let c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d',{willReadFrequently:true})}
 export function occlusionMap(data,use){
- const w=3584,h=4096,g=canvas(w,h),fx=w/448,fy=h/552;
+ const w=1792,h=2048,g=canvas(w,h),fx=w/448,fy=h/552;
  // Project a family of nested penumbrae to a ground-space atlas, then add the luminaires.
  g.fillStyle='red';g.fillRect(0,0,w,h);
  // R and G share the longer south projection. B/A keep the wear grid.
@@ -25,7 +26,7 @@ export function occlusionMap(data,use){
  for(const [x,y,z,power] of data.info){
   const elevated=y>3;
   const scale=elevated?9.35:3.3;
-  const intensity=(elevated?.076:.094)*Math.min(1.2,power);
+  const intensity=(elevated?.019:.073)*Math.min(1.2,power);
   const px=(x+192)*fx,py=(z+296)*fy;
   const r=scale*fx;
   if(px< -r||py< -r||px>w+r||py>752*fy+r)continue;
@@ -52,37 +53,4 @@ export function occlusionMap(data,use){
  t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.needsUpdate=true;
  return t
 }
-export function textSigns(data){
- let g=canvas(2048,4096),geometry=new T.BufferGeometry(),pts=[],uv=[],ink=[],ind=[],row=0,col=0;
- for(let {text,x,y,z,w,h,dir,color,style} of data.signs){
-  let dw=min(950,max(128,round(118*w))),dh=120;
-  if(col+dw+12>2048){row+=dh+8;col=0}
-  if(row+dh>4096)throw Error('标识图集空间不足');
-  g.save();g.fillStyle=color;g.textBaseline='middle';g.textAlign='center';
-  g.font=(style==='serif'?'bold 99px KaiTi,SimSun,serif':'400 92px "Microsoft YaHei",sans-serif');
-  if(style==='strong'||style==='lit')g.font='bold 96px "Microsoft YaHei",sans-serif';
-  g.translate(col+dw/2,row+dh/2+3);
-  g.scale((dw*.95)/g.measureText(text).width,1);
-  g.fillText(text,0,0);g.restore();
-  let p=new T.Vector3(x,y,z),a=new T.Vector3(w/2,0,0),b=new T.Vector3(0,h/2,0);
-  if(dir==='e')a.set(0,0,-w/2);
-  if(dir==='n')a.set(-w/2,0,0);
-  if(dir==='w')a.set(0,0,w/2);
-  if(dir==='westDown'){a.set(0,-w/2,0);b.set(0,0,h/2)}
-  if(dir==='vertical'){a.set(0,-w/2,0);b.set(0,0,-h/2)}
-  if(dir==='ground')b.set(0,0,-h/2);
-  if(dir==='floor'){a.set(0,0,w/2);b.set(h/2,0,0)}
-  let k=pts.length/3;
-  for(let [i,j] of [[0,0],[1,0],[1,1],[0,1]]){
-   pts.push(...p.clone().addScaledVector(a,i*2-1).addScaledVector(b,j*2-1).toArray());
-   ink.push(style==='lit'?1:0);
-   uv.push((col+i*dw)/2048,1-(row+(1-j)*dh)/4096);
-  }
-  ind.push(k,k+1,k+2,k,k+2,k+3);col+=dw+10;
- }
- geometry.setAttribute('position',new T.Float32BufferAttribute(pts,3));geometry.setIndex(ind);
- geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
- geometry.setAttribute('shine',new T.Float32BufferAttribute(ink,1));
- const atlas=new T.CanvasTexture(g.canvas);atlas.anisotropy=8;
- return {geometry,atlas}
-}
+export const textSigns=data=>makeLabels(T,data);

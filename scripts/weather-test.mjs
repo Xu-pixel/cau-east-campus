@@ -2,7 +2,7 @@ import {build} from '../grade/site.mjs';import {fallenLeaves,useFields,roadInlet
 import assert from 'node:assert/strict';
 const use=useFields();
 const d=build({emit:use.collect});
-const w=3584,h=4096,rgba=new Uint8Array(w*h*4);
+const w=1792,h=2048,rgba=new Uint8Array(w*h*4);
 use.inlets.push(...roadInlets(d,use.markings,()=>{}));
 console.log('inlets',use.inlets.length,use.inlets.slice(0,2));assert(use.inlets.length>2&&use.markings.length>100&&use.inlets.some(([x,z])=>z===11.18&&x>73.58&&x<73.63));
 console.time('map');
@@ -27,7 +27,7 @@ const count=fallenLeaves(d,use.edges,b=>{
 });
 console.timeEnd('leaves');console.log({count,plaza,paving,road});assert(count>500&&plaza>300&&road>50);
 function at(x,z){
- const px=Math.round(566+(x+184)*7-.5),py=Math.round(1070+(z+164)*6.44-.5);
+ const px=Math.round(283+(x+184)*3.5-.5),py=Math.round(535+(z+164)*3.22-.5);
  return Array.from(rgba.slice(4*(px+py*w)+2,4*(px+py*w)+4))
 }
 console.log('tree',at(74.5255,-8.697),'road axes',at(70.65,10),at(72.965,10),at(73.73,10),'footpath',at(1,-28),'lawn',at(21,39));

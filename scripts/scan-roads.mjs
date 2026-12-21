@@ -4,7 +4,7 @@ import {lowPad,sampleKey,planeGrid} from '../grade/relief.mjs';
 mkdirSync('artifacts/roads', {recursive: true});
 const surfaces=[];
 let faces=0,pts=0;
-const data=build({webLOD:true,undraped:true,emit:b=>{
+const data=build({undraped:true,emit:b=>{
  const {name,position:p,faces:fs,color:c}=b;
  if(!fs?.length)return;
  let k=0;

@@ -1,3 +1,4 @@
+import {apronRise} from './streetProfile.mjs';
 // Relative to the stone threshold on the library square, in metres.
 // No contour survey was supplied. The break points below are editable
 // design estimates, interpolated into contiguous triangular grade planes.
@@ -34,8 +35,8 @@ function clip(v){return Math.max(0,Math.min(1,v))}
 export function altitude(x,z){
  const i=interval(x,ax),j=interval(z,az),a=table[j],b=table[j+1];
  const u=clip((x-ax[i])/(ax[i+1]-ax[i])),v=clip((z-az[j])/(az[j+1]-az[j]));
- return u+v<=1?a[i]+u*(a[i+1]-a[i])+v*(b[i]-a[i]):
- b[i+1]+(1-u)*(b[i]-b[i+1])+(1-v)*(a[i+1]-b[i+1])
+ return apronRise(x,z)+(u+v<=1?a[i]+u*(a[i+1]-a[i])+v*(b[i]-a[i]):
+ b[i+1]+(1-u)*(b[i]-b[i+1])+(1-v)*(a[i+1]-b[i+1]))
 }
 export function planeGrid(){return {ax,az,table}}
 export function sampleKey(p,k,n,kind){

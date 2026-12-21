@@ -1,0 +1,53 @@
+name: Drive asset intake
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Check the Drive inventory or retry a merged PR
+        type: choice
+        options: [audit, archive]
+        required: true
+      pr:
+        description: Merged PR number for replay
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    if: github.repository == 'Xu-pixel/cau-east-campus' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          ref: main
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.5.0
+      - name: Verify, archive and read back before publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CAU_DRIVE_OAUTH: ${{ secrets.CAU_DRIVE_OAUTH }}
+          PR_NUMBER: ${{ inputs.pr }}
+          OPERATION: ${{ inputs.operation || 'archive' }}
+        run: bun scripts/sync-drive.mjs "$OPERATION"
+      - name: Commit verified pins only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add -A -- assets
+          if git diff --cached --quiet; then exit 0; fi
+          bun run check:git
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m '登记已回读核验的 Drive 素材'
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin HEAD:main

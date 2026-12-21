@@ -8,9 +8,8 @@ export const manifestPath = join(root, 'assets', 'manifest.json');
 // Use a sibling of the checkout so git clean and branch changes leave the cache alone.
 export const cache = resolve(process.env.CAU_ASSET_DIR || join(root, '../outputs/CAU-East-Campus-Assets'));
 export const targets = {
-  grassColor: 'seasons/assets/grass_ground_diff_4k.jpg',
-  grassNormal: 'seasons/assets/grass_ground_nor_gl_2k.jpg',
   asphalt: 'seasons/assets/asphalt_02_diff_1k.jpg',
+  surfaces: 'seasons/assets/surfaces.bin',
   skyDay: 'seasons/assets/kloofendal_48d_partly_cloudy_puresky_2k.hdr',
   skySunset: 'seasons/assets/qwantani_sunset_puresky_1k.hdr',
   roadMesh: 'grade/generated/roadMesh.mjs',
@@ -20,16 +19,32 @@ export const targets = {
 export const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 export const cacheFile = a => join(cache, 'v' + a.version, a.file);
 
-export function downloadURL({version, file}) {
-  return 'https://cau-east-assets.vercel.app/assets/v' + version + '/' + file;
+export const scans=['asphalt_04','rough_concrete','grey_plaster_02','fine_grained_wood','grass_ground']
+ .flatMap(name=>['color','normal','roughness'].map(channel=>name+'_'+channel));
+
+export function unpackScans(bytes){
+ if(bytes.toString('ascii',0,4)!=='CAUM'||bytes.length<64)throw Error('无效的材质包');
+ let start=64;
+ const files=scans.map((id,i)=>{
+  const n=bytes.readUInt32LE(4+i*4),src=bytes.subarray(start,start+n);
+  if(n<4||src.length!==n||src.readUInt16BE()!==0xffd8||src.readUInt16BE(n-2)!==0xffd9)throw Error('材质包损坏 '+id);
+  start+=n;
+  return [id,src]
+ });
+ if(start!==bytes.length)throw Error('材质包长度错误');
+ return files
+}
+
+export function downloadURL({version,file}){
+ return 'https://github.com/Xu-pixel/cau-east-campus/releases/download/campus-assets-v'+version+'/'+file
 }
 
 export function validateManifest(doc) {
   const ids = new Set(Object.keys(targets)), files = new Set();
-  if (doc.schema !== 2 || !Array.isArray(doc.assets)) throw Error('清单格式错误');
+  if (doc.schema !== 3 || !Array.isArray(doc.assets)) throw Error('清单格式错误');
   for (const a of doc.assets) {
     const ext = ['roadMesh','insignia'].includes(a.id) ? 'bin' : targets[a.id]?.split('.').pop();
-    if (!ids.delete(a.id) || files.has(a.file) ||
+    if (!/^[a-zA-Z0-9_-]{10,100}$/.test(a.driveId) || !ids.delete(a.id) || files.has(a.file) ||
         typeof a.version !== 'string' || !/^\d+\.\d+\.\d+$/.test(a.version) ||
         !/^[A-Za-z0-9][A-Za-z0-9_-]*-v\d+\.\d+\.\d+\.(bin|jpg|hdr)$/.test(a.file) ||
         !a.file.endsWith('-v' + a.version + '.' + ext) ||
@@ -82,7 +97,7 @@ export async function download(a, request = fetch) {
   if (a.url !== downloadURL(a)) throw Error('下载地址与清单不符');
   for (let attempt = 0; ; attempt++) {
     try {
-      const res = await request(a.url, {redirect:'error', signal:AbortSignal.timeout(120000)});
+      const res = await request(a.url, {redirect:'follow', signal:AbortSignal.timeout(120000)});
       if (!res.ok) {
         await res.body?.cancel();
         if (res.status !== 429 && res.status < 500) throw Error('HTTP ' + res.status);
@@ -131,6 +146,7 @@ export function sections(bytes) {
 
 export function buildInput(a, bytes) {
   if (!a.file.endsWith('.bin')) return bytes;
+  if(a.id==='surfaces'){unpackScans(bytes);return bytes}
   const data = sections(bytes);
   if (a.id === 'roadMesh') {
     if (!data['连续沥青车道'] || !data['步行小路']) throw Error('路网缺少车道或步行小路');

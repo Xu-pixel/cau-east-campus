@@ -1,3 +1,4 @@
+import {alignSouthRoad,rampX,rampZ} from './streetProfile.mjs';
 import {SX,ZAt} from './survey.mjs';
 import {altitude,planeGrid,sampleKey} from './relief.mjs';
 import {omitted,chunks} from './generated/roadMesh.mjs';
@@ -80,6 +81,15 @@ export function installGrade({blender,raw}){
    const pieces=[points];
    for(const u of ax)if(u>x+.00001&&u<r-.00001)divide(pieces,1,0,u);
    for(const v of az)if(v>z+.00001&&v<s-.00001)divide(pieces,0,1,v);
+   if(x<rampX[3]&&r>rampX[0]&&z<rampZ[3]&&s>rampZ[0]){
+    for(const u of rampX)divide(pieces,1,0,u);
+    for(const v of rampZ)divide(pieces,0,1,v);
+    // Split the four mitres where the long and cross slopes meet.
+    for(const i of [0,3])for(const j of [0,3]){
+     const dx=rampX[i===0?1:2]-rampX[i],dz=rampZ[j===0?1:2]-rampZ[j];
+     divide(pieces,dz,-dx,rampX[i]*dz-rampZ[j]*dx)
+    }
+   }
    for(const poly of pieces){
     let u=0,v=0;for(const p of poly){u+=p[0];v+=p[2]}
     const i=cell(ax,u/poly.length),j=cell(az,v/poly.length),out=[poly];
@@ -113,6 +123,16 @@ export function installGrade({blender,raw}){
     for(let i=0;i<n;i++){
       p.push([d.getInt32(pos,true)*1e-4,d.getInt16(pos+4,true)*1e-4,d.getInt32(pos+6,true)*1e-4]);pos+=10
     }
+    // The crossing in photo 18 meets the south path, just beyond the two drums.
+    if(name==='行人过街带'&&p.every(([x,,z])=>x>67&&x<74&&z>48&&z<52)){
+     for(const v of p)v[2]+=3.8
+    }
+    // The painted edge on the dormitory straight stops before the
+    // rounded corner. Keep both pedestrian crossings and the stone kerb.
+    if((name==='车道边线'||name==='黄色缘石')&&p.every(([x,,z])=>x>73.2&&x<76.62&&z>51.8&&z<56.4))continue;
+    if(name==='中心虚线'&&p.every(([x,,z])=>x> -216&&x< -60&&Math.abs(z)<1))continue;
+    if(name==='中心虚线'&&p.every(([x,,z])=>x> -157&&x< -65&&Math.abs(z+148.55)<1))continue;
+    for(const v of p)v[2]=alignSouthRoad(v[0],v[2]);
     // The west lane uses curb paint and short white dashes only beyond the lodge.
     if(name==='中心虚线'&&p.every(([x,,z])=>x< -71&&x> -506&&abs(z-122.1)<.92))continue;
     draw(c,k,p,walk&&k!==8)
@@ -126,15 +146,14 @@ export function installGrade({blender,raw}){
   let h=NaN;
   if(name.startsWith('11 ')&&!name.includes('院前')||name.includes('三号公寓 · '))h=.34;
   if(name.startsWith('12 体育馆/'))h=0;
-  if(name.startsWith('25 校园/单栋')){
+  if(name.startsWith('25 校园/单栋')||name.startsWith('15 交通/三教北路 · 机柜@')){
    const v=name.split('@')[1].split(',');h=altitude(+v[0],+v[1])
   }
-  const ride=name==='15 交通/校道车辆'||name.includes('南停靠车辆');
   if(Number.isFinite(h)){
    if(h)for(let i=1;i<p.length;i+=3)p[i]+=h
   }else for(let i=0;i<p.length;i+=3){
     const x=p[i],z=p[i+2];
-    p[i+1]+=altitude(x,z)+(ride?name.includes('南停靠')?-.084:x>-65?-.034:0:0)
+    p[i+1]+=altitude(x,name.startsWith('10 西街/工学院')&&z> -16?-16:z)
   }
   return b
  }
