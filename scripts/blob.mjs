@@ -8,7 +8,7 @@ export function blobClient(token, sdk={get,put}){
  const options={access:'private',token};
 
  async function read(path,a){
-  if(!/^(?:runtime\/v\d+\.\d+\.\d+|PR-[1-9]\d*|source-[a-f0-9]{16})\/[a-zA-Z0-9][a-zA-Z0-9_.-]{0,115}$/.test(path)
+  if(!/^(?:runtime\/v\d+\.\d+\.\d+|(?:ref|model|material)\/[a-f0-9]{64})\/[a-zA-Z0-9][a-zA-Z0-9_.-]{0,115}$/.test(path)
     ||!path.endsWith('/'+a.file))throw Error('非法 Blob 路径');
   const result=await sdk.get(path,{...options,useCache:false});
   if(result===null)return null;

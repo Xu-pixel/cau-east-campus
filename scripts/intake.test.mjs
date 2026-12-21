@@ -2,7 +2,7 @@ import {test,expect} from 'bun:test';
 import {mkdtempSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {declarations,evidence,attachmentBytes} from './intake.mjs';
+import {declarations,checkInput,attachmentBytes} from './intake.mjs';
 import {readManifest,sha256} from './asset-lib.mjs';
 import {blobClient} from './blob.mjs';
 
@@ -11,10 +11,8 @@ const bytes=Buffer.from('intake fixture');
 const row={file:'demo-v2.0.0.jpg',id:'asphalt',url,source:'fixture',license:'CC0',
  bytes:bytes.length,sha256:sha256(bytes),public:true};
 
-test('Only GitHub attachments, once, with limits on redirects and size',async()=>{
- expect(evidence(url+' '+url)).toEqual([url]);
- expect(evidence(url,[url])).toEqual([]);
- expect(evidence('https://example.org')).toEqual([]);
+test('Attachment downloads limit origins, redirects and sizes',async()=>{
+ await expect(attachmentBytes('https://example.org')).rejects.toThrow();
  await expect(attachmentBytes(url,100,async()=>Response.redirect('https://example.org'))).rejects.toThrow();
  await expect(attachmentBytes(url,2,async()=>new Response(bytes))).rejects.toThrow();
 });
@@ -30,8 +28,31 @@ test('Publication requires an approved ID, increasing version and explicit licen
   for(const patch of [{public:false},{license:''},{id:'other'},{file:'demo-v0.0.1.jpg'},
    {file:'../demo.jpg'},{url:'https://example.org'},{bytes:105000000}])
    expect(()=>read(patch)).toThrow();
-  expect(read({id:'archive',public:false,file:'source.zip'})[0].a.public).toBe(false);
+  for(const [id,file] of [['ref','gate.jpg'],['model','A01.zip'],['material','road.exr']]){
+   expect(read({id,file,public:false})[0].a.public).toBe(false);
+   expect(()=>read({id,file,public:true})).toThrow();
+   expect(()=>read({id,file:'walk.MP4',public:false})).toThrow();
+   expect(()=>read({id,file:'test.mov',public:false})).toThrow();
+  }
+  expect(()=>read({id:'archive',public:false,file:'source.zip'})).toThrow();
  }finally{rmSync(dir,{recursive:true,force:true})}
+});
+
+test('Reject videos masquerading as photos, textures or models, including inside a ZIP',async()=>{
+ const input=(id,file,data)=>checkInput({id,file,public:false,bytes:data.length,sha256:sha256(data)},data);
+ const video=Buffer.from('000000206674797069736f6d0000020069736f6d69736f32','hex');
+ const blend=Buffer.from('BLENDER-v400'+'.'.repeat(24));
+ const zip=async files=>Buffer.from(await new Bun.Archive(files,{format:'zip'}).bytes());
+ for(const [id,file] of [['ref','gate.jpg'],['material','wall.png'],['model','gate.blend'],['model','gate.glb']]){
+  await expect(input(id,file,video)).rejects.toThrow()
+ }
+ await expect(input('model','A.zip',await zip({'A.blend':blend,'walk.mp4':video}))).rejects.toThrow();
+ await expect(input('model','A.zip',await zip({'A.blend':video}))).rejects.toThrow();
+ await input('model','A.zip',await zip({'A.blend':blend}));
+ const jpg=Buffer.from(await new Bun.Image(Bun.file('docs/reference/east-campus-plan.png')).resize(8).jpeg().bytes());
+ await input('ref','gate.jpg',jpg);
+ await input('material','brick.jpg',jpg);
+ await expect(input('ref','gate.png',jpg)).rejects.toThrow()
 });
 
 test('Private Blob verifies every read, including conflicting versions and replays',async()=>{
@@ -74,7 +95,8 @@ test('A failed upload may only recover from a verified concurrent write',async()
   },
   async put(){stored=bytes;throw Error('already exists')}
  });
- const saved=await client.put('PR-2/'+row.file,row,bytes);
+ await expect(client.put('PR-2/'+row.file,row,bytes)).rejects.toThrow('路径');
+ const saved=await client.put('runtime/v2.0.0/'+row.file,row,bytes);
  expect(saved.created).toBe(false);
  expect(saved.bytes).toEqual(bytes);
 });

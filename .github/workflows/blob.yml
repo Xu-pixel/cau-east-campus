@@ -2,17 +2,14 @@ name: Vercel Blob asset intake
 on:
   push:
     branches: [main]
+    paths: ['assets/incoming/*.json']
   workflow_dispatch:
     inputs:
       operation:
-        description: Audit the private store, retry a merged PR or import pinned releases
+        description: Audit the private store, process registered files or import pinned releases
         type: choice
         options: [audit, archive, seed]
         required: true
-      pr:
-        description: Merged PR number for replay
-        type: string
-        required: false
 
 permissions:
   contents: read
@@ -24,7 +21,6 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: write
-      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -38,7 +34,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           BLOB_READ_WRITE_TOKEN: ${{ secrets.BLOB_READ_WRITE_TOKEN }}
-          PR_NUMBER: ${{ inputs.pr }}
           OPERATION: ${{ inputs.operation || 'archive' }}
         run: bun scripts/sync-blob.mjs "$OPERATION"
       - name: Commit verified pins only
