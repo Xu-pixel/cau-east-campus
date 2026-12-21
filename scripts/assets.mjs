@@ -1,12 +1,17 @@
 import { readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { candidate, unpackScans, readManifest, ensureAsset, targets, root, buildInput, writeAtomic } from './asset-lib.mjs';
+import {atlasInputs,checkAtlas,readAtlasPins} from './atlas-files.mjs';
 
 const mode = process.argv[2] || 'check';
 const preview = mode === 'preview';
 if (!['fetch','prepare','check','preview'].includes(mode)) throw Error('未知的素材命令');
 const doc=readManifest();
 const {assets}=doc;
+const publishing=process.env.CAU_PUBLISH_TATAMI==='1';
+const index=JSON.parse(readFileSync(join(root,'assets/runtime.json'),'utf8'));
+const pins=publishing?readAtlasPins():process.env.CAU_PBR_DIR?null:index.tatami;
+const atlases=pins?atlasInputs(pins):[];
 const pending=process.env.CAU_PREVIEW_ASSETS==='1' ?
  await (await import('./intake.mjs')).incoming(doc) : [];
 const [id,input] = process.argv.slice(3);
@@ -31,6 +36,18 @@ const files = await Promise.all(assets.map(async asset => {
   }
 }));
 if(!process.exitCode){
+ // Publishing reads only from the verified private cache. Local builds
+ // can fetch the same packed bytes without credentials or a local encoder.
+ let cursor=0;
+ async function fetchAtlas(){
+  while(cursor<atlases.length){
+   const a=atlases[cursor++];
+   const bytes=await ensureAsset(a,{offline:publishing||mode==='check'});
+   await checkAtlas(a,bytes);
+   files.push([join(root,'seasons/assets',a.file),bytes])
+  }
+ }
+ await Promise.all([fetchAtlas(),fetchAtlas(),fetchAtlas()]);
  const pack=files.find(([path])=>path.endsWith('/surfaces.bin'))[1];
  for(const [id,src] of unpackScans(pack)){
   const {width,height}=await new Bun.Image(src).metadata();
@@ -47,7 +64,7 @@ if (!process.exitCode && mode !== 'check') {
     const bake = Bun.spawn([process.execPath, join(root,'scripts/bake-light.mjs')], {cwd:root,stdout:'inherit',stderr:'inherit'});
     if (await bake.exited !== 0) throw Error('预烘焙光照失败');
     const {streamAssets} = await import('./stream-assets.mjs');
-    await streamAssets();
+    await streamAssets(!!pins);
   }
   if (preview) {
     const {build} = await import('vite');
@@ -56,4 +73,4 @@ if (!process.exitCode && mode !== 'check') {
   }
 }
 if (process.exitCode) console.error('未更新构建输入。参见 docs/assets.md');
-else console.log('已核对 ' + (assets.length) + ' 项，共 ' + assets.reduce((sum,a) => sum + a.bytes, 0) + ' 字节');
+else console.log('已核对 ' + (assets.length+atlases.length) + ' 项，共 ' + [...assets,...atlases].reduce((sum,a) => sum + a.bytes, 0) + ' 字节');

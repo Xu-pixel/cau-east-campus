@@ -6,13 +6,15 @@ import {join} from 'node:path';
 import {readManifest,root,publicOrigin,cacheFile,sha256,verify,writeAtomic} from './asset-lib.mjs';
 import {blobClient} from './blob.mjs';
 import {checkInput} from './intake.mjs';
-import {derived,streamPath,runtimeURLs} from './runtime-files.mjs';
+import {runtimeBank,streamPath,runtimeURLs} from './runtime-files.mjs';
+import {readAtlasPins,checkAtlas} from './atlas-files.mjs';
 
 const token=process.env.PUBLIC_BLOB_READ_WRITE_TOKEN;
 if(!token||process.env.GITHUB_REPOSITORY!=='Xu-pixel/cau-east-campus'||process.env.GITHUB_REF!=='refs/heads/main')
  throw Error('仅限 main 上的发布工作流');
 const source=blobClient(process.env.BLOB_READ_WRITE_TOKEN);
-const doc=readManifest(),index={inputs:{},files:{}};
+const doc=readManifest(),index={inputs:{},files:{},tatami:readAtlasPins()};
+const {inputs,derived}=runtimeBank(index);
 const known=new Set();
 let cursor;
 do{
@@ -52,8 +54,15 @@ for(const a of doc.assets){
  await publish(a.blobPath,bytes,a.sha256);
  index.inputs[a.id]=a.sha256
 }
-console.log('Verified public runtime inputs:',doc.assets.length);
-const env={...process.env};
+// Verify the complete material set before publishing any of its members.
+for(const a of inputs){
+ const data=await source.get(a);
+ await checkAtlas(a,data);
+ writeAtomic(cacheFile(a),data)
+}
+for(const a of inputs)await publish(a.blobPath,readFileSync(cacheFile(a)),a.sha256);
+console.log('Verified public runtime inputs:',doc.assets.length,'and Tatami atlases:',inputs.length);
+const env={...process.env,CAU_PUBLISH_TATAMI:'1'};
 delete env.BLOB_READ_WRITE_TOKEN;
 delete env.PUBLIC_BLOB_READ_WRITE_TOKEN;
 const build=Bun.spawn([process.execPath,'scripts/assets.mjs','prepare'],{cwd:root,stdout:'inherit',stderr:'inherit',env});

@@ -4,7 +4,13 @@
 
 ## 本地开发
 
-运行 `bun run dev`。首次从 Public Blob 拉取 6 个文件，合计约 11.67 MiB，含两张 HDR 天空、路网、盾徽、沥青裂纹和 1K 表面包。默认缓存为 `../outputs/CAU-East-Campus-Assets`，可用 `CAU_ASSET_DIR` 指定其他目录。`bun run assets:check` 离线核验，`bun run assets:fetch` 补齐文件。实际网页按需加载[材质和分时光照](rendering.md)，构建下载量不代表首屏流量。
+运行 `bun run dev`。首次从 Public Blob 拉取 6 个基础文件和 17 张 Tatami 运行图集，合计约 17.58 MiB。默认缓存为 `../outputs/CAU-East-Campus-Assets`，可用 `CAU_ASSET_DIR` 指定其他目录。`bun run assets:check` 离线核验，`bun run assets:fetch` 补齐文件。实际网页按需加载[材质和分时光照](rendering.md)，构建下载量不代表首屏流量。
+
+## Tatami 图集发布
+
+维护者用 `CAU_PBR_DIR=../campus-pbr bun run build` 生成 9 张路面和外墙图集、8 张树皮图集。将[清单](../assets/tatami.json)中列出的 17 张 JPEG 放入私有库的全新 `runtime/v版本号/` 目录，保留文件名。只更新清单的版本号、字节数和 SHA-256。请勿放入原始照片、整套源文件或预览网页。
+
+合入 main 后，Actions 按固定文件名校验全部 JPEG 的摘要和尺寸，回读核对公开副本，生成首屏包与独立树皮预览。机器人在构建通过后将已核验的整组清单写入 `assets/runtime.json`。在此之前正式站沿用旧索引。私有 `material/` 和 `ref/` 下的文件不参与发布。
 
 表面包为 [CAUM](../scripts/asset-lib.mjs)，五组表面各含颜色、切线法线和粗糙度，共 15 张 1024² JPEG。
 

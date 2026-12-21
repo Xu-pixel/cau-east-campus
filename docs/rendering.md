@@ -17,7 +17,7 @@
 
 ## 本地 Tatami 材质
 
-`bun dev` 和 `bun run build` 自动检查同级 `../campus-pbr/`，可用 `CAU_PBR_DIR` 指定其他目录。缺少默认目录或设为 `off` 时使用原素材。CI 和 `build:blob` 沿用已登记的公开素材。
+`bun dev`、`bun run build` 和正式站按同一份[已发布索引](../assets/runtime.json)选取材质。默认直接获取经校验的图集。要预览未发布的原始导出，请显式设置 `CAU_PBR_DIR=../campus-pbr`，设为 `off` 可对比基础素材。CI 发布时只使用私有库中已登记的图集。
 
 | 子目录 | 用途 | 一次平铺宽度 |
 | --- | --- | --- |

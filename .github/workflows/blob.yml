@@ -4,6 +4,9 @@ on:
     branches: [main]
     paths:
       - 'assets/incoming/*.json'
+      - 'assets/tatami.json'
+      - 'scripts/atlas-files.mjs'
+      - 'scripts/tatami.mjs'
       - 'grade/**'
       - 'seasons/lampField.mjs'
       - 'seasons/voxel.mjs'
@@ -46,7 +49,7 @@ jobs:
         env:
           BEFORE: ${{ github.event.before }}
         run: |
-          if ! git diff --quiet "$BEFORE" HEAD -- grade seasons/{lampField,voxel,lightSlots,daylight}.mjs scripts/{bake-light,stream-assets,runtime-files}.mjs; then
+          if ! git diff --quiet "$BEFORE" HEAD -- assets/tatami.json grade seasons/{lampField,voxel,lightSlots,daylight}.mjs scripts/{bake-light,stream-assets,runtime-files,atlas-files,tatami}.mjs; then
             echo 'changed=true' >> "$GITHUB_OUTPUT"
           fi
       - name: Verify, archive and read back before publishing

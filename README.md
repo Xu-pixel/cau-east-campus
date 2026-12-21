@@ -45,9 +45,9 @@
 bun run dev
 ```
 
-打开终端显示的地址。首次启动会自动安装依赖，下载并校验约 11.67 MiB 的[运行素材](docs/assets.md)，无需登录。再次启动时只会下载缺失或损坏的文件。
+打开终端显示的地址。首次启动会自动安装依赖，下载并校验约 17.58 MiB 的[运行素材](docs/assets.md)，无需登录。再次启动时只会下载缺失或损坏的文件。
 
-本地可选用六套 Comfy Tatami 材质。把[完整导出目录](docs/rendering.md#本地-tatami-材质)放在仓库旁的 `../campus-pbr/`，或设置 `CAU_PBR_DIR`。首次打包需要 FFmpeg，之后复用缓存。打开 `/#photo-3` 查看柏油路，`/#photo-22` 查看红砖墙。`CAU_PBR_DIR=off bun dev` 可切回默认材质。
+本地和正式站默认共用六套 Comfy Tatami 路面与建筑材质，WebGPU 还加载四套树皮。打开 `/#photo-3` 查看柏油路，`/#photo-22` 查看红砖墙。用 `CAU_PBR_DIR=../campus-pbr bun dev` 预览[本地导出](docs/rendering.md#本地-tatami-材质)，首次打包需要 FFmpeg。`CAU_PBR_DIR=off bun dev` 可切回基础材质。
 
 正式站用 `bun run build:blob` 只部署代码，材质、几何和分时光照由浏览器从 Vercel Public Blob 加载。`bun run build` 保留自包含的离线构建。
 

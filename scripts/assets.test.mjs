@@ -92,9 +92,10 @@ test('candidate metadata is portable, versioned and independent of Blob',()=>{
 });
 
 test('the public build uses only pinned inputs and allowed derived files',async()=>{
- const {runtimeURLs,streamPath,lights,textures}=await import('./runtime-files.mjs');
+ const {runtimeURLs,streamPath,lights,runtimeBank}=await import('./runtime-files.mjs');
  const pins=readManifest();
  const index=JSON.parse(readFileSync('assets/runtime.json','utf8'));
+ const {textures}=runtimeBank(index);
  const urls=runtimeURLs(pins,index);
  assert(lights.length>=156);
  for(const name of [...lights,...textures,'starter.bin']){
@@ -107,4 +108,28 @@ test('the public build uses only pinned inputs and allowed derived files',async(
  assert.throws(()=>runtimeURLs(pins,changed));
  delete index.files['starter.bin'];
  assert.throws(()=>runtimeURLs(pins,index))
+});
+
+test('the verified atlas set switches both previews and every decoder slot together',async()=>{
+ const {runtimeURLs,runtimeBank}=await import('./runtime-files.mjs');
+ const {readAtlasPins,atlasInputs,surfaceFiles,barkFiles}=await import('./atlas-files.mjs');
+ const index=JSON.parse(readFileSync('assets/runtime.json','utf8'));
+ const old=runtimeBank({});
+ assert.equal(old.tatami,false);
+ assert.deepEqual(old.bark,[]);
+ index.tatami=readAtlasPins();
+ const bank=runtimeBank(index);
+ assert.deepEqual(bank.textures,[...surfaceFiles,...old.textures.slice(9)]);
+ assert.equal(bank.textures.length,17);
+ assert.deepEqual(bank.bark,barkFiles);
+ delete index.files['bark-start.bin'];
+ assert.throws(()=>runtimeURLs(readManifest(),index));
+ index.files['bark-start.bin']='1'.repeat(64);
+ const urls=runtimeURLs(readManifest(),index);
+ for(const a of bank.inputs)assert.equal(urls[a.file],a.url);
+ const wrong=structuredClone(index.tatami);
+ wrong.files['ref/example.jpg']=wrong.files[barkFiles[0]];
+ delete wrong.files[barkFiles[0]];
+ assert.throws(()=>atlasInputs(wrong));
+ assert.throws(()=>atlasInputs({...index.tatami,version:'../ref'}))
 });

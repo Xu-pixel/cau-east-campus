@@ -1,5 +1,6 @@
 // Derive boot and mobile assets from the very same verified scans and bake.
 // Only the selected volume and the small starter file are needed to walk.
+import {surfaceFiles,barkFiles} from './atlas-files.mjs';
 import {prepareBark,prepareTatami} from './tatami.mjs';
 import {join} from 'node:path';
 import {readFileSync} from 'node:fs';
@@ -30,7 +31,7 @@ function sky(key){
  return Bun.gzipSync(new Uint8Array(half.buffer),{level:5})
 }
 
-export async function streamAssets(){
+export async function streamAssets(pinned=false){
  const bake=read('irradiance.bin'),count=bake.readUInt16LE(6);
  const offset=i=>bake.readUInt32LE(40+4*i);
  const chunk=i=>bake.subarray(offset(i),offset(i+1));
@@ -48,8 +49,7 @@ export async function streamAssets(){
   write(name,chunk(i));return ref(name)
  });
  write('lamps1024.bin',chunk(count));
- // Keep the published Blob layout independent of optional local artwork.
- const packed=process.env.CI?null:prepareTatami(dir);
+ const packed=pinned?surfaceFiles:process.env.CI?null:prepareTatami(dir);
  const images=[...(packed??[]),...scans.slice(packed?9:0).map(id=>id+'.jpg'),relative('asphalt')];
  const previews=[];
  for(const name of images)previews.push(await new Bun.Image(read(name)).resize(512).jpeg({quality:86}).bytes());
@@ -60,7 +60,7 @@ export async function streamAssets(){
  const startup=Buffer.concat([header,...parts]);
  write('starter.bin',startup);
  // A separate preview keeps CAU1 and the WebGL load path unchanged.
- const bark=process.env.CI?[]:prepareBark(dir);
+ const bark=pinned?barkFiles:process.env.CI?[]:prepareBark(dir);
  if(bark.length){
   const header=Buffer.alloc(4*bark.length),small=[];
   for(const [i,file] of bark.entries()){

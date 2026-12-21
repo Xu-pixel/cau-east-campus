@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {preview} from 'vite';
 import {launchBrowser} from './browser.mjs';
 import {publicOrigin,readManifest} from './asset-lib.mjs';
-import {runtimeURLs} from './runtime-files.mjs';
+import {runtimeURLs,runtimeBank} from './runtime-files.mjs';
 import index from '../assets/runtime.json' with {type:'json'};
 
 const allowed=new Set(Object.values(runtimeURLs(readManifest(),index)));
@@ -29,7 +29,13 @@ try{
    assert(files.has('starter.bin')&&files.has('lamps1024.bin'));
    assert([...files].some(f=>f.startsWith('campus-road-mesh-')));
    assert([...files].some(f=>f.startsWith('plaza-shield-')));
-   assert.equal([...files].filter(f=>f.endsWith('.jpg')).length,16);
+   const {textures,bark,preview}=runtimeBank(index);
+   const expected=new Set(textures.filter(name=>name.endsWith('.jpg')));
+   if(renderer!=='WebGL 2'&&preview){
+    assert(files.has(preview));
+    for(const name of bark)expected.add(name)
+   }
+   assert.deepEqual(new Set([...files].filter(f=>f.endsWith('.jpg'))),expected);
    const lights=()=>[...files].filter(f=>/^gi\d+\.bin$/.test(f)).length;
    assert(lights()>0&&lights()<4);
    console.log(renderer,query,files.size,'Blob resources including',lights(),'light slots');

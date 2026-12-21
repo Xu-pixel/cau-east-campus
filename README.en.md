@@ -45,9 +45,9 @@ Install Bun 1.5.0 or newer, clone the repository and run this command from the p
 bun run dev
 ```
 
-Open the URL printed in the terminal. The first run installs dependencies, downloads about 11.67 MiB of [assets](docs/assets.md) and verifies each file. No sign-in is required. Later runs download only missing or damaged files.
+Open the URL printed in the terminal. The first run installs dependencies, downloads about 17.58 MiB of [assets](docs/assets.md) and verifies each file. No sign-in is required. Later runs download only missing or damaged files.
 
-For the optional six Comfy Tatami sets, place the [complete export](docs/rendering.md#本地-tatami-材质) in `../campus-pbr/` next to the repository or set `CAU_PBR_DIR`. The first conversion requires FFmpeg. Subsequent runs reuse the cache. Check the asphalt at `/#photo-3` and brickwork at `/#photo-22`. Run `CAU_PBR_DIR=off bun dev` to use the default library.
+Local builds and production share six Comfy Tatami road and facade sets by default. WebGPU also loads four bark sets. Check the asphalt at `/#photo-3` and brickwork at `/#photo-22`. Run `CAU_PBR_DIR=../campus-pbr bun dev` to preview a [local export](docs/rendering.md#本地-tatami-材质). Only the initial conversion requires FFmpeg. Run `CAU_PBR_DIR=off bun dev` for the original surfaces.
 
 Production uses `bun run build:blob` to deploy code only. Browsers load textures, geometry and lighting from Vercel Public Blob. Use `bun run build` for a self-contained offline build.
 

@@ -1,4 +1,6 @@
-import {rmSync,appendFileSync} from 'node:fs';
+import {rmSync,appendFileSync,readFileSync} from 'node:fs';
+import {runtimeBank} from './runtime-files.mjs';
+import {checkAtlas} from './atlas-files.mjs';
 import {blobClient} from './blob.mjs';
 import {readManifest,manifestPath,candidate,runtimePath,downloadURL,download,validateManifest,writeAtomic} from './asset-lib.mjs';
 import {incoming,isSource,checkInput} from './intake.mjs';
@@ -13,6 +15,12 @@ if(op!=='audit'&&(process.env.GITHUB_REPOSITORY!==repo||process.env.GITHUB_REF!=
 const rows=archive?await incoming(doc):[];
 const blob=(!archive||rows.length)?blobClient(process.env.BLOB_READ_WRITE_TOKEN):null;
 if(!archive){
+ const index=JSON.parse(readFileSync(new URL('../assets/runtime.json',import.meta.url),'utf8'));
+ for(const a of runtimeBank(index).inputs){
+  await checkAtlas(a,await blob.get(a));
+  await checkAtlas(a,await download(a));
+  console.log('已核验 Tatami 私有和公开图集',a.file)
+ }
  for(const a of doc.assets){
   const released=await download(a);
   await checkInput(a,released);

@@ -1,0 +1,73 @@
+{
+  "version": "1.2.0",
+  "files": {
+    "tatami-asphalt.jpg": {
+      "bytes": 259989,
+      "sha256": "952a6abb503bbd53b5a8eb2fcd2ec701ba5e8f83c80748253bae6f357eaefe26"
+    },
+    "tatami-concrete.jpg": {
+      "bytes": 306968,
+      "sha256": "c5fdcf0aa47ef94dbf1a873bdb1fff24f1d4caf15d4989f6143789c89a7b85eb"
+    },
+    "tatami-plaster.jpg": {
+      "bytes": 295622,
+      "sha256": "ca36671dd721af7bf78956f1cee9ae70c414d1bb22e1ef043ba1a864b4365762"
+    },
+    "tatami-worn.jpg": {
+      "bytes": 440822,
+      "sha256": "91ef0340f33a6cf630a40978cda210c8af36841baddd8afdd9efb42328def08c"
+    },
+    "tatami-facade.jpg": {
+      "bytes": 330705,
+      "sha256": "92aadbe2643671da0078fe713c6aa1f7e5a9287a7e1c6d3526a7984a11360a7c"
+    },
+    "tatami-brick.jpg": {
+      "bytes": 263886,
+      "sha256": "0ba3789df0a9c29eb744ec8dfef37ab7a2bfd08914e4557d4476f2221486624f"
+    },
+    "tatami-occlusion.jpg": {
+      "bytes": 170157,
+      "sha256": "942cae4745972071d3bdc5d472767e3ef3afbf27028adb82ba03c73fc34d1e43"
+    },
+    "tatami-facade-color.jpg": {
+      "bytes": 425972,
+      "sha256": "55eabe5953de9fdce4ac81a039518ae949afcc4ad715d5db72141b1605c8422d"
+    },
+    "tatami-brick-color.jpg": {
+      "bytes": 319078,
+      "sha256": "8778a048cf6a83c872c2aa8297d7baa84bbd52e2be18ca07c79dc476fcea1150"
+    },
+    "tatami-bark-ridged.jpg": {
+      "bytes": 477254,
+      "sha256": "cfea5f50ace1495171864e2e118ce3d172eef20998d3c92ed191f50a96afb848"
+    },
+    "tatami-bark-ridged-color.jpg": {
+      "bytes": 467470,
+      "sha256": "f053ffa7098255503b9a3c3700085751bc6fa12d8af075afc883ad4402b6906d"
+    },
+    "tatami-bark-plates.jpg": {
+      "bytes": 325269,
+      "sha256": "17da501609e98e4ec54fc8392ccc695ad67e68fc6e0442fe4394609551833d20"
+    },
+    "tatami-bark-plates-color.jpg": {
+      "bytes": 382939,
+      "sha256": "97377ee0d68f7b0d33dde511ab9163f48b2cd2a6f34eb47646dc23e6165b03da"
+    },
+    "tatami-bark-plane.jpg": {
+      "bytes": 394458,
+      "sha256": "c351e1c59eeedc68ddffa8fb9da63ac5dd343b5ad442db1a5c5024121fcd888f"
+    },
+    "tatami-bark-plane-color.jpg": {
+      "bytes": 474351,
+      "sha256": "b6eaaaacd7301d235741c2c4ef8790a2432072c17cafdb1c360e5dc847f1ccf6"
+    },
+    "tatami-bark-furrows.jpg": {
+      "bytes": 364854,
+      "sha256": "2784deaabd60cf7b0a2ffdea5a832cda5cd822281bec97f311a59944ace46ae1"
+    },
+    "tatami-bark-furrows-color.jpg": {
+      "bytes": 497377,
+      "sha256": "c3868ff903cc6f68d122468b12f3251a130f718dff6d43a7ba2b09edbd65b25c"
+    }
+  }
+}
