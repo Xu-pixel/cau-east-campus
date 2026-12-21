@@ -29,7 +29,7 @@ const asset = {...readManifest().assets[0],bytes:data.length,sha256:sha256(data)
 
 test('anonymous asset downloads check the pinned origin, HTTP status and hash',async()=>{
   const mock=async(url,opts)=>{
-    assert.equal(url,'https://github.com/Xu-pixel/cau-east-campus/releases/download/campus-assets-v'+asset.version+'/'+asset.file);
+    assert.equal(url,'https://1cd8vgvgj7zn4exp.public.blob.vercel-storage.com/runtime/v'+asset.version+'/'+asset.file);
     assert.equal(opts.headers,undefined);
     assert.equal(opts.redirect,'follow');
     return new Response(data);
@@ -89,4 +89,22 @@ test('candidate metadata is portable, versioned and independent of Blob',()=>{
   for (const name of ['grass-v1.0.0.jpg','grass-v0.8.0.jpg','grass-v2.0.0.hdr','../grass-v2.0.0.jpg'])
     assert.throws(()=>candidate(old,name,bytes));
   assert.throws(()=>candidate(old,file,Buffer.alloc(0)));
+});
+
+test('the public build uses only pinned inputs and allowed derived files',async()=>{
+ const {runtimeURLs,streamPath,lights,textures}=await import('./runtime-files.mjs');
+ const pins=readManifest();
+ const index=JSON.parse(readFileSync('assets/runtime.json','utf8'));
+ const urls=runtimeURLs(pins,index);
+ assert(lights.length>=156);
+ for(const name of [...lights,...textures,'starter.bin']){
+  assert.match(urls[name],/^https:\/\/1cd8vgvgj7zn4exp\.public\.blob\.vercel-storage\.com\/(stream|runtime)\//)
+ }
+ assert.throws(()=>streamPath('ref/01.jpg',asset.sha256));
+ assert.throws(()=>streamPath('irradiance.bin',asset.sha256));
+ const changed=structuredClone(index);
+ changed.inputs.roadMesh='0'.repeat(64);
+ assert.throws(()=>runtimeURLs(pins,changed));
+ delete index.files['starter.bin'];
+ assert.throws(()=>runtimeURLs(pins,index))
 });

@@ -47,6 +47,8 @@ bun run dev
 
 打开终端显示的地址。首次启动会自动安装依赖，下载并校验约 11.67 MiB 的[运行素材](docs/assets.md)，无需登录。再次启动时只会下载缺失或损坏的文件。
 
+正式站用 `bun run build:blob` 只部署代码，材质、几何和分时光照由浏览器从 Vercel Public Blob 加载。`bun run build` 保留自包含的离线构建。
+
 ## 构建与预览
 
 如果跳过了 `bun run dev`，请先运行 `bun install --frozen-lockfile`。

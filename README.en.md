@@ -47,6 +47,8 @@ bun run dev
 
 Open the URL printed in the terminal. The first run installs dependencies, downloads about 11.67 MiB of [assets](docs/assets.md) and verifies each file. No sign-in is required. Later runs download only missing or damaged files.
 
+Production uses `bun run build:blob` to deploy code only. Browsers load textures, geometry and lighting from Vercel Public Blob. Use `bun run build` for a self-contained offline build.
+
 ## Build and preview
 
 If you skipped `bun run dev`, run `bun install --frozen-lockfile` first.

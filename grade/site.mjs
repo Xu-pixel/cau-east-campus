@@ -14,7 +14,7 @@ import {libraryPlanters} from './life.mjs';
 import {winterSite,plazaDetails} from './winterSite.mjs';
 import {engineering} from './engineering.mjs';
 import {garden} from './garden.mjs';
-import {insignia} from './generated/insignia.mjs';
+import {insignia} from './insignia.template.mjs';
 import {grove} from './trees.mjs';
 import {cityDetail} from './city.mjs';
 import {addProps} from './props.mjs';

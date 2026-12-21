@@ -1,7 +1,8 @@
 // CAU VI A1-1.01. Original Bezier contours tessellated in local coordinates.
 // Each pair is a position on the stone, normalised to [0,62000].
-const xy='{{xy}}',triangles='{{triangles}}';
+import {xy,triangles} from './generated/insignia.mjs';
 function decode(data){
+ if(typeof data!=='string')return new Uint16Array(data.slice().buffer);
  const s=atob(data),buf=new Uint16Array(s.length/2);
  for(let i=0;i<buf.length;i++)buf[i]=s.charCodeAt(2*i)|(s.charCodeAt(2*i+1)<<8);
  return buf

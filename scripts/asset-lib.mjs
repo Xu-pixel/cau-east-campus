@@ -1,3 +1,4 @@
+import {meshSections} from '../grade/mesh-sections.mjs';
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -37,9 +38,8 @@ export function unpackScans(bytes){
 
 export const runtimePath = a => 'runtime/v'+a.version+'/'+a.file;
 
-export function downloadURL({version,file}){
- return 'https://github.com/Xu-pixel/cau-east-campus/releases/download/campus-assets-v'+version+'/'+file
-}
+export const publicOrigin='https://1cd8vgvgj7zn4exp.public.blob.vercel-storage.com';
+export const downloadURL=a=>publicOrigin+'/'+runtimePath(a);
 
 export function validateManifest(doc) {
   const ids = new Set(Object.keys(targets)), files = new Set();
@@ -129,20 +129,9 @@ export async function ensureAsset(asset, {offline=false, path=cacheFile(asset), 
   return bytes;
 }
 
-// CAU1 stores an ordered JSON table and the raw binary sections, without base64.
 export function sections(bytes) {
-  const end = 8 + bytes.readUInt32LE(4);
-  if (bytes.toString('ascii', 0, 4) !== 'CAU1' || end > bytes.length) throw Error('无效的 CAU1 文件头');
-  const table = JSON.parse(bytes.toString('utf8', 8, end));
-  const data = Object.create(null);
-  let pos = end;
-  for (const [name, size] of table) {
-    if (!name || typeof name !== 'string' || name === '__proto__' || Object.hasOwn(data,name) ||
-        !Number.isSafeInteger(size) || size <= 0 || pos + size > bytes.length) throw Error('无效的几何分段');
-    data[name] = bytes.toString('base64', pos, pos + size);
-    pos += size;
-  }
-  if (pos !== bytes.length || !table.length) throw Error('几何分段长度不符');
+  const data=meshSections(bytes);
+  for(const key of Object.keys(data))data[key]=Buffer.from(data[key]).toString('base64');
   return data;
 }
 
@@ -157,8 +146,5 @@ export function buildInput(a, bytes) {
       'export const chunks=' + JSON.stringify(data) + ';\n');
   }
   if (!data.xy || !data.triangles || Object.keys(data).length !== 2) throw Error('盾徽缺少坐标或索引');
-  // Inline only in the ignored build input.
-  const template = readFileSync(join(root, 'grade/insignia.template.mjs'), 'utf8');
-  if (!template.includes('{{xy}}') || !template.includes('{{triangles}}')) throw Error('缺少盾徽模板占位符');
-  return Buffer.from(template.replace('{{xy}}', data.xy).replace('{{triangles}}', data.triangles));
+  return Buffer.from('export const {xy,triangles}='+JSON.stringify(data)+';\n');
 }

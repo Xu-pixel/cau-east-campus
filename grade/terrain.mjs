@@ -114,7 +114,8 @@ export function installGrade({blender,raw}){
   extra.length=0;
   for(const name in chunks){
    group('29 地形/'+name,false);
-   const bytes=Uint8Array.from(atob(chunks[name]),x=>x.charCodeAt(0)),d=new DataView(bytes.buffer);
+   const bytes=typeof chunks[name]==='string'?Uint8Array.from(atob(chunks[name]),x=>x.charCodeAt(0)):chunks[name];
+   const d=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
    const walk=!['步道侧壁','车道路缘立面','行人过街带','黄色缘石','车道边线','中心虚线'].includes(name);
    let pos=0;
    while(pos<bytes.length){

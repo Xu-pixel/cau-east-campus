@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import {preview} from 'vite';
+import {launchBrowser} from './browser.mjs';
+import {publicOrigin,readManifest} from './asset-lib.mjs';
+import {runtimeURLs} from './runtime-files.mjs';
+import index from '../assets/runtime.json' with {type:'json'};
+
+const allowed=new Set(Object.values(runtimeURLs(readManifest(),index)));
+const server=process.argv[2]?null:await preview({preview:{host:'127.0.0.1',port:0,open:false}});
+const origin=new URL(process.argv[2]||server.resolvedUrls.local[0]).origin;
+const browser=await launchBrowser();
+try{
+ for(const query of ['/#125','/?renderer=webgl#photo-21']){
+  const p=await browser.newPage({viewport:{width:980,height:550}});
+  const errors=[],files=new Set();
+  p.on('pageerror',e=>errors.push(e.message));
+  p.on('response',res=>{
+   const url=new URL(res.url());
+   if(url.origin===publicOrigin&&allowed.has(url.href)&&res.ok())files.add(url.pathname.split('/').pop());
+   else if(url.origin!==origin||/\.(bin|hdr|jpg)$/.test(url.pathname)||res.status()>=400)
+    errors.push(res.status()+' '+url.pathname)
+  });
+  try{
+   await p.goto(origin+query,{waitUntil:'domcontentloaded'});
+   await p.waitForSelector('#loader[hidden]',{state:'attached',timeout:90000});
+   await p.waitForSelector('#view[data-detail="ready"][data-light="ready"]',{timeout:90000});
+   const renderer=await p.textContent('#rendererName');
+   if(query.includes('webgl'))assert.equal(renderer,'WebGL 2');
+   assert(files.has('starter.bin')&&files.has('lamps1024.bin'));
+   assert([...files].some(f=>f.startsWith('campus-road-mesh-')));
+   assert([...files].some(f=>f.startsWith('plaza-shield-')));
+   assert.equal([...files].filter(f=>f.endsWith('.jpg')).length,16);
+   const lights=()=>[...files].filter(f=>/^gi\d+\.bin$/.test(f)).length;
+   assert(lights()>0&&lights()<4);
+   console.log(renderer,query,files.size,'Blob resources including',lights(),'light slots');
+   if(!query.includes('webgl')){
+    const slot=await p.getAttribute('#view','data-slot');
+    await p.evaluate(()=>document.querySelector('[data-hour="720"]').click());
+    await p.waitForFunction(s=>{const v=document.querySelector('#view');return v.dataset.slot!==s&&v.dataset.light==='ready'},slot);
+    assert(lights()>1)
+   }
+   assert.deepEqual(errors,[])
+  }catch(err){
+   console.error(errors.slice(0,6),await p.textContent('#status'),[...files]);
+   throw err
+  }finally{await p.close()}
+ }
+}finally{await browser.close();server?.httpServer.closeAllConnections?.();await server?.close()}

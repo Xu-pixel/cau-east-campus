@@ -13,6 +13,7 @@
     "check:git": "bun scripts/check-index.mjs",
     "test:assets": "bun test scripts/assets.test.mjs scripts/intake.test.mjs",
     "test:scene": "bun scripts/trees-check.mjs && bun scripts/weather-test.mjs && bun scripts/access-test.mjs",
+    "build:blob": "bun run typecheck && bun run --bun vite build --mode blob && bun scripts/check-public.mjs",
     "build": "bun run typecheck && bun run --bun vite build",
     "light:bake": "bun scripts/bake-light.mjs --force",
     "test:streaming": "bun scripts/test-streaming.mjs",
@@ -41,6 +42,7 @@
     "dev": "bun run --bun vite",
     "typecheck": "bun run --bun tsc --noEmit",
     "preview": "bun run --bun vite preview",
+    "test:blob": "bun scripts/test-public.mjs",
     "test:web": "bun scripts/check-site.mjs",
     "test:unit": "bun test scripts/*.test.mjs"
   },

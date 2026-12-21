@@ -1,10 +1,10 @@
 # 校园二进制素材
 
-[Vercel Blob 私有库 cau-campus-archive](https://vercel.com/naomi129977-9049s-projects/~/stores/blob/store_DF9nVMvGbw0BHjGK) 保存运行文件、白模、材质源文件和实拍参考照片。[清单](../assets/manifest.json) 记录运行素材的私有路径、版本、大小和 SHA-256。GitHub Releases 仅分发允许公开的运行副本。Vercel 站点和本地开发共用这些副本，不需要访问私有库。替换素材时请新建版本。
+[Vercel Blob 私有库 cau-campus-archive](https://vercel.com/naomi129977-9049s-projects/~/stores/blob/store_DF9nVMvGbw0BHjGK) 保存运行文件、白模、材质源文件和实拍参考照片。[清单](../assets/manifest.json) 记录运行素材的私有路径、版本、大小和 SHA-256。[Vercel Public Blob](https://vercel.com/naomi129977-9049s-projects/~/stores/blob/store_1Cd8VGvGj7zN4exP) 分发已审核的运行输入和由此生成的浏览器资源。站点访客和本地开发者使用公开地址，无需密钥。替换素材时请新建版本。
 
 ## 本地开发
 
-运行 `bun run dev`。首次从 Releases 拉取 6 个文件，合计约 11.67 MiB，含两张 HDR 天空、路网、盾徽、沥青裂纹和 1K 表面包。默认缓存为 `../outputs/CAU-East-Campus-Assets`，可用 `CAU_ASSET_DIR` 指定其他目录。`bun run assets:check` 离线核验，`bun run assets:fetch` 补齐文件。实际网页按需加载[材质和分时光照](rendering.md)，构建下载量不代表首屏流量。
+运行 `bun run dev`。首次从 Public Blob 拉取 6 个文件，合计约 11.67 MiB，含两张 HDR 天空、路网、盾徽、沥青裂纹和 1K 表面包。默认缓存为 `../outputs/CAU-East-Campus-Assets`，可用 `CAU_ASSET_DIR` 指定其他目录。`bun run assets:check` 离线核验，`bun run assets:fetch` 补齐文件。实际网页按需加载[材质和分时光照](rendering.md)，构建下载量不代表首屏流量。
 
 表面包为 [CAUM](../scripts/asset-lib.mjs)，五组表面各含颜色、切线法线和粗糙度，共 15 张 1024² JPEG。
 
@@ -18,7 +18,7 @@
 
 ## 只登记建模需要的素材
 
-合并或直接推送到 main 时，只有 `assets/incoming/*.json` 的变化会触发自动归档。工作流不读取 PR 正文、评论或 Issue。实机录屏、视频、视频截帧、渲染对比图和普通附件不进素材库。
+合并或直接推送到 main 时，只有 `assets/incoming/*.json` 中明确登记的文件会被归档。工作流不读取 PR 正文、评论或 Issue。实机录屏、视频、视频截帧、渲染对比图和普通附件不进素材库。
 
 | 登记类型 | 允许内容 | 归档方式 |
 | --- | --- | --- |
@@ -40,21 +40,26 @@ bun run assets:register asphalt ../asphalt-v1.1.0.jpg "$URL" '本人制作' 'CC0
 
 只提交生成的 `assets/incoming/*.json`。三种源文件按类别、SHA-256 和文件名存入私有库，禁止使用 `--public`。运行文件需使用清单已有 ID、更高版本和相同扩展名，并显式指定 `--public`。可用 `bun run assets:preview asphalt ../asphalt-v1.1.0.jpg` 和 `bun run preview` 本地试用，重新构建恢复清单版本。
 
-PR 检查不接触 Blob 凭据。它验证候选文件并将临时对照图放在 Actions Artifacts。合并后，Actions 上传登记项并回读校验，同名不同内容会中止。只有获准分发的运行文件才会从私有库回读并发布到 Releases。机器人把登记回执移到 `assets/archive/`，按需更新运行清单并推送 main。新版本在清单更新后的构建中生效。
+PR 检查不接触 Blob 凭据。它验证候选文件并将临时对照图放在 Actions Artifacts。合并后，Actions 上传登记项并回读校验，同名不同内容会中止。只有获准分发的运行文件才会从私有库回读并发布到 Public Blob。机器人把登记回执移到 `assets/archive/`，按需更新运行清单并推送 main。新版本在清单更新后的构建中生效。
+
+## 站点与离线版
+
+- Vercel 使用 `bun run build:blob`。部署目录只有 HTML、CSS 和 JS。浏览器按[资源索引](../assets/runtime.json)加载路网、盾徽、首屏包、当前光照和材质。已发布版本使用固定路径，相同内容在不同部署之间复用。原始表面包只用于制作分片。
+- `bun run test:blob` 在上述构建后用 Chrome 检查 WebGPU、WebGL 和时段切换。也可指定已部署的站点地址。
+- `bun run build` 仍生成可独立运行的本地版，包含所有分时光照和材质。PR 对照图使用本地构建，未合并的更改不会写入公开库。
 
 ## 维护者设置
 
-在仓库的 [Actions Secrets](https://github.com/Xu-pixel/cau-east-campus/settings/secrets/actions) 中设置 `BLOB_READ_WRITE_TOKEN`，使用该私有库专属的读写令牌。只在 main 的同步步骤中读取，勿放进前端、PR 或公开构建环境。令牌轮换后请运行审计。
+在 [Actions Secrets](https://github.com/Xu-pixel/cau-east-campus/settings/secrets/actions) 维护两个独立的读写令牌。`BLOB_READ_WRITE_TOKEN` 对应私有库，`PUBLIC_BLOB_READ_WRITE_TOKEN` 对应公开库。两者均不进入网页或 Vercel 构建环境。
 
-[归档工作流](https://github.com/Xu-pixel/cau-east-campus/actions/workflows/blob.yml) 只接收登记文件。可在 Actions 页面手动运行或用 GitHub CLI。
+[素材工作流](https://github.com/Xu-pixel/cau-east-campus/actions/workflows/blob.yml) 在 main 接收登记文件或几何、光照输入发生变化时运行。只向公开库写入清单限定的运行文件和固定列表内的派生文件。只登记源文件不会触发公开发布。可手动运行以下操作。
 
 ```sh
 gh workflow run blob.yml --ref main -f operation=audit
 gh workflow run blob.yml --ref main -f operation=archive
+gh workflow run blob.yml --ref main -f operation=publish
 ```
 
-- `audit` 只读核对私有库与公开副本中的所有清单文件。
-- `archive` 处理 main 上尚未入库的登记项，无需提供 PR 编号。再次运行时复核已有内容，不覆盖同名文件。
-- `seed` 仅用于首次迁移或重建缺失的运行文件。按现有清单验证 Releases 的内容，写入私有库并回读。如果已存在且摘要不同，流程会停止。
-
-归档时若没有登记项，就不访问 Blob。GitHub 内置令牌用于发布公开运行副本和提交回执。归档失败时检查 Actions 日志，修复后重新运行。
+- `audit` 只读核对两库中的六个运行输入。
+- `archive` 处理待登记项。涉及运行输入时自动发布。重复执行复用同名同内容文件，冲突时停止。
+- `publish` 从私有库回读已登记的运行输入，重新烘焙，按内容摘要上传缺少的文件，核验公开副本并测试构建。成功后机器人提交索引，触发 Vercel 部署。若校验或提交失败，检查日志并重跑，原索引仍然可用。

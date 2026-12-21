@@ -3,10 +3,10 @@
 import {list,put} from '@vercel/blob';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {readManifest,root,cacheFile,sha256,verify,writeAtomic} from './asset-lib.mjs';
+import {readManifest,root,publicOrigin,cacheFile,sha256,verify,writeAtomic} from './asset-lib.mjs';
 import {blobClient} from './blob.mjs';
 import {checkInput} from './intake.mjs';
-import {publicOrigin,derived,streamPath,runtimeURLs} from './runtime-files.mjs';
+import {derived,streamPath,runtimeURLs} from './runtime-files.mjs';
 
 const token=process.env.PUBLIC_BLOB_READ_WRITE_TOKEN;
 if(!token||process.env.GITHUB_REPOSITORY!=='Xu-pixel/cau-east-campus'||process.env.GITHUB_REF!=='refs/heads/main')

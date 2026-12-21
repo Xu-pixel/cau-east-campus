@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { extname, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { publicRuntime } from './scripts/public-vite.mjs'
 import manifest from './assets/manifest.json'
 
 const repo = import.meta.dirname
@@ -45,8 +46,8 @@ function campus(): Plugin {
   }
 }
 
-export default defineConfig({
-  root, publicDir:false, assetsInclude:['**/*.hdr','**/*.bin'], plugins:[campus()],
+export default defineConfig(({mode})=>({
+  root, publicDir:false, assetsInclude:['**/*.hdr','**/*.bin'], plugins:[mode==='blob' && publicRuntime(),campus()],
   server:{fs:{allow:[repo]}},
   resolve:{dedupe:['three']},
   esbuild:{keepNames:true},
@@ -71,4 +72,4 @@ export default defineConfig({
       }
     }}
   }
-})
+}))
