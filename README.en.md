@@ -45,7 +45,7 @@ Install Bun 1.5.0 or newer, clone the repository and run this command from the p
 bun run dev
 ```
 
-Open the URL printed in the terminal. The first run installs dependencies, downloads about 11.57 MiB of [assets](docs/assets.md) and verifies each file. No sign-in is required. Later runs download only missing or damaged files.
+Open the URL printed in the terminal. The first run installs dependencies, downloads about 11.67 MiB of [assets](docs/assets.md) and verifies each file. No sign-in is required. Later runs download only missing or damaged files.
 
 ## Build and preview
 
