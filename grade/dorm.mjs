@@ -1,6 +1,6 @@
 // 学生 3 号公寓。西院两端与操场一侧原有的南、北翼衔接。
 // 根据冬季补拍照片和现有楼层标高估算尺寸，单位为米。
-export function dorm({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R,rnd,K,info,blender,map,plants,sedan,cycle,bin}){
+export function dorm({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R,rnd,K,info,blender,map,plants,bin}){
  const {plain,frame,metal,stone,glass,window,slat,lantern,pave,tile,wood,
    plaster=31,lobby=32,ac=33,perforated=40,worn=42}=K;
  const {sin,cos,abs,PI,sqrt,ceil,floor}=Math, sides=[-1,1];

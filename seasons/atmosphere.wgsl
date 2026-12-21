@@ -1,4 +1,4 @@
-fn bakeSky(uv:vec2f,solar:vec3f,m:f32,day:texture_2d<f32>,dusk:texture_2d<f32>,hdr:sampler,field:texture_2d<f32>,repeatS:sampler)->vec4f{
+fn bakeSky(uv:vec2f,solar:vec3f,m:f32,day:texture_2d<f32>,dusk:texture_2d<f32>,hdr:sampler,field:texture_2d<f32>,repeatS:sampler,winterClear:f32)->vec4f{
 // One equiangular HDR lookup is baked per light edit. U wraps around the
 // solar azimuth, V spans -0.12 to 1.58 radians. Keep mip levels for glass.
 // No frame-time noise, colour banding or direction-dependent cloud warping.
@@ -72,8 +72,18 @@ fn bakeSky(uv:vec2f,solar:vec3f,m:f32,day:texture_2d<f32>,dusk:texture_2d<f32>,h
  sunset=mix(sunset,lining,clamp(1.34*cover,.0,.93));
  sunset+=(.145+.43*warmEdge)*glow*vec3f(.88,.244,.056)*haze;
  var color=mix(daylight,sunset,gold);
+ // Pale, dry December sky. Hold the warm belt close to the solar horizon.
+ // The dry sky darkens towards the zenith, most strongly away from the
+ // low sun. Bright haze only fills the lower few degrees of the skyline.
+ let away=1.-smoothstep(-.1,.76,mu);
+ let zen=mix(vec3f(.074,.243,.621),vec3f(.036,.151,.487),away);
+ let clearSky=mix(zen,vec3f(.916,1.194,1.61),exp(-up*(3.89+2.56*away)));
+ let amberSky=vec3f(2.76,1.52,.43)*glow*gold+vec3f(.117,.182,.268)*smoothstep(.23,.92,mu);
+ let streak=smoothstep(.33,.82,cirrus)*(.036+.088*(1.-up));
+ color=mix(color,clearSky+amberSky+streak,.967*winterClear*smoothstep(.018,.18,h));
  let cloudBank=vec3f(.764,.868,.997)*(.384+.713*bright+.65*haze+.39*cirrus);
  color=mix(color,cloudBank*(1.-.65*blueHour),grey);
+ color+=winterClear*vec3f(1.55,.977,.239)*pow(ahead,3.)*gold*exp(-up*5.)*(1.-blueHour);
  // Circumsolar scattering, independent of texture resolution. A warm disc
  // disappears below the horizon while the sky's afterglow persists.
  let theta2=max(.0,2.-2.*mu);
@@ -84,6 +94,8 @@ fn bakeSky(uv:vec2f,solar:vec3f,m:f32,day:texture_2d<f32>,dusk:texture_2d<f32>,h
  color+=intensity*beam*(aureole+disk*21.);
  let city=mix(vec3f(.069,.087,.168),vec3f(.154,.116,.153),.59*west)*exp(-up*5.2);
  let moon=vec3f(.006,.016,.049)+city+vec3f(.019,.022,.032)*pattern;
- color=mix(color,moon,night);
+ // In dry winter air the low urban sky takes a neutral grey tone.
+ let urbanWinter=vec3f(.012,.013,.014)+vec3f(.061,.055,.04)*exp(-up*3.7)+vec3f(.009,.012,.015)*pattern;
+ color=mix(color,mix(moon,urbanWinter,winterClear),night);
  return vec4f(min(vec3f(25.),color),1.);
 }

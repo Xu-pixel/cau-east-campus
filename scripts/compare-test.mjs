@@ -1,11 +1,11 @@
-import {chromium} from 'playwright-core';
+import {launchBrowser} from './browser.mjs';
 import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
 import assert from 'node:assert/strict';
 const autumn=process.argv[2]==='--autumn';
 const file=process.argv[autumn?3:2]||(autumn?'artifacts/金秋同机位对照.html':'artifacts/同机位对照.html');
 const dir=autumn?'artifacts/checks/autumn/':'artifacts/checks/proof/';
-const b=await chromium.launch({executablePath:'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true});
+const b=await launchBrowser();
 try {
  const p=await b.newPage({viewport:{width:1536,height:940}});
  const errors=[];

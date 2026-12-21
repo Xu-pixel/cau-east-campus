@@ -1,5 +1,5 @@
 fn develop(uv:vec2f,src:texture_2d<f32>,history:texture_2d<f32>,lin:sampler,px:vec2f,invRot:mat4x4f,prevView:mat4x4f,delta:vec3f,params:vec4f,surface:texture_depth_multisampled_2d,clip:vec4f,
- eye:vec3f,sun:vec3f,key:vec3f,solar:vec3f,shadowVP:mat4x4f,shade:texture_2d<f32>)->vec4f{
+ eye:vec3f,sun:vec3f,key:vec3f,solar:vec3f,shadowVP:mat4x4f,shade:texture_2d<f32>,eyeSun:vec3f)->vec4f{
  let pix=vec2i(uv/px);
  let centerVal=textureLoad(src,pix,0);
  let coord=vec2f(pix);
@@ -61,8 +61,34 @@ fn develop(uv:vec2f,src:texture_2d<f32>,history:texture_2d<f32>,lin:sampler,px:v
  let taps=16./f32(count);
  // Do not mistake gaps between nearby moving leaves for deep cavities.
  let isolation=1.-smoothstep(.027,.29,(abs(left-right)+abs(top-bottom))/(z+.31));
- let ao=exp(-light*mix(.155,.282,confidence)*agree*taps*mix(.48,1.,isolation));
- var color=centerVal.rgb*mix(.17,1.,ao)+bounce*(.0057*agree*taps);
+ let ao=exp(-light*mix(.176,.381,confidence)*agree*taps*mix(.48,1.,isolation));
+ let localTint=clamp(sqrt(max(centerVal.rgb,vec3f(.003))),vec3f(.09),vec3f(.735));
+ var color=centerVal.rgb*mix(.164,1.,ao)+bounce*localTint*(.022*agree*taps);
+ // Trace a short segment toward the light in the current eye's depth
+ // buffer. This recovers contact lost to shadow-map bias under sill lips,
+ // window grilles, small rail posts and stone nosings. Keep thin silhouettes
+ // from painting a long shadow on a distant surface.
+ let facing=dot(normal,eyeSun);
+ if(z<34.&&facing>.055&&agree>.1&&key.r>.19&&confidence>.25){
+  let distanceLimit=min(.61,64.*z/focal);
+  var blocked=.0;
+  let steps=select(9,5,params.z>.5);
+  for(var i=0;i<steps;i++){
+   let portion=(f32(i)+.45+.52*phase)/f32(steps);
+   let t=distanceLimit*portion;
+   let distanceEye=z-eyeSun.z*t;
+   if(distanceEye<.07){break;}
+   let deltaPx=(eyeSun.xy+eyeRay.xy*eyeSun.z)*(focal*t/distanceEye);
+   let q=pix+vec2i(round(deltaPx*vec2f(1.,-1.)));
+   if(any(q<vec2i(0))||any(q>=extent)){break;}
+   let dif=distanceEye-viewZ(surface,q,clip);
+   let bias=.003+min(.029,z/focal)*1.44;
+   let hit=smoothstep(bias,bias+.012,dif)*(1.-smoothstep(.078,.14,dif));
+   blocked=max(blocked,hit*(1.-.6*portion*portion));
+  }
+  let strength=blocked*agree*confidence*isolation*smoothstep(.04,.31,facing)*(1.-smoothstep(18.,34.,z));
+  color*=1.-.485*strength;
+ }
  // Integrate single scattering only at low sun and toward the light.
  // The opaque depth limits every segment. The cached light-space depth
  // makes gaps in branches, walls and overhangs cast shadows into the air.

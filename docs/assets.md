@@ -1,61 +1,45 @@
-# 素材管理
+# 校园二进制素材
 
-在项目根目录运行 `npm run dev`。首次启动时，npm 按锁文件安装依赖，Node.js 并行下载[清单](../assets/manifest.json)中的七个文件，随后启动 Vite。协作者和 PR 检查都可匿名访问同一组地址。无需个人网盘、访问令牌或手动下载。
+[Google Drive](https://drive.google.com/drive/folders/1SQIn6b5Y0aCTxcEZwUX9AI-9gI1McrYX) 是主库。[清单](../assets/manifest.json)记录 Drive 文件 ID、版本、大小和 SHA-256。GitHub Releases 只分发可公开的运行副本，Vercel 部署构建产物。修改已登记的源文件会导致审计失败。替换素材请新建版本。
 
-| 命令 | 用途 |
-| --- | --- |
-| `npm run assets:fetch` | 只下载和准备运行素材。无需先安装依赖 |
-| `npm run assets:check` | 只核验本地缓存，不联网也不改文件 |
-| `npm run dev` | 准备依赖和素材，启动本地网页 |
-| `npm run build` | 准备素材，构建一个 Vite 站点到 `dist/`。若未启动过开发服务器，请先执行 `npm ci` |
+## 本地开发
 
-## 下载与缓存
+运行 `bun run dev`。首次从 Releases 拉取 6 个文件，合计约 11.67 MiB，含两张 HDR 天空、路网、盾徽、沥青裂纹和 1K 表面包。默认缓存为 `../outputs/CAU-East-Campus-Assets`，可用 `CAU_ASSET_DIR` 指定其他目录。`bun run assets:check` 离线核验，`bun run assets:fetch` 补齐文件。实际网页按需加载[材质和分时光照](rendering.md)，构建下载量不代表首屏流量。
 
-- 公开下载地址含版本目录及文件名，例如 [plaza-shield-v1.0.0.bin](https://cau-east-assets.vercel.app/assets/v1.0.0/plaza-shield-v1.0.0.bin)。仅分发运行所需的文件。照片、视频、分栋白模和 Blender 工程无需下载。
-- 默认缓存为项目旁的 `../outputs/CAU-East-Campus-Assets/v版本号/文件名`。设置 `CAU_ASSET_DIR` 可自定义缓存根目录。旧版同一文件的缓存通过校验后可以直接复用。
-- 每次启动都按字节数和 SHA-256 检查文件。缺失或损坏时只重下对应文件。下载中断时可重跑原命令。新文件通过校验后才替换缓存。
-- 七项均通过后才写入 Git 忽略的 `seasons/assets/` 和 `grade/generated/`。预览和部署时，网页都从同一个站点加载资源。
-- [PR 工作流](../.github/workflows/pr.yml)每次按清单匿名下载、构建并测试，不需要仓库密钥或开关。
+表面包为 [CAUM](../scripts/asset-lib.mjs)，五组表面各含颜色、切线法线和粗糙度，共 15 张 1024² JPEG。
 
-## 基线用量
+| 表面 | CC0 来源 | 生成方式 |
+| --- | --- | --- |
+| 路面 | [Asphalt 04](https://polyhaven.com/a/asphalt_04)、[Asphalt 02](https://polyhaven.com/a/asphalt_02) | 第一组提供颗粒、法线与粗糙度，第二组提取较大范围的裂缝 |
+| 石材与砖面 | [Rough Concrete](https://polyhaven.com/a/rough_concrete) | 细骨料叠加在独立砖缝、分块和板边上 |
+| 外墙 | [Grey Plaster 02](https://polyhaven.com/a/grey_plaster_02) | 灰泥细节叠加于涂层、墙脚和泛碱区域 |
+| 木作 | [Fine Grained Wood](https://polyhaven.com/a/fine_grained_wood) | 用木条长边定向 |
+| 草地 | [Grass Ground](https://polyhaven.com/a/grass_ground) | 随季节调色，保留微表面法线和粗糙度 |
 
-Vite 构建需要以下七个输入文件。五份是贴图或环境光，另两份从原有源码的 Base64 数据中无损拆出。各文件已按 Drive 返回的文件名、父目录、大小和 SHA-256 核对。
+## 提交附件
 
-| ID | 用途 | 文件与下载链接 | 字节 | MiB |
-| --- | --- | --- | ---: | ---: |
-| `grassColor` | 草地颜色 4096² | [grass_ground_diff_4k-v1.0.0.jpg](https://cau-east-assets.vercel.app/assets/v1.0.0/grass_ground_diff_4k-v1.0.0.jpg) | 15,545,899 | 14.826 |
-| `grassNormal` | 草地法线 2048² | [grass_ground_nor_gl_2k-v1.0.0.jpg](https://cau-east-assets.vercel.app/assets/v1.0.0/grass_ground_nor_gl_2k-v1.0.0.jpg) | 5,968,024 | 5.692 |
-| `skyDay` | 白天天空 2K | [kloofendal_48d_partly_cloudy_puresky_2k-v1.0.0.hdr](https://cau-east-assets.vercel.app/assets/v1.0.0/kloofendal_48d_partly_cloudy_puresky_2k-v1.0.0.hdr) | 5,451,493 | 5.199 |
-| `skySunset` | 晚霞天空 1K | [qwantani_sunset_puresky_1k-v1.0.0.hdr](https://cau-east-assets.vercel.app/assets/v1.0.0/qwantani_sunset_puresky_1k-v1.0.0.hdr) | 1,061,624 | 1.012 |
-| `roadMesh` | 路网与标线 11 组 | [campus-road-mesh-v1.0.0.bin](https://cau-east-assets.vercel.app/assets/v1.0.0/campus-road-mesh-v1.0.0.bin) | 798,389 | 0.761 |
-| `asphalt` | 沥青路面 1K | [asphalt_02_diff_1k-v1.0.0.jpg](https://cau-east-assets.vercel.app/assets/v1.0.0/asphalt_02_diff_1k-v1.0.0.jpg) | 731,707 | 0.698 |
-| `insignia` | 广场盾徽顶点与索引 | [plaza-shield-v1.0.0.bin](https://cau-east-assets.vercel.app/assets/v1.0.0/plaza-shield-v1.0.0.bin) | 92,962 | 0.089 |
-| **合计** | | **7 份** | **29,650,098** | **28.277** |
+仅上传有权公开的文件。公开 PR 中的附件任何人都可下载。私人照片、令牌和原始采集资料勿贴到 PR。代码建模直接提交源码。把演示图或视频拖进 PR 正文，合并后 Actions 会把正文中的 GitHub 附件存到主库的 `PR-编号`。不扫描评论、Issue 或外站链接。单个文件最多 100 MiB，未登记附件每次最多 12 个。
 
-## 维护者更新单个素材
-
-1. 核实来源和分发授权，将新文件归档至[维护者网盘](https://drive.google.com/drive/folders/1SQIn6b5Y0aCTxcEZwUX9AI-9gI1McrYX)。只提升改动文件的版本，保留旧版。
-2. 在独立的 `cau-east-assets` 静态站中增加 `public/assets/v1.1.0/grass_ground_diff_4k-v1.1.0.jpg` 这样的新路径。部署时保留所有历史路径，沿用根目录的 `vercel.json` 缓存规则。只上传已审核的运行文件。不要用漫游网页产物覆盖素材站。
-3. 在代码仓库运行下面的命令。登记工具会匿名下载已发布的文件，比对本地内容，校验通过后才更新单个清单条目。
+要替换运行素材或保留源文件名，复制上传所得的 `https://github.com/user-attachments/assets/<UUID>` 地址，设为下面的 `URL` 变量，按实际来源和许可执行对应的一条命令。
 
 ```sh
-npm run assets:register -- grassColor "../incoming/grass_ground_diff_4k-v1.1.0.jpg"
-npm run build
-npm run test:web
+bun run assets:register archive ../hall.zip "$URL" '报告厅模型，作者自制' '仅存档'
+bun run assets:register asphalt ../asphalt-v1.1.0.jpg "$URL" '作者自制' 'CC0' --public
 ```
 
-4. 提交清单和相应源码。回滚时恢复旧清单并重新构建。协作者可按[协作约定](../CONTRIBUTING.md)在本地预览未发布的候选素材。
+只提交生成的 `assets/incoming/*.json`。运行文件使用清单已有 ID、递增的版本号和相同扩展名。仅在确认允许公开分发后使用 `--public`。源文件保存在 `source-摘要前缀`，不会解压或部署。可用 `bun run assets:preview asphalt ../asphalt-v1.1.0.jpg` 和 `bun run preview` 试用，重新构建恢复清单版本。
 
-## 路网与盾徽
+PR 检查不接触 Drive 凭据。它校验候选文件并上传实机对照图到 Actions 的 Artifacts。合入 main 后，Drive asset intake 上传并回读核验，同名不同内容会中止。获准公开的运行文件由 Drive 回读内容发布到 Releases。机器人把回执移到 `assets/archive/`，更新清单并推送 main。新运行版本在清单更新后的构建中生效。失败时仍使用上一个已登记版本。
 
-两份几何文件都使用本项目的 CAU1 布局。前四字节为 ASCII 的 `CAU1`，其后是小端 uint32 表长、UTF-8 JSON 数组 `[[名称, 字节数], …]` 和按序紧接的原始数据。读取代码见 [asset-lib.mjs](../scripts/asset-lib.mjs)。校徽的 `xy` 与 `triangles` 是小端 uint16 数组。路网的 11 组多边形由 [terrain.mjs](../grade/terrain.mjs) 解析。
+## 维护者设置
 
-修改道路中心线、宽度或影响路网的铺装后，先按现有清单构建，再运行以下命令。重新生成路网才需要 Python 和 Shapely。基线使用 Shapely 2.1.2。
+在 [Actions Secrets](https://github.com/Xu-pixel/cau-east-campus/settings/secrets/actions) 新增一个仓库 Secret `CAU_DRIVE_OAUTH`。值为 JSON 对象，包含 `client_id`、`client_secret`、`refresh_token` 三个字符串。Google 账号和 OAuth 授权需要能读取主库已有文件并创建文件和目录。工作流通过内置 GitHub 令牌写入回执，分支保护须允许此操作。
+
+在 [Drive asset intake](https://github.com/Xu-pixel/cau-east-campus/actions/workflows/drive.yml) 选择 main，先运行 `audit` 核验主库和 Releases。补录历史 PR 时运行 `archive` 并填写已合并的 PR 编号。也可使用 GitHub CLI。
 
 ```sh
-node scripts/scan-roads.mjs
-python -m pip install shapely==2.1.2
-python scripts/road-mesh.py 1.1.0
+gh workflow run drive.yml --ref main -f operation=audit
+gh workflow run drive.yml --ref main -f operation=archive -f pr=2
 ```
 
-候选文件在 `artifacts/roads/`。复核 `network.json`，将新的 `roadCutouts.json` 与 `grade/roadCutouts.json` 比对并同步有变化的部分。按上文上传并登记新的 `roadMesh`，和切割表一起提交。脚本不会自行覆盖当前模型。参考基线包含 72 条车道、70 条步行路线、17 处过街带及 280 个被重切的旧铺装面。仅改纵坡时先检查 `grade/relief.mjs`，未改平面则不必重发路网。
+未配置凭据时，纯代码合并照常进行。有附件的归档会明确报错，配置后重跑。补录还会处理当前 main 上所有待登记项。重复执行会复用同名同内容的文件。

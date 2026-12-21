@@ -1,7 +1,7 @@
 // 图书馆西北角。0 片 00:03–05 林带开口，00:09–14 地库，2 片回看水院路口。
 // 构造相对顺序取自实拍。路幅与坡度以铺地模数、层高作估算。
 export function westCorner(api,layout){
- const {box,flat,face,post,tube,group,tree,sign,block,sedan,cycle,tone,K,R,rnd,map}=api;
+ const {box,flat,face,post,tube,group,tree,sign,block,tone,K,R,rnd,map}=api;
  const {metal,glass,plain,stone,grass,hedge,frame,strip,pave,road,window,lantern,slat,snow}=K;
  const ivory=0xe4e4dd,iron=0x495053,soil=0x947554,stonegray=0x827e79;
  const plant=(x,z,w,d,h,c=0x506133)=>{
@@ -158,9 +158,7 @@ export function westCorner(api,layout){
  box(iron,metal,-31.05,-.046,-136.35,.341,.172,.539);
  box(0xa9a9a1,metal,-31.05,1.57,-136.35,.081,.972,.261);
  block(-31.05,-136.35,.35,.54);
- cycle(-29.44,-136.78,-.038,0,false);
  group('15 交通/西北角斜车位与路锥');
- for(const [x,z,d,c,t] of [[-39.29,-141.63,3,0x827f71,.37],[-42.58,-141.93,3,0x35383f,.36],[-46.9,-141.18,0,0xe3e2dc,-.04],[-45.32,-150.15,0,0x515464,0],[-45.33,-153.19,0,0x929389,0]])sedan(x,z,-.01,d,c,false,1,t);
  for(const z of [-139.65,-139.15]){
   const x=-47.27;
   post(0x30302b,frame,x,-.034,z,.207,.059,8);post(0x373938,frame,x,.012,z,.133,.591,9,.023);

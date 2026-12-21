@@ -1,4 +1,6 @@
 {
+  "installCommand": "bun install --frozen-lockfile",
+  "buildCommand": "bun run build",
   "outputDirectory": "dist",
   "rewrites": [
     {"source": "/webgl.html", "destination": "/index.html"},

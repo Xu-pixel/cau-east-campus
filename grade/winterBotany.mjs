@@ -1,11 +1,13 @@
 // All the small plant silhouettes share one mipmapped atlas. A tile occupies
 // 63 steps of an 8-bit UV grid. The 1-step gaps keep the different families
 // separate at oblique angles. Local (256,24) is the attachment of every stem.
+import {plantTexels} from './plantTextures.mjs';
 const {sin,cos,abs,round,floor,max,min,hypot,PI}=Math;
 const up=[0,1,0];
 export function winterPlantTexture(T){
  const canvas=document.createElement('canvas');
- canvas.width=canvas.height=2040;
+ canvas.width=canvas.height=plantTexels();
+ const step=canvas.width/255,scale=63*step/512;
  const g=canvas.getContext('2d');
  let seed=233427;
  const r=(a=0,b=1)=>{
@@ -31,21 +33,33 @@ export function winterPlantTexture(T){
   for(let d of [-1,1]){
    g.beginPath();
    for(const [u,v] of outline)g.lineTo(d*u+r(-.044,.044),v+r(-.038,.038));
-   g.closePath();g.fillStyle=ink(c,r(.77,1.1));g.fill();
+   g.closePath();
+   const tone=r(.77,1.1),pigment=g.createLinearGradient(0,.12,d*.63,.85);
+   pigment.addColorStop(0,ink(c,.74*tone));pigment.addColorStop(.57,ink(c,1.11*tone));
+   pigment.addColorStop(1,ink(c,.72*tone));g.fillStyle=pigment;g.fill();
+   g.save();g.clip();
+   // Bleached interveinal patches and crisp overturned margins.
+   g.strokeStyle=ink(c,1.18);g.lineWidth=.008;g.stroke();
+   for(let i=0;i<385;i++){
+    const u=.43+.409*sin(i*51.341),v=.61+.67*cos(i*14.74);
+    pip(u*d,v,i*.17,.006+.004*cos(i*1.28),.0029,ink(c,.91+.46*sin(i*63.14)))
+   }
    for(const [u,v] of [[1,.385],[.412,1.01],[.551,.09]]){
     stroke(0,.052,d*u,v,.013,ink(c,1.29));
     for(let i=1;i<=5;i++){
      const f=i/6;
-     stroke(d*u*f,v*f+.04,d*(u*f+.097),v*f+.19,.0063,ink(c,1.12))
+     stroke(d*u*f,v*f+.04,d*(u*f+.097),v*f+.19,.0063,ink(c,1.12));
+     stroke(d*(u*f+.041),v*f+.111,d*(u*f+.16),v*f+.161,.0027,ink(c,1.07))
     }
    }
+   g.restore()
   }
   stroke(0,-.024,0,1.35,.019,ink(c,1.32));
   for(let i=0;i<137;i++)pip(r(-.41,.41),r(.05,.94),r(0,5),r(.002,.028),r(.001,.017),ink(c,r(.46,1.22)));
   g.restore()
  }
  for(let tile=0;tile<16;tile++){
-  g.save();g.setTransform(504/512,0,0,-504/512,tile%4*512,2040-floor(tile/4)*512);
+  g.save();g.setTransform(scale,0,0,-scale,tile%4*64*step,canvas.height-floor(tile/4)*64*step);
   g.lineCap='round';g.lineJoin='round';
   g.beginPath();g.rect(3,3,506,506);g.clip();
   if(tile>=14){
@@ -75,6 +89,10 @@ export function winterPlantTexture(T){
     g.beginPath();g.moveTo(x-w*step,y);
     g.bezierCurveTo(x1-w*step,y1+w,x2+w*.58*step,y2+w,tip,z);
     g.bezierCurveTo(x2-w*.64*step,y2-w,x1+w*step,y1-w,x+w*step,y);g.fill();
+    if(w>1.46){
+     g.strokeStyle=ink(c,1.25);g.lineWidth=.37;
+     g.beginPath();g.moveTo(x,y);g.bezierCurveTo(x1,y1,x2,y2,tip,z);g.stroke()
+    }
     if(reed&&r()<.138){
      const a=.05+r(-.29,.37),len=r(24,62);
      for(let l=0;l<35;l++){
@@ -102,21 +120,37 @@ export function winterPlantTexture(T){
     if(u<13||u>499||v<11||v>499)return;
     const width=max(brush?.69:1.23,w*(1.-.83*f));
     stroke(x,y,u,v,width,ink(grain,tint*r(.8,1.1)));
-    if(width>1.75)stroke(x+width*.223,y,u+width*.203,v,width*.24,ink(grain,tint*1.42));
+    if(width>1.75){
+     // Follow the local tangent even on horizontal forks. Both edges
+     // remain inside the original silhouette and filter into its base tone.
+     const nx=cos(dir)*width,ny=-sin(dir)*width;
+     stroke(x+nx*.22,y+ny*.22,u+nx*.20,v+ny*.20,width*.24,ink(grain,tint*1.42));
+     stroke(x-nx*.31,y-ny*.31,u-nx*.28,v-ny*.28,width*.19,ink(grain,tint*.63));
+     if(width>3){
+      const f=.53+.29*sin(u*3.41+v),sx=x+f*(u-x),sy=y+f*(v-y);
+      stroke(sx-nx*.17,sy-ny*.17,sx+nx*.11,sy+ny*.11,.62,ink(grain,1.47))
+     }
+    }
     if(order>0&&i>=(order===1?1:0)&&r()<(sparse?.59:.91)){
      const off=dir+side*r(.25,brush?.89:1.16);
      const len=length*(order===1?r(.21,.52):r(.237,.514))*(1.-f*.57);
      sprout(u,v,off,len,max(1.,width*r(.39,.72)),order-1);
      side*=-1
     }else if(r()<.57){
-     pip(u,v,-dir,1.23,r(1.26,3.29),ink(grain,.81))
+     const bud=r(1.26,3.29);
+     pip(u,v,-dir,1.23,bud,ink(grain,.81));
+     pip(u+.44*cos(dir),v-.44*sin(dir),-dir,.42,bud*.72,ink(0xa97850))
     }
     if(plane&&order<2&&r()<(tile===8?.032:.044)){
      const b=u+r(-8,9),z=v-r(12,24);
      stroke(u,v,b,z,1.29,ink(0x634732));
      if(r()<.54){
       pip(b,z,0,4.77,5.46,ink(0x72452a));
-      pip(b+1,z+1,0,2.21,2.36,ink(0x99683d))
+      pip(b+1,z+1,0,2.21,2.36,ink(0x99683d));
+      for(let n=0;n<19;n++){
+       const f=n*2.399,rad=1+n*.197;
+       pip(b+rad*cos(f),z+rad*sin(f),f,.77,.43,ink(0x97643d,1.+.55*cos(f)))
+      }
      }
     }
     if(brush&&order<=1&&r()<.051){
@@ -136,7 +170,7 @@ export function winterPlantTexture(T){
   g.restore()
  }
  const texture=new T.CanvasTexture(canvas);
- texture.premultiplyAlpha=true;texture.anisotropy=2;
+ texture.premultiplyAlpha=true;texture.anisotropy=4;
  return texture
 }
 export const winterPlantDepthGLSL=`
@@ -149,7 +183,7 @@ void winterPlantDepth(int k,vec2 uv){
 }`;
 export const winterPlantGLSL=`
 uniform sampler2D uWinterPlants;
-void winterPlantSurface(int k,vec3 p,vec2 uv,float dist,inout vec3 a,inout vec3 n){
+float winterPlantSurface(int k,vec3 p,vec2 uv,float dist,inout vec3 a,inout vec3 n){
  if(k==34){
   // Each wrapped stem has a cylindrical UV seam. A turn advances about
   // 8.8 cm, with a puckered edge, loose fibres and a waxy highlight.
@@ -167,39 +201,20 @@ void winterPlantSurface(int k,vec3 p,vec2 uv,float dist,inout vec3 a,inout vec3 
   float glint=pow(max(0.,dot(normalize(uSun+normalize(cameraPosition-p)),n)),15.);
   a*=1.04-.29*seam+.29*lip+weave+.31*(cloth.r-.47)+.38*(wrinkle.r-.5)+.235*(cloth.g-.485);
   a+=vec3(.129,.141,.129)*glint;
-  return;
- }
- if(k==35){
-  // The peeling layers of plane bark are continuous across the seam of the
-  // trunk. Two oblique projections also cover the undersides of the forks.
-  vec2 q=vec2(p.x*.88+p.z*.67,p.y*.85-.23*p.z);
-  vec2 v=vec2(p.x*.62-p.z*.81,p.y*.72+.53*p.x);
-  vec4 skin=sfField(q*1.945);
-  vec4 peel=sfField(v*1.143+.214*skin.r);
-  vec4 large=sfField(q*.884+vec2(.121,.307)*(peel.r-.5));
-  float patchy=.609*large.r+.373*peel.r+.246*(skin.r-.5)+.028*(skin.g-.5);
-  float pale=1.-smoothstep(.438,.475,patchy);
-  float old=smoothstep(.55,.592,patchy);
-  float fissure=1.-smoothstep(.003,.022,abs(patchy-.557));
-  float wash=1.-smoothstep(.875,1.14,p.y+.19*(peel.r-.5));
-  vec3 shade=mix(vec3(.87,.856,.766),vec3(.563,.548,.49),old);
-  shade=mix(shade,vec3(1.263,1.222,1.157),pale);
-  shade=mix(shade,vec3(1.26,1.221,1.166),wash*.87);
-  a*=mix(shade,vec3(.87,.83,.81),.17)*(1.+.223*(skin.g-.5)+.167*(peel.r-.51)-.174*fissure);
-  n=normalize(n+vec3(.073*(peel.b-.48),.082*(skin.b-.51),.127*(skin.r-.53))*(1.+2.23*fissure));
-  return;
+  return 1.;
  }
  vec2 dx=dFdx(uv),dy=dFdy(uv);
  float m=max(dot(dx,dx),dot(dy,dy));
- float span=2040.*sqrt(m);
+ // Express the footprint in local drawing units at either atlas size.
+ float span=(512.*255./63.)*sqrt(m);
  float facing=abs(dx.x*dy.y-dx.y*dy.x)/max(1.e-12,m);
- vec4 f=textureGrad(uWinterPlants,uv,dx*.68,dy*.68);
+ vec4 f=textureGrad(uWinterPlants,uv,dx*.84,dy*.84);
  // Let the fine hairlines survive minification but avoid opaque blocks of
  // the last mip levels. The camera's subpixel offsets integrate contours.
  bool twig=k==36&&p.y>1.45;
  float cut=twig?.099+.244/(1.+span*.26)+.045*smoothstep(18.,76.,dist):k==37?.236:k==36?.266:.313;
  cut+=.41*(1.-smoothstep(.005,.069,facing));
- if(twig&&uSeason==6.)cut*=.59;
+ if(twig&&uSeason==6.)cut*=.83;
  if(f.a<cut) discard;
  a*=min(vec3(1.),f.rgb/f.a);
  if(!gl_FrontFacing) n=-n;
@@ -208,6 +223,7 @@ void winterPlantSurface(int k,vec3 p,vec2 uv,float dist,inout vec3 a,inout vec3 
   float back=pow(max(0.,dot(uSun,normalize(p-cameraPosition))),3.);
   a*=1.046+.191*back;
  }
+ return f.a;
 }`;
 
 // Winter tree and herb cells use the same interleaved material codes, normals
@@ -228,7 +244,9 @@ export function winterBatch({blender,group,face,emit,tone,K},name,shadow=true){
  function copyVertex(i,c,k,n){
   const a=i*3;
   const normal=n||[N[a]/127,N[a+1]/127,N[a+2]/127];
-  return vertex([P[a],P[a+1],P[a+2]],normal,c,k,UV[2*i],UV[2*i+1])
+  // A new face normal belongs to a sawn end. Its surface no longer
+  // follows the longitudinal bark coordinates of the preceding sleeve.
+  return vertex([P[a],P[a+1],P[a+2]],normal,c,k,n?0:UV[2*i],n?0:UV[2*i+1])
  }
  // axis and width are vectors in world units. A planar card keeps the
  // centre of the painted root exactly on the physical fork at every scale.

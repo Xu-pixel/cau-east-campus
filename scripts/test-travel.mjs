@@ -1,7 +1,7 @@
 // Exercise the actual input handlers and WebGPU camera. Only this temporary
 // build exposes a read-only snapshot of the pose and the canvas labels.
 import {build} from 'esbuild';
-import {chromium} from 'playwright-core';
+import {launchBrowser} from './browser.mjs';
 import assert from 'node:assert/strict';
 import {mkdirSync,readFileSync,writeFileSync,unlinkSync} from 'node:fs';
 import {resolve} from 'node:path';
@@ -27,12 +27,11 @@ const source=readFileSync('seasons/app.mjs','utf8').replace('/* DEV */',`
 const {outputFiles:[bundle]}=await build({
  stdin:{contents:source+'\nboot()',resolveDir:resolve('seasons')},
  bundle:true,write:false,target:'es2022',format:'iife',keepNames:true,minify:true,
- loader:{'.hdr':'binary','.jpg':'binary','.wgsl':'text'}
+ loader:{'.bin':'binary','.hdr':'binary','.jpg':'binary','.wgsl':'text'}
 });
 const html=readFileSync('seasons/index.html','utf8')
  .replace('<script type="module" src="/main.ts"></script>',()=>'<script>'+bundle.text.replace(/<\/script/gi,'<\\/script')+'</script>');
-const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'msedge',headless:true,
- args:['--force-high-performance-gpu','--use-angle=d3d11','--disable-background-networking']});
+const browser=await launchBrowser();
 const errors=[];
 async function open(mobile){
  const viewport=mobile?{width:390,height:844}:{width:1280,height:720};

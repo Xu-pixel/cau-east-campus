@@ -1,7 +1,8 @@
 // Supplemental geometry from the three 15 December clips. Coordinates are estimates.
 import {northGate} from './north.mjs';
+import {DX} from './survey.mjs';
 export function videoSite(api){
- const {box,flat,face,front,tube,post,oval,block,halo,sign,tree,group,tone,K,sedan,cycle,bin}=api;
+ const {box,flat,face,front,tube,post,oval,block,halo,sign,tree,group,tone,K,bin}=api;
  const {plain,stone,glass,frame,pave,strip,brick,hedge,grass,metal,window,road,slat,wood,lit,lantern,tile}=K;
  const {cos,sin,PI}=Math;
  const pale=0xe2dccb,white=0xe7e6dc,coal=0x283039,rim=0x8a9294,sill=0xb2afa5,sky=0x496579;
@@ -106,7 +107,6 @@ export function videoSite(api){
   // Strip paving across the approach is shared with the plaza grid.
   for(let i=0;i<7;i++)flat(i%2?0xa4a3a1:0xd3d1ca,strip,-32.82-i*1.34,.026,Z,1.325,13.27);
   sign('牢记嘱托  强农报国',-28.786,2.001,Z-5.79,1.987,.263,'w','#ffe7a2','serif');
-  for(let i=0;i<4;i++)cycle(-38.46,-91.78+i*.85,.028,i%2?0:2,i%3===0);
   group('19 西门/木花箱与交通锥');
   function flower(x,z,L,along){
    const b=(c,k,u,y,v,w,h,d)=>box(c,k,x+(along?u:v),y,z+(along?v:u),along?w:d,h,along?d:w);
@@ -241,50 +241,20 @@ export function videoSite(api){
   for(let i=0;i<=2;i++)box(pale,stone,-99.1+i*3.17,-.14,-170.87,.33,4.72,.309);
   box(pale,stone,-96.05,4.447,-170.68,10.58,.426,6.01);
   block(-96.05,-171.18,10.519,5.176,.61);
-  group('20 北街/信电学院与门廊');
-  const cx=-151,zc=-137.9;
-  const {plate:q,beam:v}=elevation(cx,zc);
-  v(0xb9b5a9,stone,0,-.21,-9,66.4,30.03,18);
-  v(0xe2dccf,stone,0,29.684,-8.96,66.88,.472,18.57);
-  for(let j=0;j<8;j++){
-   const y=3.604*j+.18;
-   v(pale,stone,0,y,.084,66.4,.28,.2);
-   for(let i=-8;i<=8;i++){
-    if(!i||(!j&&Math.abs(i)<3))continue;
-    const u=i*3.823;
-    if(Math.abs(i)%4===0)v(0xa26650,brick,u,y,.166,3.829,3.599,.222);
-    q(0xe3ddcb,stone,u,y+.86,.303,3.362,2.532);
-    for(let k=-1;k<=1;k++)q(tone(0x576773,1+.16*sin(i*2.2+j+k*1.3)),window,u+k*1.058,y+.954,.318,.993,2.313);
-    q(0xcacac2,metal,u,y+2.552,.342,3.187,.066);
-    if(j>0){
-     v(0xc2bcae,metal,u-1.16,y+.111,.483,.971,.661,.434);
-     q(0x74766e,slat,u-1.2,y+.221,.708,.695,.458);
-    }
-   }
-  }
-  v(pale,stone,0,4.029,.811,6.84,26.391,2.19);
-  for(let j=0;j<7;j++)for(const s of sides){
-   const y=4.821+j*3.528;
-   q(0x526472,window,s*1.687,y,1.922,2.716,2.85);
-   q(pale,metal,s*1.687,y+2.143,1.945,2.742,.059);
-   for(let n=-1;n<=1;n++)q(pale,metal,s*1.687+n*.635,y,1.947,.068,2.85)
-  }
-  v(pale,stone,11.52,28.728,.36,15.19,2.776,.38);
-  sign('信息与电气工程学院',cx+.592,30.493,zc-11.52,14.51,1.214,'e','#3e4051');
-  sign('COLLEGE OF INFORMATION AND ELECTRICAL ENGINEERING',cx+.592,29.526,zc-11.52,14.35,.433,'e','#3a3b42');
-  v(0x5c5152,metal,0,3.79,1.89,16.44,.437,5.81);
-  v(0x472224,frame,0,2.384,2.743,6.6,1.391,.2);
-  for(const s of sides)v(pale,stone,3.68*s,0,2.63,.535,3.95,.474);
-  for(let j=-2;j<=2;j++)v(coal,glass,j*1.078,.163,1.451,1.02,2.606,.133);
-  for(let j=0;j<5;j++)v(sill,stone,0,-.079,3.48+j*.314,14.99,.671-j*.127,.354);
-  block(cx+2.475,zc,5.95,15.17,.54);
-  sign('信息与电气工程学院',cx+2.871,3.067,zc,5.84,.665,'e','#ed5543');
-  for(let j=-3;j<=3;j++)cone(-142.42,zc+j*1.866,-.024);
+  // Retain the surveyed bedding strips under the new entrance treads.
+  const baseStep=elevation(-151,-137.9).beam;
+  for(let j=0;j<5;j++)baseStep(sill,stone,0,-.079,3.48+j*.314,14.99,.061,.354);
   group('20 北街/实验楼停车带');
-  rowTrees(-68.8,-129.52,-8.4,0,9);
-  for(let i=0;i<8;i++)sedan(-70.72-i*7.47,-131.82,-.034,i%3===1?0:2,[0x283443,0xbab7ac,0x454649,0x24282a,0x8c98a0,0xf0eee6,0x405466,0xbebdbc][i],false,0);
-  for(let i=0;i<2;i++)sedan(-99.32,-146.25-i*5.634,-.027,1,i?0xe7e6de:0xa0b5c2,false,0);
-  for(let i=0;i<5;i++)cycle(-99.381,-156-i*.823,-.027,i%3===2?0:2,i%3===0);
+  // Taken from the north street pan. The near pair flank the hut, with
+  // longer gaps down the parking strip towards the lecture hall.
+  const trunks=[-78.41,-81.66,-87.16,-96.64,-103.11,-110.96,-117.64];
+  for(const [i,x] of trunks.entries()){
+   const u=DX(x);
+   tree(u,-129.52,(x> -84?7.73:11.44)+sin(i*3.41),2.52+.43*cos(i*2.67));
+   block(u,-129.52,.36,.36,.84,.67)
+  }
+  // Keep the last two trunks east of the projecting stage entrance.
+  rowTrees(-113.45,-124.9,0,5.7,2);
   for(const x of [-91.67,-97.52]){
    const z=-142.97;
    post(white,metal,x,-.02,z,.122,6.61,9,.071);
@@ -298,7 +268,7 @@ export function videoSite(api){
  }
  function sports(){
   const cx=151.5,cz=139,run=42.2,inner=36.5,lane=1.22;
-  const stripe=0xd4d1c7,tartan=0x914151,turf=0x425c50;
+  const stripe=0xc6c4b9,tartan=0x773e50,turf=0x344b43;
   group('21 运动场/跑道与草皮',false);
   flat(0x747976,road,162,-.059,140,124,207);
   flat(0xaeaaa1,pave,162,-.016,140,124,189.75);
@@ -310,7 +280,6 @@ export function videoSite(api){
    box(0x86847a,stone,x,-.022,37.5,6.81,.157,1.93);
    box(0x666f3b,hedge,x,.122,37.5,6.57,.44,1.69);block(x,37.5,6.83,1.95,.48)
   }
-  for(let i=0;i<2;i++)sedan(143.86+i*7.6,33.36,-.031,0,[0xb3b1ac,0x686156,0x414f60,0xe6e7e6][i],false,0);
   for(const x of [110.5,115.6,120.7,125.8,130.9,136,141.1,146.2,151.3,156.4,161.5,166.6,171.7,176.8,181.9,187])flat(0xddd5c6,plain,x,-.004,44.7,2.83,.102);
   // A continuously rounded 400 m track. Each curved stripe is a ring of
   // flat polygons, not a line primitive with a screen-space thickness.
@@ -326,14 +295,14 @@ export function videoSite(api){
   }
   flat(turf,K.turf,cx,.008,cz,inner*2,run*2);
   for(let i=0;i<16;i++)
-   flat(i%2===0?0x3f6351:0x426758,K.turf,cx,.011,cz+(i-7.5)*run/8,inner*2-.01,run/8-.003);
+   flat(i%2===0?0x304d43:0x344f46,K.turf,cx,.011,cz+(i-7.5)*run/8,inner*2-.01,run/8-.003);
   for(const s of sides){
    const z=cz+s*run,a=s>0?0:PI;
    arc(cx,z,0,inner,a,a+PI,112,.008,turf,K.turf);
    for(let j=0;j<=8;j++){
     const r=inner+j*lane;
     if(j<8){
-     const c=j%3===1?0x894150:tartan;
+     const c=j%3===1?0x773a49:tartan;
      flat(c,K.tartan,cx+s*(r+lane*.5),.009,cz,lane,run*2);
      arc(cx,z,r,r+lane,a,a+PI,112,.009,c,K.tartan)
     }
@@ -361,7 +330,7 @@ export function videoSite(api){
   group('21 运动场/球门和斜撑网');
   function goal(x,z,dir,across,w,h,d){
    const p=(u,y,v)=>across?[x+u,y+.02,z+v*dir]:[x+v*dir,y+.02,z+u];
-   function metalBar(u,y,v,U,Y,V,r){tube(0xdddcd3,metal,p(u,y,v),p(U,Y,V),r,r,7,false)}
+   function metalBar(u,y,v,U,Y,V,r){tube(0xa4aaa8,plain,p(u,y,v),p(U,Y,V),r,r,7,false)}
    const r=w>6?.058:.041,deep=d*.46;
    for(const s of sides){
     metalBar(s*w/2,0,0,s*w/2,h,0,r);
@@ -374,13 +343,13 @@ export function videoSite(api){
    metalBar(-w/2,h,deep,w/2,h,deep,.022);
    for(let j=1;j<w/.18;j++){
     const u=j*.18-w*.5;
-    face(0xb9bab2,plain,p(u,.046,d),p(u+.012,.046,d),p(u+.012,h,deep),p(u,h,deep));
-    face(0xb9bab2,plain,p(u,h,deep),p(u+.012,h,deep),p(u+.012,h,0),p(u,h,0));
+    face(0x757f81,plain,p(u,.046,d),p(u+.008,.046,d),p(u+.008,h,deep),p(u,h,deep));
+    face(0x757f81,plain,p(u,h,deep),p(u+.008,h,deep),p(u+.008,h,0),p(u,h,0));
    }
    for(let j=1;j<h/.18;j++){
     const y=.18*j,v=d-(d-deep)*y/h;
-    face(0xb5b6af,plain,p(-w/2,y,v),p(w/2,y,v),p(w/2,y+.012,v),p(-w/2,y+.012,v));
-    for(const s of sides)face(0xb5b6af,plain,p(s*w*.5,y,0),p(s*w*.5,y,v),p(s*w*.5,y+.013,v),p(s*w*.5,y+.013,0))
+    face(0x727b7d,plain,p(-w/2,y,v),p(w/2,y,v),p(w/2,y+.008,v),p(-w/2,y+.008,v));
+    for(const s of sides)face(0x727b7d,plain,p(s*w*.5,y,0),p(s*w*.5,y,v),p(s*w*.5,y+.008,v),p(s*w*.5,y+.008,0))
    }
    const center=p(0,0,d*.5);
    block(center[0],center[2],across?w+.08:d+.08,across?d+.08:w+.08,.28,.37)
@@ -389,6 +358,9 @@ export function videoSite(api){
    goal(cx,cz+s*52.5,s,true,7.32,2.44,1.91);
    for(let z of [92.25,102.5,174.4])goal(cx+s*34,z,s,false,4,2,1.22)
   }
+  // The December pan passes a second practice goal just inside the bend.
+  // The existing measured line and the track remain continuous behind it.
+  goal(cx+34,183.79,1,false,4.32,2.11,1.69);
   group('21 运动场/分道线、沿沟与起跑标志',false);
   for(const s of sides){
    const x=cx+s*(inner+8*lane+.187);
@@ -434,37 +406,10 @@ export function videoSite(api){
    for(let i of [-1,0,1])box(0x565752,metal,x,0,z+1.527*i,.427,.447,.096);
    block(x,z,.574,3.74,.55)
   }
-  group('21 运动场/体育馆低翼和附馆');
-  // The field-facing apron has moved into the main hall generator.
-  // The lower wing returns towards the playing field.
-  for(let j=0;j<5;j++){
-   const x=63.77+6.822*j;
-   box(0xb6b0a4,stone,x,.016,65.87,.255,7.46,.383);
-   box(0x545854,frame,x+3.36,.191,65.794,6.21,3.321,.082);
-   if(j===2){
-    for(let k=0;k<5;k++)box(0x829295,window,x+.992+k*1.159,.253,65.858,1.114,3.12,.085)
-   }else box(0x9e9c93,slat,x+3.36,.231,65.878,5.98,3.186,.132)
-  }
-  const {plate:t,beam:e}=elevation(98,59.57);
-  e(0xb2aea3,stone,0,-.121,-17.21,12.313,7.573,34.42);
-  for(const s of sides){
-   const A=[98.31,9.59,59.57],B=[98.31,7.44,59.57+6.39*s],
-     C=[63.42,7.44,59.57+6.39*s],D=[63.42,9.59,59.57];
-   if(s===1)face(0x5e6464,metal,A,D,C,B);else face(0x5e6464,metal,A,B,C,D);
-   face(0x928e87,slat,[98,7.43,59.57],[98,7.43,59.57+6.19*s],[98,9.58,59.57]);
-   for(let i=0;i<14;i++)box(0x555d60,window,64.79+i*2.37,4.78,59.57+6.18*s,2.29,2.39,.055)
-  }
-  for(let j=-5;j<=5;j++){
-   t(0x485761,glass,j*1.047,4.791,.04,.96,3.92-.325*Math.abs(j));
-   t(rim,metal,j*1.047,6.497,.063,.97,.055)
-  }
-  e(0x3e5059,glass,4.038,.019,.132,2.601,3.821,.188);
-  e(sill,stone,4.038,3.864,.508,3.061,.203,1.086);
-  block(81.34,59.58,34.52,12.43,1.37);
+  // The northern service wing and its external plant share the survey in fieldWalk.
+  group('12 附馆/冷却设备及低翼共用基板');
+  box(0x948e84,stone,80.79,-.121,59.57,34.42,.055,12.313);
   // The revised south elevation is generated in residence.mjs.
-  const SX=143.08,SZ=29.86;
-  group('21 运动场/公寓南侧单车');
-  for(let j=0;j<7;j++)cycle(122.96+j*1.28,31.513,-.022,j%3===1?3:1,j%3===1);
   // Leave a continuous approach from the south walk to the climbing pads.
   group('21 运动场/场边树阵');
   for(let j=0;j<12;j++){

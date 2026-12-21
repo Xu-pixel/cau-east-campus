@@ -1,7 +1,9 @@
+export {barkTexture} from './plantTextures.mjs';
+
 // The layers in this array have isolated mip chains. Each field is seamless and
 // deterministic, with no images or network requests needed at run time.
 export function makeSurfaceTexture(THREE){
-  const w=512, N=w*w, data=new Uint8Array(N*4*4), field=new Float32Array(N);
+  const w=512, N=w*w, data=new Uint8Array(N*4*2), field=new Float32Array(N);
   let seed=0x711ca;
   function rand(){
     seed=(Math.imul(seed,1664525)+1013904223)>>>0;
@@ -75,9 +77,8 @@ export function makeSurfaceTexture(THREE){
       data[k]=byte(data[k]+v*(1-dist*.67)+24*b);
     }
   }
-  // Three procedural layers generated once, packed as [tone, dH/du,
-  // dH/dv, open pore]. Separate layers keep the mip chain of every material
-  // periodic. Surface relief is differentiated here, never per fragment.
+  // One auxiliary mineral field, packed as tone, dH/du, dH/dv and pore.
+  // Primary wood and bark now have separate texture sources.
   const heights=new Float32Array(N);
   function normals(layer,gainX,gainY){
     for(let y=0;y<w;y++)for(let x=0;x<w;x++){
@@ -113,69 +114,7 @@ export function makeSurfaceTexture(THREE){
     }
   }
   normals(1,1.16,1.16);
-  // Tangentially cut slats: vessels follow growth rings; the surrounding
-  // latewood bends around compact elliptical knots. All four sides wrap.
-  const strand=Float32Array.from({length:w},()=>rand()-.5);
-  const cycle=u=>wave[Math.floor(u)&511];
-  for(let y=0;y<w;y++)for(let x=0;x<w;x++){
-    const i=x+y*w,k=4*(2*N+i);
-    let distortion=4.36*cycle(x+2*y)+1.95*cycle(3*x+5*y)+5.9*field[i];
-    let heart=0,ring=0;
-    for(let knot=0;knot<3;knot++){
-      const u=(((x-51-137*knot+256)&511)-256)*.95;
-      const v=(((y-103-197*knot+256)&511)-256)*.63;
-      const d2=u*u+v*v;
-      if(d2>1880)continue;
-      const window=1-d2/1880;
-      const envelope=window*window;
-      const d=Math.sqrt(d2)+.37*field[i],radius=7.5+1.375*knot;
-      distortion+=v*envelope*(1.+knot*.5);
-      if(d<radius)heart=1.-.2*d/radius;
-      ring+=envelope*cycle(d*36)*.57;
-    }
-    const band=y+distortion;
-    const fiber=(y+.63*distortion+1.33*cycle(x+y*6));
-    const edge=.5+.5*cycle(53*band+45*cycle(7*band)+24*cycle(x+12*y)+.8*field[i]);
-    const ray=.28*strand[Math.floor(fiber)&511]+.48*strand[Math.floor(3*fiber)&511];
-    const grain=field[index(x,y*4)]*.52+field[index(x,y*17)]*.32;
-    const streak=cycle(x+18*y)*.12+grain*1.9+ray+field[i]*.42;
-    const latewood=edge*edge*edge;
-    const g=-42*latewood-61*heart+61*streak+49*ring+23*(rand()-.5);
-    data[k]=byte(140+g);
-    data[k+3]=byte(112+52*latewood+12*heart-22*streak+(rand()-.5)*42);
-    heights[i]=g*.66+2.8*(rand()-.5);
-  }
-  normals(2,.92,1.58);
-  // Raised overlapping plates and hairline furrows in mature bark.
-  // Render in unwarped coordinates first, then curl the fissures with a
-  // periodic low-frequency field to avoid an artificial grid of ridges.
-  const plate=new Float32Array(N);
-  for(let i=0;i<1780;i++){
-    const x=rand()*w,y=rand()*w,r=1.5+9.8*rand()**1.5,l=3.4+rand()*24;
-    const slope=(rand()-.5)*.17,h=36+rand()*66;
-    for(let j=Math.floor(y-l);j<=y+l;j++){
-      const u=x+slope*(j-y),v=Math.abs((j-y)/l);
-      for(let q=Math.floor(u-r);q<=u+r;q++){
-        const dx=Math.abs(q-u)/r;
-        const edge=1.-dx*dx-v**3;
-        if(edge<0)continue;
-        const k=index(q,j);
-        plate[k]=Math.max(plate[k],h*Math.min(1,edge*2.27)*(1.-.27*dx));
-      }
-    }
-  }
-  for(let y=0;y<w;y++)for(let x=0;x<w;x++){
-    const i=x+y*w,k=4*(3*N+i);
-    const u=x+7.8*field[i]+3.7*field[index(2*x,4*y)]+1.3*(rand()-.5);
-    const v=y+13*field[index(x,y)]+2.9*(rand()-.5);
-    const p=plate[index(Math.floor(u),Math.floor(v))];
-    const fiber=field[index((u*9)|0,y)]*46;
-    const tone=(p-53)*1.49+fiber+field[i]*57+(rand()-.5)*61;
-    data[k]=byte(128+tone);data[k+3]=byte(162-1.14*p+65*field[i]);
-    heights[i]=tone*.71+fiber*.58;
-  }
-  normals(3,1.23,.75);
-  const tex=new THREE.DataArrayTexture(data,w,w,4);
+  const tex=new THREE.DataArrayTexture(data,w,w,2);
   tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
   tex.generateMipmaps=true;
   tex.minFilter=THREE.LinearMipmapLinearFilter;
@@ -186,7 +125,8 @@ export function makeSurfaceTexture(THREE){
 }
 
 export const surfaceGLSL = `
-uniform highp sampler2DArray uSurface;
+uniform highp sampler2DArray uSurface,uMaterials;
+uniform sampler2D uBark,uShrub;
 vec4 sfField(vec2 uv){return texture(uSurface,vec3(uv,0.));}
 // Dielectric GGX lobe. Approximate the angle of incidence at the half-vector
 // from the three dot products already used by the main light. Bound tiny
@@ -433,7 +373,7 @@ void campusSurface(in vec3 p, in vec3 ng, in int k, in float mode,
     vec4 grain=sfField(mat2(.405,.17,-.17,.405)*uv+vec2(.64,.23));
     if(!white&&strength>0.)mineral=texture(uSurface,vec3(uv*1.14,1.));
     if(k==6){
-      vec2 dim=vec2(.246,.075);
+      vec2 dim=vec2(.245,.065);
       vec2 b=(uv+.0026*(grain.gb-vec2(.48,.53))+.003*(mineral.gb-.5))/dim;
       b.x+=.5*mod(floor(b.y),2.);
       vec2 off=fract(b)-.5,d=dim*(.5-abs(off));
@@ -465,25 +405,60 @@ void campusSurface(in vec3 p, in vec3 ng, in int k, in float mode,
     n=normalize(ng+bump.x*sfU+bump.y*sfV);
     return;
   }
-  if(k==7 || k==8){
-    vec4 detail=sfField(uv*.177+vec2(.13,.51));
-    vec4 foliage=sfField(mat2(.96,-.28,.28,.96)*uv*(k==7?.51:1.18)+detail.r*.19);
-    float vein=foliage.b-.49;
-    float shade=(foliage.r-.5)*.36+vein*(k==7?.91:.67)+.54*(detail.r-.5);
-    albedo*=1.+shade;
-    albedo+=vec3(.053,.016,-.029)*shade;
-    albedo*=mix(k==7?.74:.88,1.,clamp(.2+ng.y,0.,1.));
-    n=normalize(ng+(k==7?.85:.63)*((detail.b-.49)*sfU+vein*sfV));
-    rough=.91;
+  if(k==7){
+    mat2 turn=mat2(.743,-.669,.669,.743);
+    float leafMask=smoothstep(.361,.657,sfField(uv*.157).r);
+    vec3 shrub=mix(texture(uShrub,uv*.613).rgb,texture(uShrub,turn*uv*.73).rgb,leafMask);
+    albedo=mix(albedo,shrub,.81)*mix(.74,1.04,clamp(.2+ng.y,0.,1.));
+    n=normalize(ng+.59*((shrub.r-.237)*sfU+(shrub.g-.319)*sfV));
+    rough=rain?.45:.696;
     return;
   }
-  if(k==16 || k==20){
-    // Clamp bark variation on trunks with a whitewashed foot. The vertex
-    // colour selects bark, whitewash or a particular timber stain.
-    bool trunk=k==16;
+  if(k==8){
+    vec4 detail=sfField(uv*.177+vec2(.13,.51));
+    mat2 rotate=mat2(.743,-.669,.669,.743);
+    vec4 a=texture(uMaterials,vec3(uv*.387,4.));
+    vec4 b=texture(uMaterials,vec3(rotate*uv*.452+vec2(.461,.347),4.));
+    float groundMix=smoothstep(.316,.699,detail.r);
+    vec4 blades=mix(a,b,groundMix);
+    float shade=clamp(1.+1.724*(blades.r-.47)+.35*(detail.r-.5),.32,1.549);
+    albedo*=shade*mix(.88,1.,clamp(.2+ng.y,0.,1.));
+    vec2 relief=mix(a.gb-.5,transpose(rotate)*(b.gb-.5),groundMix);
+    n=normalize(ng+.815*(relief.x*sfU+relief.y*sfV));
+    rough=clamp(.282+.647*blades.a,.591,.963);
+    return;
+  }
+  if(k==16 || k==35){
+    // Paint follows the stump, leaving the deepest fissures exposed.
+    // On main limbs longitudinal UVs follow the actual branch length.
+    bool trunk=vUv.y>.5;
+    vec2 treeUV=trunk?vec2(vUv.x,p.y*.727)+mat2(.016,.039,-.014,-.056)*p.xz:
+                vUv.y>.002?vUv*vec2(1.,21.6):uv*vec2(1.73,.72);
+    vec4 grain=texture(uBark,treeUV);
+    vec4 chips=texture(uBark,treeUV*vec2(3.,2.71)+.318);
+    float cloud=sfField((p.xy+p.z*vec2(.652,-.313))*.618).r;
+    float valley=grain.a+.47*(chips.a-.39)+.27*(cloud-.5);
+    float bristle=.46*(chips.r-.48)+.42*(grain.r-.48)+.21*(cloud-.5);
+    float transition=.068+min(.23,fwidth(vUv.y));
+    float paint=smoothstep(.5-transition,.5+transition,2.*vUv.y-1.+bristle);
+    float lime=paint*smoothstep(.51,.61,vUv.y)*(1.-smoothstep(.356,.598,valley));
+    float patina=.63*(grain.r-.48)+.31*(chips.r-.48)-.26*(grain.a-.39)+.24*(cloud-.5);
+    if(k==35){
+      float scale=smoothstep(.424,.574,.69*cloud+.31*grain.r);
+      albedo=mix(vec3(.397,.351,.26),vec3(.747,.716,.658),scale);
+    }
+    albedo=mix(albedo,vec3(.818,.8,.764),lime);
+    albedo*=1.+patina*(1.-.13*lime)-(rain?.119:0.);
+    vec2 slope=(grain.gb-.5)+.377*(chips.gb-.5);
+    vec3 across=trunk?normalize(vec3(ng.z,.0001,-ng.x)):sfU;
+    n=normalize(ng+(across*slope.x+sfV*slope.y)*(k==35?.69:1.14));
+    rough=clamp(.74+.178*grain.a+.059*lime-(rain?.17:0.),.51,.98);
+    return;
+  }
+  if(k==20||k==43){
     bool turn=false;
     #ifdef SHADER_TYPE
-    if(!trunk){
+    {
       // The longer side of a plank's UV rectangle defines the grain.
       // Compare the two projected lengths before dividing by the common
       // Jacobian determinant, which also keeps edge-on slats well behaved.
@@ -494,32 +469,18 @@ void campusSurface(in vec3 p, in vec3 ng, in int k, in float mode,
     #endif
     vec2 chart=turn?uv.yx:uv;
     vec4 cloud=sfField(chart*vec2(.432,.83));
-    vec2 t=trunk?uv*vec2(1.86,.814):chart*vec2(.634,1.94);
-    // Perturb phases continuously; do not disturb mip filtering at seams.
-    t+=vec2(cloud.r-.5,cloud.r-.5)*(trunk?vec2(.075,.068):vec2(.12,.04));
-    vec4 grain=texture(uSurface,vec3(t,trunk?3.:2.));
-    vec2 shift=grain.gb-.5;
+    vec2 t=chart.yx*vec2(1.12,.572);
+    vec4 grain=texture(uMaterials,vec3(t,3.));
+    vec2 shift=grain.bg-.5;
     float wetEdge=rain?1.-smoothstep(.03,.55,p.y+.06*cloud.r):0.;
-    if(trunk){
-      float whitewash=smoothstep(.56,.76,albedo.g);
-      float fissure=smoothstep(.46,.77,grain.a);
-      vec4 chips=texture(uSurface,vec3(t*vec2(3.79,2.34),3.));
-      float ridge=.697*(grain.r-.5)+.295*(chips.r-.5)+.29*(cloud.r-.5)-.094*fissure;
-      shift+=.44*(chips.gb-.5);
-      albedo*=1.+ridge*(1.-.56*whitewash)-.23*wetEdge;
-      albedo+=vec3(.016,.037,-.021)*(1.-whitewash)*smoothstep(.63,.78,cloud.r);
-      n=normalize(ng+.92*(sfU*shift.x+sfV*shift.y));
-      rough=.891+.069*fissure-.074*wetEdge;
-    }else{
-      float dry=.29*(cloud.r-.5)+.093*(cloud.g-.48);
-      float wear=smoothstep(.58,.756,cloud.r);
-      float sunBleach=.065*wear+.057*float(sfFlat);
-      albedo*=1.+.728*(grain.r-.5)+dry-.13*wetEdge;
-      albedo=mix(albedo,vec3(.79,.73,.63),sunBleach);
-      if(turn)shift=shift.yx;
-      n=normalize(ng+.24*(sfU*shift.x+sfV*shift.y));
-      rough=clamp(.452+.27*(grain.a-.5)+.137*wear-.095*wetEdge,.295,.77);
-    }
+    float dry=.29*(cloud.r-.5)+.093*(cloud.g-.48);
+    float wear=smoothstep(.58,.756,cloud.r);
+    float sunBleach=.065*wear+.057*float(sfFlat);
+    albedo*=1.+2.43*(grain.r-.197)+dry-.13*wetEdge;
+    albedo=mix(albedo,vec3(.79,.73,.63),sunBleach);
+    if(turn)shift=shift.yx;
+    n=normalize(ng+1.34*(sfU*shift.x+sfV*shift.y));
+    rough=clamp(.517+.79*(grain.a-.892)+.137*wear-.095*wetEdge,.295,.77);
   }
 }
 `;

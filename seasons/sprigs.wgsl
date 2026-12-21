@@ -24,7 +24,7 @@ fn pigment(p:vec3f,st:vec2f,leafN:vec4f,root:vec4f,axis:vec4f,eye:vec3f,sun:vec3
    albedo=mix(vec3f(.015,.043,.011),vec3f(.112,.186,.049),tint);
    if(spring){albedo*=vec3f(1.27,1.165,.81);}
    if(late){albedo*=vec3f(1.35,.942,.717);}
-   if(winter){albedo=mix(albedo*.57,vec3f(.138,.114,.038),choice.x*.72);}
+   if(winter){albedo=mix(albedo*vec3f(.669,.332,.237),vec3f(.156,.078,.028),.42+choice.x*.53);}
    let x=abs(st.x-.5)*2.;
    let vein=t*7.65-.25*x-.67*x*x+leafN.w;
    let branch=(1.-smoothstep(.0,.085,abs(fract(vein)-.5)))*(1.-x)*(1.-smoothstep(1.5,4.,d));

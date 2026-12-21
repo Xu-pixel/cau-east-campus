@@ -1,4 +1,5 @@
 import {winterBatch} from './winterBotany.mjs';
+import {plantTexels} from './plantTextures.mjs';
 // Four procedural branch sprays. R stores leaf lightness, GB the local normal deviations.
 // The root sits at (0.5, 0.055) in each quadrant. UVs leave a gutter for filtering.
 const {sin,cos,PI,floor,round,sqrt,abs,max,min,hypot}=Math,tau=2*PI;
@@ -12,9 +13,10 @@ function series(initial){
  let s=initial;
  return (a=0,b=1)=>{s=(Math.imul(1664525,s)+1013904223)>>>0;return a+(b-a)*s/4294967296}
 }
-export function leafTexture(T,flowering=false,resolution=1){
+export function leafTexture(T,flowering=false){
  const canvas=document.createElement('canvas'),size=512;
- canvas.width=canvas.height=2*size*resolution;
+ canvas.width=canvas.height=plantTexels();
+ const step=canvas.width/255,resolution=126*step/size;
  const g=canvas.getContext('2d'),r=series(2074119);
  const channel=n=>round(min(255,max(0,n*255)));
  const ink=(a,b,c)=>'rgb('+channel(a)+','+channel(b)+','+channel(c)+')';
@@ -26,7 +28,7 @@ export function leafTexture(T,flowering=false,resolution=1){
   g.lineTo(u+dx*.19,v+dy*.19);g.quadraticCurveTo((x+u+dx)*.5+b*2,(y+v+dy)*.5,x+dx,y+dy);
   g.fill()
  }
- function blade(x,y,angle,len,width,light,rounder){
+ function blade(x,y,angle,len,width,light,tile){
   if(flowering){
    // Uneven groups of five petals at the tip of each thin shoot, two
    // different normal directions per pair. Keep the branch masks identical.
@@ -48,12 +50,39 @@ export function leafTexture(T,flowering=false,resolution=1){
   }
   const vx=cos(angle)*len,vy=sin(angle)*len;
   const bend=r(-.24,.24),nx=-sin(angle)*width,ny=cos(angle)*width;
-  const high=r(.38,.51),low=rounder?.79:.6;
+  const high=r(.38,.51),low=tile===0||tile===3?.79:.6;
   const u=r(.11,.89),v=r(.1,.91),d=r(-.1,.135);
+  if(tile===2){
+   // The two fan lobes have separate normals and forked, radiating veins.
+   // The third quadrant is also the far representation of the 3D ginkgo.
+   g.save();g.translate(x,y);g.rotate(angle);g.scale(len,1.19*sqrt(width*len));
+   g.strokeStyle=ink(light*.74,u,v);g.lineWidth=.083;
+   g.beginPath();g.moveTo(0,0);g.lineTo(.23,0);g.stroke();
+   for(const side of [-1,1]){
+    const k=side+bend*.34;
+    g.fillStyle=ink(light+d*side,u+side*.16,v-side*.088);
+    g.beginPath();g.moveTo(.18,0);g.quadraticCurveTo(.56,.35*k,.75,.98*k);
+    g.quadraticCurveTo(.93,.888*k,.94,.59*k);
+    g.quadraticCurveTo(1.04,.43*k,.988,.134*k);
+    g.lineTo(.79+bend*.39,0);g.closePath();g.fill();
+    g.strokeStyle=ink(light+.14,u+.08*side,v);g.lineWidth=.034;
+    g.beginPath();
+    for(let j=0;j<4;j++){
+     const f=.12+.17*j;
+     g.moveTo(.22,0);g.quadraticCurveTo(.623,f*.33*k,.95-f*f*.34,f*k)
+    }
+    g.stroke()
+   }
+   g.restore();return
+  }
   // Two differently lit faces of a folded lamina. The midrib runs through the tip.
   for(let s of [-1,1]){
    const m=bend+s;
-   g.fillStyle=ink(light+s*d,u+s*.09,v-s*.08);
+   const shade=g.createLinearGradient(x,y,x+vx,y+vy);
+   shade.addColorStop(0,ink(light+s*d-.119,u,v));
+   shade.addColorStop(.61,ink(light+s*d+.053,u+s*.109,v-s*.095));
+   shade.addColorStop(1,ink(light+s*d-.052,u-.021,v));
+   g.fillStyle=shade;
    g.beginPath();g.moveTo(x,y);
    g.bezierCurveTo(x+vx*.19+nx*m*.73,y+vy*.19+ny*m*.73,
       x+vx*high+nx*m*1.31,y+vy*high+ny*m*1.31,x+vx*low+nx*m*.69,y+vy*low+ny*m*.69);
@@ -61,7 +90,7 @@ export function leafTexture(T,flowering=false,resolution=1){
    g.quadraticCurveTo(x+vx*.51+nx*(bend*1.6-s*.12),y+vy*.51+ny*(bend*1.6-s*.12),x,y);
    g.closePath();g.fill()
   }
-  if(resolution>1&&width>3.7){
+  if(width>3.7){
    // Layer branching veins into the same premultiplied normal atlas so
    // their contrast decays with the area of a projected leaf.
    g.strokeStyle=ink(light+.088,u-.032,v+.028);g.lineWidth=.35;
@@ -69,7 +98,8 @@ export function leafTexture(T,flowering=false,resolution=1){
    for(const f of [.23,.415,.60])for(const side of [-1,1]){
     g.moveTo(x+f*vx+bend*nx,y+f*vy+bend*ny);
     const d=(.84-.47*f)*side+bend;
-    g.lineTo(x+(f+.18)*vx+d*nx,y+(f+.18)*vy+d*ny)
+    g.quadraticCurveTo(x+(f+.068)*vx+.82*d*nx,y+(f+.068)*vy+.82*d*ny,
+        x+(f+.18)*vx+d*nx,y+(f+.18)*vy+d*ny)
    }
    g.stroke()
   }
@@ -103,13 +133,17 @@ export function leafTexture(T,flowering=false,resolution=1){
      g.fillStyle=ink(tone+.11*f+pick(-.11,.16),.5+.3*tx,.5+.25*ty);
      g.beginPath();g.moveTo(px-ty*w,py+tx*w);g.lineTo(px+tx*len,py+ty*len);
      g.lineTo(px+ty*w,py-tx*w);g.fill()
+     if(w>1.62){
+      g.strokeStyle=ink(tone+.189+.11*f,.5+.24*tx,.5+.19*ty);g.lineWidth=.32;
+      g.beginPath();g.moveTo(px,py);g.lineTo(px+tx*len*.89,py+ty*len*.89);g.stroke()
+     }
     }
    }
   }
  }
  for(let j=0;j<4;j++){
   // Top row of the canvas maps to the higher V coordinates in WebGL.
-  g.setTransform(resolution,0,0,-resolution,(j&1)*size*resolution,(j<2?1024:512)*resolution);
+  g.setTransform(resolution,0,0,-resolution,(j&1)*129*step,canvas.height-floor(j/2)*129*step);
   if(j===3&&!flowering){conifer();continue}
   const total=[7,7,6,9][j],dense=[7,7,7,9][j],wide=[.70,.65,.551,.77][j];
   for(let k=0;k<total;k++){
@@ -141,7 +175,7 @@ export function leafTexture(T,flowering=false,resolution=1){
       // Leave irregular gaps between tips instead of a solid outline.
       const leafWidth=size*wide*r(.185,.505),light=shade+r(-.225,.23);
       if(q===1&&n%4===j&&i%3!==0)continue;
-      blade(ex,ey,direction,size,leafWidth,light,j===0||j===3)
+      blade(ex,ey,direction,size,leafWidth,light,j)
      }
     }
    }
@@ -151,6 +185,20 @@ export function leafTexture(T,flowering=false,resolution=1){
  // The shaders unpremultiply once, after filtering and mip interpolation.
  t.premultiplyAlpha=true;t.anisotropy=8;
  return t
+}
+
+// One unwrapped revolution per trunk or main limb. Keep the second UV
+// byte at zero on the smallest twigs. Values 1…127 measure distance
+// along a limb. On trunks 128…255 carries the hand-painted lime line
+// in local tree coordinates, before terrain draping.
+function coat(y,limit){
+ return limit&&y<limit?255:128
+}
+function limbStep(path,j){
+ return j?hypot(...diff(path[j],path[j-1])):0
+}
+function trunkNormal(radial,axis,taper,slope){
+ return unit(add(add(radial,axis,taper),cross(axis,radial),-slope))
 }
 
 // Coordinates are in metres. The browser and the clay export share trunk knots,
@@ -179,26 +227,33 @@ export function grove({plants,blender,emit,group,face,oval,tone,K}){
    // Drop only the subpixel stem cylinders at the far tier. Branch
    // sprays, main trunks and crown silhouettes remain in the base tier.
    const ids=detail?extra:sides<=4&&radii[0]<.068?twigs:base;
-   let prev,u;
+   const continuous=!blender&&mat===K.bark&&sides>=4&&points.length>2;
+   let prev,u,distance=0;
    for(let j=0;j<points.length;j++){
     const p=points[j],lo=max(0,j-1),hi=min(points.length-1,j+1);
     const d=diff(points[hi],points[lo]),axis=unit(d),taper=(radii[lo]-radii[hi])/max(.01,hypot(...d));
     if(!u)u=unit(cross(axis,abs(axis[1])<.93?up:[0,0,1]));
     const v=unit(cross(axis,u));u=cross(v,axis);
     const ring=[];
-    for(let i=0;i<sides;i++){
-     const a=tau*i/sides;
+    if(continuous)distance+=limbStep(points,j);
+    const longitudinal=sides>=7?coat(p[1],paint):min(127,1+round(distance*8.5));
+    for(let i=0;i<sides+(continuous?1:0);i++){
+     const a=tau*(i%sides)/sides;
      const radial=[u[0]*cos(a)+v[0]*sin(a),u[1]*cos(a)+v[1]*sin(a),u[2]*cos(a)+v[2]*sin(a)];
      const ridge=sin(3*a+flare)+.54*sin(5*a+flare*.6+j*.17);
-     const r=radii[j]*(1+(flare?(j<3?.16:.04):0)*ridge);
+     const depth=flare?(j<3?.13:.036):0;
+     const r=radii[j]*(1+depth*ridge);
      const point=add(p,radial,r);
-     let col=paint&&p[1]<paint?0xc4bfb1:color;
+     let col=color;
      if(flare)col=tone(col,(.968+ridge*.055)*(j===0?.62:j===1?.85:1));
-     ring.push(blender?point:vertex(point,unit(add(radial,axis,taper)),col,mat))
+     if(continuous){
+      const slope=depth*(3*cos(3*a+flare)+2.7*cos(5*a+flare*.6+j*.17));
+      ring.push(vertex(point,trunkNormal(radial,axis,taper,slope),col,mat,round(255*i/sides),longitudinal))
+     }else ring.push(blender?point:vertex(point,unit(add(radial,axis,taper)),col,mat))
     }
     if(prev){
      for(let i=0;i<sides;i++){
-      const k=(i+1)%sides;
+      const k=continuous?i+1:(i+1)%sides;
       if(blender)face(color,mat,prev[i],prev[k],ring[k],ring[i]);
       else ids.push(prev[i],prev[k],ring[k],prev[i],ring[k],ring[i])
      }
@@ -240,7 +295,7 @@ export function grove({plants,blender,emit,group,face,oval,tone,K}){
     const radial=[(root[0]-x)/radius,(root[1]-baseY)/length-.38,(root[2]-z)/radius];
     const open=min(1,hypot(...radial)*.89+max(0,radial[1])*.66);
     const nr=unit(add([cos(az)*.67,.28+.52*upD[1],sin(az)*.67],radial,.85));
-    if(leafKind===K.needles)variant=3;else if(variant===3)variant=0;
+    variant=leafKind===K.needles?3:leafKind===K.ginkgo?2:variant%2;
     const u=variant%2*129,v=floor(variant/2)*129;
     const a=sin(az*41.6)>0?u:u+126,b=u*2+126-a;
     const c0=tone(c,.64+.20*open),c1=tone(c,.968+.18*open);
@@ -253,7 +308,7 @@ export function grove({plants,blender,emit,group,face,oval,tone,K}){
    if(style===4){
     // A persistent, tiered crown for the deodars lining the classroom wing.
     const foot=axis(-.23),firHue=pick([0x415b43,0x456245,0x415c41,0x486343]);
-    stem([foot,axis(h*.18),axis(h*.58),axis(h*.981)],[chest*1.27,chest*.88,chest*.47,.015],7,bark);
+    stem([foot,axis(.13),axis(.36),axis(h*.18),axis(h*.58),axis(h*.981)],[chest*1.53,chest*1.21,chest*1.08,chest*.88,chest*.47,.015],16,bark,false,phase);
     for(let i=0;i<54;i++){
      const a=i*2.398+phase+r(-.23,.23),t=(i+.65)/54,y=h*(.202+.739*t);
      const root=axis(y),span=radius*(1.-.942*t**1.42)*r(.8,1.093);
@@ -289,7 +344,7 @@ export function grove({plants,blender,emit,group,face,oval,tone,K}){
    const nodes=[-.38,.087,.265,.55,wash?wash-.012:.84,wash?wash+.012:1.22,baseY,baseY+.24*length,baseY+.49*length,baseY+.68*length,tall];
    const sizes=[1.87,1.42,1.115,1.02,.98,.954,.81,.62,.43,.278,.102];
    const pole=nodes.map(axis);
-   stem(pole,sizes.map(s=>s*chest),slim?8:10,bark,false,phase,wash);
+   stem(pole,sizes.map(s=>s*chest),slim?14:18,bark,false,phase,wash);
    function trunk(y){
     for(let j=1;j<nodes.length;j++)if(y<=nodes[j])return along(pole[j-1],pole[j],(y-nodes[j-1])/(nodes[j]-nodes[j-1]));
     return pole.at(-1)
@@ -408,54 +463,65 @@ function winterGrove(api,cells){
    const r=series(Math.imul(round(x*213),536807)^Math.imul(round(291*z),1574621)^758933);
    const pick=a=>a[floor(r(0,a.length))];
    const far=style===2;
-   const near=!far&&x>-82&&x<77&&z>-146&&z<63;
-   const plane=!far&&x>=65&&x<=73&&z<45&&z>-134;
-   const wrapped=!far&&x>-42&&x<59&&z>-131&&z<40&&
+   const serviceLane=x> -166&&x< -96&&z> -14&&z<9;
+   const near=!far&&(serviceLane||x>73&&x<129&&z>32&&z<59||x>-82&&x<77&&z>-146&&z<63||
+     x> -24&&x<61&&z>228&&z<244||x> -8&&x<6&&z>=244&&z<259);
+   const plane=!far&&x>=65&&x<=73&&z<40&&z>-134;
+   const teachingVerge=serviceLane&&z>3.4&&style===1;
+   const oldRow=serviceLane&&z<0&&style===0;
+   const eastEntrance=x> -61&&x< -60&&z> -60&&z< -59;
+   const avenue=!far&&z>40&&z<45&&x>=-42&&x<129;
+   const wrapped=!far&&x>-42&&x<59&&z>-131&&z<32&&
       (x>12&&(z<0||x>41)||z<0&&z>-40&&x< -26&&x>-33);
    const westCourt=x> -40&&x< -36&&z< -40&&z> -115;
    const ornamental=near&&!wrapped&&(westCourt||z>5&&z<43&&x>-42&&x<50&&style!==1);
    const upright=near&&!plane&&!wrapped&&!ornamental&&
-     (x>-42&&x<23&&z<44||x< -56&&x> -63&&z>-58);
+     (x>-42&&x<23&&z<44||x< -56&&x> -63&&z>-58||oldRow);
    const spreading=near&&x< -53&&z<=-58;
    const height=summerH*(plane?1.22:wrapped?.838:upright?1.16:westCourt?.688:ornamental?.86:spreading?1.43:1.);
-   const crown=summerR*(plane?1.298:wrapped?.746:upright?.96:spreading?1.54:1.);
-   const girth=height*(plane?.0188:wrapped?.0138:ornamental?.018:upright?.0134:spreading?.0186:.015)*r(.87,1.1);
-   const bark=plane?0xa6a39a:ornamental?pick([0x796e61,0x807464,0x74695d]):
+   const crown=summerR*(serviceLane&&z<0?1.18:plane?1.298:wrapped?.746:upright?.96:spreading?1.54:1.);
+   const girth=height*(serviceLane&&z<0?.018:teachingVerge?.011:plane?.0188:wrapped?.0138:ornamental?.018:upright?.0134:spreading?.0186:.015)*r(.87,1.1);
+   const bark=plane?0xa6a39a:avenue||serviceLane?pick([0x56493d,0x4a4138,0x554f45,0x625448,0x4e4337]):ornamental?pick([0x796e61,0x807464,0x74695d]):
      wrapped?pick([0x756757,0x645749,0x77695c]):pick([0x726353,0x726859,0x5d5448,0x867867,0x6e6256]);
    const cloth=pick([0x214f46,0x28594c,0x264d44,0x275348,0x285451]);
    const kind=plane?K.plane:K.bark;
    const phase=r(0,tau),drift=r(.013,.049);
-   const baseY=wrapped?r(1.89,2.31):ornamental?r(.84,1.34):plane?r(2.51,3.14):
+   const baseY=oldRow?r(4.07,5.16):z>=40&&z<45&&x>=-42&&x<76?r(2.71,3.32):wrapped?r(1.89,2.31):ornamental?r(.84,1.34):plane?r(2.51,3.14):
      upright?r(2.04,2.58):max(1.87,height*r(.192,.302));
    const axis=y=>[x+drift*y*cos(phase)+.023*sin(y*2.4+phase),y,z+drift*y*sin(phase)+.027*cos(y*1.79+phase)];
    const sleeveEnd=baseY+r(.46,.91);
    const road=!far&&!plane&&(x< -50||x>61||z< -133||z>=49);
-   const wash=road&&r()<.69?r(.77,1.116):0;
+   const wash=teachingVerge?0:eastEntrance?1.16:oldRow?1.005:(serviceLane||z>40&&z<45||road&&r()<.69)?r(.89,1.183):plane?1.04:0;
 
    // Transport the frame around bends. At the end of a sleeve, duplicate
    // the rim so the adjacent triangle stays wholly within one material.
    function stem(path,radii,sides,color,mat=kind,detail=false,foot=false,wrap=0,cap=false){
     const last=path.length-1;
-    let U,prev,prevMat;
+    const continuous=foot||!detail&&sides>=4;
+    let U,prev,prevMat,distance=0;
     for(let j=0;j<=last;j++){
      const p=path[j],lo=max(0,j-1),hi=min(last,j+1);
      const d=diff(path[hi],path[lo]),axis=unit(d);
      const taper=(radii[lo]-radii[hi])/max(.01,hypot(...d));
      if(!U)U=unit(cross(axis,abs(axis[1])>.93?[0,0,1]:up));
      const V=unit(cross(axis,U));U=cross(V,axis);
+     if(continuous)distance+=limbStep(path,j);
+     const longitudinal=foot?coat(p[1],wash):continuous?min(127,1+round(distance*8.5)):0;
      const meshRing=(k)=>{
       const ring=[];
       for(let i=0;i<=sides;i++){
-       if(i===sides&&(blender||k!==K.wrap)){ring.push(ring[0]);break}
-       const t=tau*i/sides;
+       if(i===sides&&(blender||k!==K.wrap&&!continuous)){ring.push(ring[0]);break}
+       const t=tau*(i%sides)/sides;
        const radial=add(mul(U,cos(t)),V,sin(t));
        const ridge=sin(3*t+phase)+.56*sin(5*t+phase*.72+j*.283);
        const flute=foot&&j<3?.13:foot?.038:.025;
        const pt=add(p,radial,radii[j]*(1+flute*ridge)+(k===K.wrap?.004:0));
        if(blender){ring.push(pt);continue}
-       let c=k===K.wrap?cloth:foot&&p[1]<wash&&wash?0xc3bfb1:color;
+       let c=k===K.wrap?cloth:color;
        c=tone(c,(.979+.047*ridge)*(foot&&j<=1?.68:1));
-       ring.push(vertex(pt,unit(add(radial,axis,taper)),c,k,round(255*i/sides)))
+       const slope=foot?flute*(3*cos(3*t+phase)+2.8*cos(5*t+phase*.72+j*.283)):0;
+       const n=foot?trunkNormal(radial,axis,taper,slope):unit(add(radial,axis,taper));
+       ring.push(vertex(pt,n,c,k,round(255*i/sides),longitudinal))
       }
       return ring
      };
@@ -464,10 +530,10 @@ function winterGrove(api,cells){
       // Continue from the existing edge without interpolating the material
       // code across the following segment.
       prev=prev.map((index,i)=>{
-       if(blender||i===sides)return index;
+       if(blender||i===sides&&!continuous)return index;
        return batch.copyVertex(index,color,mat)
       });
-      prev[sides]=prev[0]
+      if(!continuous)prev[sides]=prev[0]
      }
      const ring=meshRing(k);
      if(prev){
@@ -493,10 +559,10 @@ function winterGrove(api,cells){
     const dir=add(mul(rad,cos(tilt)),up,sin(tilt));
     const roll=r(-1.53,1.54);
     const side=add(mul(lat,cos(roll)),cross(dir,lat),sin(roll));
-    const tile=variant??(plane&&r()<.167?pick([8,9]):wrapped||upright?
+    const tile=variant??(serviceLane||z>40&&z<57?pick([0,1,2,3,5]):plane&&r()<.167?pick([8,9]):wrapped||upright?
        pick([0,1,1,2,3,5]):pick([1,3,3,4,5,6]));
     const norm=unit([rad[0],r(.25,1.21),rad[2]]);
-    if(near)size*=wrapped?1.176:plane?1.197:1.268;
+    if(near)size*=serviceLane||z>40&&z<57?1.694:wrapped?1.176:plane?1.197:1.268;
     const w=size*r(.66,1.26);
     card(tile,p,mul(dir,size),mul(side,w),tone(0xf3f2e9,r(.8,1.085)),norm,detail,r()<.5)
    }
@@ -543,7 +609,7 @@ function winterGrove(api,cells){
     const t=(y-baseY)/(topY-baseY);
     return girth*(.852-(upright?.794:.295)*t)
    });
-   stem(pole,sizes,near?12:7,bark,kind,false,true,wrapped?nodes.length-2:0);
+   stem(pole,sizes,near?20:14,bark,kind,false,true,wrapped?nodes.length-2:0);
    const trunk=y=>{
     for(let i=1;i<nodes.length;i++)if(y<=nodes[i])
      return along(pole[i-1],pole[i],(y-nodes[i-1])/(nodes[i]-nodes[i-1]));
@@ -653,7 +719,7 @@ function winterGrove(api,cells){
      spray(tip,a,r(.689,1.482),size);
      spray(tip,a+1.88,r(.817,1.614),size*r(.57,1.21))
     }
-    const shoots=near?(plane||spreading?9:wrapped?5:6):4;
+    const shoots=near?(serviceLane||plane||spreading?9:wrapped?5:6):4;
     for(let i=0;i<shoots;i++){
      const u=.126+.81*(i+r(.14,.85))/shoots;
      const start=at(leader,u);

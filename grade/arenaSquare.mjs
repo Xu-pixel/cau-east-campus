@@ -270,6 +270,7 @@ function courtStreet(s,api){
  const {pad,flat,post,tree,box,block,K,sign,group,glow}=s;
  group('南站至球场 · 民主楼树列和停车带');
  pad(-12.07,256.86,5.93,350.32);
+ flat(0xa49e92,K.pave,-10.89,-.006,259.9,3.7,9.2);
  flat(0x7e8080,K.road,-7.29,-.031,309.443,6.09,88.28);
  flat(0xa49e92,K.pave,-10.89,-.006,309.17,2.986,91.24);
  flat(0xaaa69a,K.pave,4.678,-.018,305.63,2.419,90.88);

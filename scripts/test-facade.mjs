@@ -2,7 +2,7 @@
 // A moving lens shift pans the scene exactly one pixel per frame. Read back
 // the same piece of wall each time to exclude real motion from the metric.
 import {build} from 'esbuild';
-import {chromium} from 'playwright-core';
+import {launchBrowser} from './browser.mjs';
 import assert from 'node:assert/strict';
 import {mkdirSync,writeFileSync,unlinkSync} from 'node:fs';
 import {resolve} from 'node:path';
@@ -14,15 +14,16 @@ const file=resolve(out,'probe-'+process.pid+'.html');
 const {outputFiles:[bundle]}=await build({
  stdin:{contents:"import {init} from './seasons/engine.mjs';window.boot=init(document.querySelector('canvas'),'auto');",resolveDir:resolve('.')},
  bundle:true,write:false,format:'iife',target:'es2022',minify:true,keepNames:true,
- loader:{'.hdr':'binary','.jpg':'binary','.wgsl':'text'}
+ loader:{'.bin':'binary','.hdr':'binary','.jpg':'binary','.wgsl':'text'}
 });
 const views=[
+ ['信电跨路连廊',[-157.78,20.39,-146.14],[-160.265,8.23,-114.68],49,[3,1077,3],[515,318,242,119]],
+ ['报告厅北墙',[-155.8,2.14,-152.5],[-140.6,6.38,-135.1],54,[3,1164,0],[426,192,445,229]],
  ['工学院晨窗',[93,24.9,-4.6],[-72,24.2,6],43,[0,271,0],[858,345,105,64]],
  ['图书馆夜景',[60,23,37],[-5,12,-34],49,[3,1140,3],[805,177,411,172]],
  ['图书馆南面',[10,2.1,28],[10,16,-44],42,[2,1000,0],[238,127,504,166]]
 ];
-const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'msedge',headless:true,
- args:['--force-high-performance-gpu','--use-angle=d3d11','--disable-background-networking']});
+const browser=await launchBrowser();
 let generated=false;
 try{
  writeFileSync(file,'<!doctype html><meta charset="utf-8"><style>body{margin:0}</style><canvas></canvas><span id="status" hidden></span><script>'+bundle.text.replace(/<\/script/gi,'<\\/script')+'</script>',{flag:'wx'});

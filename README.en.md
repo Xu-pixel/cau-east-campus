@@ -1,8 +1,22 @@
 # China Agricultural University East Campus Walkthrough
 
-[Explore the campus](https://cau-3d.vercel.app/) · [简体中文](README.md) · [Tasks](TODO.md) · [Contributing](CONTRIBUTING.md)
+[Explore the campus](https://cau-3d.vercel.app/) · [简体中文](README.md) · [Campus plan](docs/reference/east-campus-plan.png) · [Tasks](TODO.md) · [Contributing](CONTRIBUTING.md)
 
 Walk the paths, teleport from the map or fly over campus in this Three.js walkthrough. Press **L** to change the season, time and weather, or **T** for a one-minute tour. Some building heights, slopes and architectural details are estimates.
+
+## CIEE and the Zeng Xianzi Auditorium
+
+Open `/#bridge` after starting the site for a view of the skybridge from 20 m above the road. Press **V** to land, then walk south under the bridge. The night view at street level is `/#photo-20`. The auditorium appears as 曾宪梓报告厅 on the map.
+
+Desktop rendering combines five 1024 × 1024 surface sets with procedural mortar, window interiors, curtains and snow. Mobile and low-memory devices use smaller textures. See the [rendering notes](docs/rendering.md) for packing and sampling details.
+
+The first frame uses a starter pack of about 1.4 MB. The current lighting slot loads independently. Walk while the higher resolution textures download. Press **C** to check progress or retry a failed download.
+
+## Winter viewpoints
+
+Press **C** and choose 实拍点 (field views), 信电夜景 (the college at night), or 视频路线 (video routes). Use **[** and **]** or the on-screen arrows to step through the views. Append `#photo-21` to the local URL for the college entrance or `#photo-16` for the steps along the south side of Dormitory 3.
+
+The [index of 39 viewpoints and video times](docs/photo-walk.md) covers two sets of photographs and three clips. Parking bays are empty. Charging posts, the bus shelter and guardrails remain.
 
 ## Controls
 
@@ -15,25 +29,31 @@ Walk the paths, teleport from the map or fly over campus in this Three.js walkth
 
 On mobile, drag in the lower left to move, swipe elsewhere to look around and pinch to zoom.
 
-Use Chrome or Edge with hardware acceleration enabled. Browsers without the WebGPU API automatically use [WebGL mode](https://cau-3d.vercel.app/?renderer=webgl), which offers fixed lighting presets. Continuous time adjustment, animated wind and 4K captures require WebGPU.
+Use Chrome or Edge with hardware acceleration enabled. Browsers without the WebGPU API automatically use [WebGL mode](https://cau-3d.vercel.app/?renderer=webgl), which offers fixed lighting presets. The full lighting calendar and animated wind require WebGPU.
+
+## Light presets and field review
+
+Press **L** to choose from 12 times. Each season supports clear, overcast and post-rain lighting. Winter also supports snow. All 156 combinations use offline diffuse light volumes, with separate entries for survey and tour times. Open `/#lamps` for the snowy street at 16:58.
+
+The [per-view log](docs/field-review.json) records changes and remaining discrepancies. Use the [local comparison workflow](docs/photo-walk.md#本地对照) with your own reference files to view all 39 pairs side by side or with a draggable divider.
 
 ## Quick start
 
-Install Node.js 22.12+ and npm, clone the repository and run this command from the project root.
+Install Bun 1.5.0 or newer, clone the repository and run this command from the project root.
 
 ```sh
-npm run dev
+bun run dev
 ```
 
-Open the URL printed in the terminal. The first run installs dependencies, downloads about 28 MiB of [assets](docs/assets.md) and verifies each file. No sign-in is required. Later runs download only missing or damaged files.
+Open the URL printed in the terminal. The first run installs dependencies, downloads about 11.67 MiB of [assets](docs/assets.md) and verifies each file. No sign-in is required. Later runs download only missing or damaged files.
 
 ## Build and preview
 
-If you skipped `npm run dev`, run `npm ci` first.
+If you skipped `bun run dev`, run `bun install --frozen-lockfile` first.
 
 ```sh
-npm run build
-npm run preview
+bun run build
+bun run preview
 ```
 
 Deploy the entire `dist/` directory with `index.html` and `assets/` side by side.
@@ -46,4 +66,4 @@ Choose a [task](TODO.md) and follow the [contribution guide](CONTRIBUTING.md). *
 
 ## Credits and licenses
 
-Poly Haven provides [Grass Ground](https://polyhaven.com/a/grass_ground), [Asphalt 02](https://polyhaven.com/a/asphalt_02), [daytime sky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) and [sunset sky](https://polyhaven.com/a/qwantani_sunset_puresky) under [CC0](https://polyhaven.com/license). Three.js uses the [MIT license](grade/vendor/THREE-LICENSE.txt). These licenses apply only to the respective assets and library.
+Poly Haven provides [Grass Ground](https://polyhaven.com/a/grass_ground), [Asphalt 02](https://polyhaven.com/a/asphalt_02), [Asphalt 04](https://polyhaven.com/a/asphalt_04), [Rough Concrete](https://polyhaven.com/a/rough_concrete), [Grey Plaster 02](https://polyhaven.com/a/grey_plaster_02), [Fine Grained Wood](https://polyhaven.com/a/fine_grained_wood), [daytime sky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) and [sunset sky](https://polyhaven.com/a/qwantani_sunset_puresky) under [CC0](https://polyhaven.com/license). Three.js uses the [MIT license](grade/vendor/THREE-LICENSE.txt). These licenses apply only to the respective assets and library.

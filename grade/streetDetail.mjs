@@ -1,7 +1,7 @@
 // December street elevations. Exposed faces get individual aluminium windows,
 // drip edges, service grilles and steps. All positions belong to the site mesh.
 export function streetDetail(api){
- const {box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R,rnd,K,info,blender,map,plants,sedan,cycle,bin,lawn,bench,planter}=api;
+ const {box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R,rnd,K,info,blender,map,plants,bin,lawn,bench,planter}=api;
  const {plain,stone,glass,frame,pave,strip,brick,hedge,grass,metal,light,window,road,slat,wood,lit,lantern,tile,worn,plaster,ac,perforated,snow}=K;
  const {sin,cos,PI,abs}=Math,sides=[-1,1],pale=0xe7e3d8,slab=0xcfc4ac,grey=0x747471,steel=0xb7b5ab,blue=0x405460,ink=0x283138,rail=0x555755;
  const wall=(x,z,dir=0)=>{
@@ -102,7 +102,7 @@ function residential(api,wall){
 }
 function gymCourt(api){
  const {blender}=api;
- const {group,box,face,front,flat,post,sign,tube,block,halo,tree,bench,cycle,tone,K}=api;
+ const {group,box,face,front,flat,post,sign,tube,block,halo,tree,bench,tone,K}=api;
  const {glass,plain,window,frame,metal,stone,wood,road,lantern,pave,slat,lit}=K;
  // East-side bus parking and the glazed wall above the underground approach.
  group('15 交通/东侧下沉通道');
@@ -131,11 +131,13 @@ function gymCourt(api){
   // The white study keeps all discrete ribs for fabrication scale inspection.
   let run=null;
   const fields=[];
-  for(let i=0;i<208;i++){
+  for(let i=0;i<68;i++){
   let x=8.21+i*.33;
-  if(Math.abs(x-17.09)<1.37||Math.abs(x-33.67)<1.68||Math.abs(x-56.032)<1.497)continue;
+  if(Math.abs(x-17.09)<1.37)continue;
   const y=x<14||x>25.93&&x<32?-.032:6.376;
   const sheet=(a,b,u,v,w,h,D)=>{
+   const upper=y=>y<6.376?y:6.376+(y-6.376)*.079;
+   u=upper(u);w=upper(w);
    let p=[a,u,v],q=[b,u,v],r=[b,w,h],s=[a,w,h],p2=[a,u,v+D],q2=[b,u,v+D],r2=[b,w,h+D],s2=[a,w,h+D];
    face(steel,blender?metal:K.gymNorth,q,p,s,r);face(0xc1c3bc,metal,p,p2,s2,s);
    face(0xb7bbb4,metal,q2,q,r,r2);face(0x9a9b98,frame,s,s2,r2,r);
@@ -155,12 +157,11 @@ function gymCourt(api){
    sheet(l,r,14.784,62.408,17.751,62.408,.525);
    if(y>0)box(0x777d7b,metal,(l+r)*.5,y-.021,64.339,r-l,.021,.48);
  }
- for(let [a,b] of [[8.137,15.59],[18.57,32],[35.49,54.416],[57.56,76.81]]){
-   box(0x838788,frame,(a+b)/2,14.404,63.628,b-a,3.362,1.467)
+ for(let [a,b] of [[8.137,15.59],[18.57,30.74]]){
+   box(0x838788,frame,(a+b)/2,7.039,63.628,b-a,.263,1.467)
  }
- box(0xbcbdb3,metal,42.489,17.741,63.614,69.318,.228,2.637);
- if(blender)for(let j=0;j<18;j++)box(0x686d6b,slat,42.482,17.971+j*.071,63.77,69.193,.044,.536);
- else box(0x686d6b,K.gymGrille,42.482,17.971,63.77,69.193,1.251,.536);
+ box(0xbcbdb3,metal,19.35,7.28,63.614,22.74,.145,2.637);
+ box(0x686d6b,metal,19.35,7.425,63.77,22.72,.163,.536);
  box(0x384349,frame,28.62,-.041,62.885,7.42,3.597,3.46);
  box(0xd2d1c5,stone,28.62,3.481,62.756,7.61,.434,3.962);
  box(0x868e8c,metal,28.62,4.945,60.94,7.611,.051,.053);
@@ -175,12 +176,13 @@ function gymCourt(api){
  for(let i=0;i<25;i++){
    let x=8.36+i*2.782;
    box(0xcc9024,plain,x,-.017,53.622,2.772,.144,.224);
-   if(i%4===2)continue;
+   if(i%4===2||x>45.6&&x<60)continue;
    post(0xcac7bc,stone,x,-.025,54.173,.151,.506,12,.13);
    post(0xa39e93,metal,x,.301,54.173,.146,.032,12);
    block(x,54.187,.33,.336,.42)
  }
- for(const x of [11.14,36.83,66.66]){
+ // The central parking apron is open, with the banner lamps at the ends.
+ for(const x of [11.14,66.66]){
    const z=54.245;
    post(0xd2d1c6,metal,x,.031,z,.107,8.722,10,.054);
    tube(0xc7c7be,metal,[x,8.69,z],[x+1.89,9.63,z-1.7],.045);
@@ -188,7 +190,8 @@ function gymCourt(api){
    for(const s of [-1,1]){
     const u=x+s*.408;
     box(0x902935,plain,u,3.164,z,.78,2.491,.055);
-    for(let j=0;j<14;j++)box(tone(0xd8a397,.77+.21*Math.sin(.231*j)),plain,u,3.302+j*.135,z-.034,.749,.137,.024)
+    const l=u-.384,r=u+.384,b=z-.032;
+    face(0xa0493b,s>0?K.flagA:K.flagB,[r,3.164,b],[l,3.164,b],[l,5.655,b],[r,5.655,b])
    }
  }
 }

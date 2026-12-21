@@ -1,4 +1,4 @@
-# Text sources only. New file types must also pass scripts/check-index.mjs.
+# Text sources and the single campus reference plan. New file types must also pass scripts/check-index.mjs.
 *
 !*/
 !*.md
@@ -9,11 +9,14 @@
 !*.wgsl
 !*.json
 !*.txt
+!/bun.lock
+!/docs/reference/east-campus-plan.png
 !/.gitignore
 !/.gitattributes
 !/.githooks/pre-commit
 !/seasons/index.html
 !/scripts/board.template.html
+!/scripts/field-review.template.html
 !/scripts/compare.template.html
 
 # Toolchains, binary inputs, generated base64 modules, test reports and exports.

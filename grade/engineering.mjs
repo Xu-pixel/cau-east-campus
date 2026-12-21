@@ -156,7 +156,7 @@ export function engineering({box,flat,face,front,tube,post,oval,hoop,block,halo,
         if(!ac||!j)continue;
         const X=u+(i%2?-.28:.28);
         b(0x6a6a63,metal,X,y+.106,.469,.968,.73,.623);
-        pane(0xe0ded6,perforated,X,y+.118,.792,.958,.701);
+        pane(0xe0ded6,K.grille,X,y+.118,.792,.958,.701);
         if(ac===2)for(const k of [-1,1])b(rail,metal,X+k*.35,y+.048,.46,.079,.077,.68)
       }
     }
@@ -167,7 +167,35 @@ export function engineering({box,flat,face,front,tube,post,oval,hoop,block,halo,
   row(facade(-125.4,-13.72,1,0),59.55,17,1);
   row(facade(-65.85,-34.25,-1,0),13.71,4,2);
   row(facade(-98,-34.25,-1,0),27.4,8,1);
-  row(facade(-125.4,-34.25,0,1),20.53,6);
+  label('南翼西山墙 · 外挑阳台、窄窗和蓝色玻璃竖带');
+  const west=facade(-125.4,-34.25,0,1),W=west.piece;
+  W(0x914c40,K.clay,10.265,-.046,.064,20.53,H-.65,.174);
+  W(pale,stone,9.02,0,.184,2.77,H,.175);
+  for(const u of [.31,18.1,20.24])W(cap,K.plaster,u,0,.177,.538,H,.267);
+  for(let j=0;j<7;j++){
+   const y=j*step;
+   if(j%2===1){
+    W(sill,metal,3.84,y+1.55,.19,5.991,.69,.111);
+    for(let i=0;i<6;i++)W(0x506679,window,1.357+i*.993,y+1.608,.256,.941,.568,.042)
+   }
+   W(pale,stone,14.21,y+.168,.178,7.85,.512,.131);
+   W(0x425865,window,9.09,y+.943,.308,1.31,1.65,.086);
+   W(sill,metal,9.09,y+.941,.371,.055,1.658,.052);
+   for(let i=0;i<2;i++){
+    W(graphite,frame,19.22,y+1.88*i,.304,1.68,1.89,.112);
+    for(const side of [-1,1])W(0x375463,glass,19.22+.393*side,y+1.88*i+.033,.382,.766,1.803,.06)
+   }
+   if(j<3)continue;
+   W(pale,stone,8.86,y,.946,4.49,.368,1.596);
+   W(0xbeb9af,stone,8.86,y+.351,1.722,4.497,.309,.165);
+   W(rail,metal,8.86,y+1.496,1.727,4.47,.068,.055);
+   for(let k=0;k<=27;k++)W(nickel,metal,6.817+k*.151,y+.64,1.716,.033,.889,.036);
+   for(let s of [-1,1])W(pale,stone,8.86+s*2.114,y,1.076,.294,3.75,1.429)
+  }
+  W(cap,stone,8.86,26.24,.944,4.62,.439,1.879);
+  W(pale,metal,9.08,3.217,.804,3.24,.094,1.359);
+  W(0x696f72,metal,9.081,.035,.328,1.346,2.948,.084);
+  label('南翼内侧窗带');
   label('北翼与中段内院');
   row(facade(-67.35,-111.32,-1,0),44.55,13);
   row(facade(-111.9,-111.32,0,1),20.81,6);
@@ -211,7 +239,8 @@ export function engineering({box,flat,face,front,tube,post,oval,hoop,block,halo,
     return {P,b,f,win}
    };
    label('东门厅、凸窗与连续窗');
-   const {b,f,P,win}=wall(-77.05,-62.25,1);
+   const eastDoor=wall(-77.05,-62.25,1);
+   const {b,f,P,win}=eastDoor;
    for(let j=1;j<=6;j++){
     const Y=.807+3.75*j;
     for(let u of [-7.27,-4.68,2.04,3.995])win(u,Y,1.735,1.025,2.518,2);
@@ -232,7 +261,7 @@ export function engineering({box,flat,face,front,tube,post,oval,hoop,block,halo,
     if(!j)for(let k=-9;k<=9;k++)b(nickel,metal,7.06+k*.151,1.191,2.053,.027,1.966,.041);
     else{
       b(0x66605d,metal,6.772,y+.073,2.107,1.026,.72,.636);
-      f(0xe1e0d9,perforated,6.772,y+.103,2.433,1.001,.688)
+      f(0xe1e0d9,K.grille,6.772,y+.103,2.433,1.001,.688)
     }
    }
    // The projecting return is continuous with the laboratory wall on its north side.
@@ -245,7 +274,7 @@ export function engineering({box,flat,face,front,tube,post,oval,hoop,block,halo,
       win(a,base+1.08,2.238,2.16,2.01,3);
       if(j){
         b(0x66605d,metal,a-.182,base+.12,2.624,1.02,.714,.652);
-        f(0xe1e0d9,perforated,a-.182,base+.124,2.957,1.01,.697)
+        f(0xe1e0d9,K.grille,a-.182,base+.124,2.957,1.01,.697)
       }
       else for(let m=-6;m<=6;m++)b(nickel,metal,a+m*.153,1.09,2.355,.03,2.02,.037)
     }
@@ -266,7 +295,26 @@ export function engineering({box,flat,face,front,tube,post,oval,hoop,block,halo,
    f(0x354450,glass,-1.65+i*1.065,1.149,2.119,.955,2.47);
    b(steel,metal,-1.65+i*1.065+.32,1.72,2.17,.037,.706,.063)
   }
+  // Suspended glass canopy, balcony rail and brushed-metal doorplates.
   b(0xb6aea2,stone,-1.75,3.888,2.264,6.39,.206,1.251);
+  b(0x43616a,glass,-1.65,4.269,3.094,7.26,.062,2.638);
+  b(nickel,metal,-1.65,4.29,4.449,7.41,.11,.087);
+  for(let k=-3;k<=3;k++){
+   const u=-1.65+k*1.157;
+   b(nickel,metal,u,4.072,3.07,.127,.207,2.979);
+   b(rail,metal,u,4.319,3.04,.048,.056,2.75);
+   if(k%2===0)tube(steel,metal,P(u,4.324,4.23),P(u,6.844,2.368),.039,.039,7)
+  }
+  b(rail,metal,-1.65,5.295,2.664,5.81,.07,.082);
+  for(let j=-16;j<=16;j++)b(steel,metal,-1.65+j*.167,4.292,2.663,.024,1.02,.038);
+  for(const side of [-1,1]){
+   b(0xb8b4a9,worn,-1.65+side*3.171,1.078,2.131,.86,2.775,.165);
+   for(let i=0;i<6;i++){
+    b(i%2?0xb1afa1:0x938c7a,metal,-1.65+side*3.171,1.188+i*.431,2.242,.769,.377,.073);
+    b(0x274c43,frame,-1.65+side*3.171,1.482+i*.431,2.291,.75,.077,.038)
+   }
+  }
+  sign('工学院',...P(-4.821,3.48,2.311),.637,.178,'e','#2c302e');
   for(let s of [-1,1]){
    for(let j=0;j<5;j++){
     b(0xe5dfcf,stone,-1.65+s*2.96,1.23+.437*j,1.713,.694,.399,.051);
@@ -275,7 +323,10 @@ export function engineering({box,flat,face,front,tube,post,oval,hoop,block,halo,
    post(0x494943,frame,...P(2.36+s*.53,1.058,2.464),.215,.46,10,.273);
    oval(0x3c511f,hedge,...P(2.36+s*.53,1.886,2.464),.396,.514,.395,10,7,.102)
   }
-  // Raised I heart COE, with real thickness so it reads correctly in raking views.
+  // Twin freestanding COE marks with the same casting on opposite plinths.
+  for(const shift of [0,-13.455]){
+  const b=(c,k,u,...rest)=>eastDoor.b(c,k,u+shift,...rest);
+  const P=(u,...rest)=>eastDoor.P(u+shift,...rest);
   const y0=1.514;
   b(0x064884,plain,5.441,1.082,2.487,3.553,.456,.492);
   b(0xeae8df,plain,3.948,y0,2.551,.135,.917,.199);
@@ -293,6 +344,7 @@ export function engineering({box,flat,face,front,tube,post,oval,hoop,block,halo,
   }
   b(pale,plain,6.554,y0,2.551,.136,.916,.205);
   for(let k=0;k<3;k++)b(pale,plain,6.855,y0+.393*k,2.55,.498,.128,.204);
+  }
    block(-73.67,-64.16,3.337,15.69,1.26);
    for(let [u,len] of [[-10.91,9.8],[14.91,10.19]]){
      b(0x989185,worn,u,-.063,3.518,len,1.24,1.259);
@@ -301,10 +353,17 @@ export function engineering({box,flat,face,front,tube,post,oval,hoop,block,halo,
      block(-73.532,-62.25-u,1.28,len,.86)
    }
    flat(0xbab6b1,K.pave,-65.073,-.043,-62.87,14.64,42.1);
+   // Narrow school banner in front of the north end of the raised bed.
+   const banner=10.54;
+   post(0x989992,metal,...P(banner,.012,6.51),.059,5.494,10,.047);
+   for(const h of [2.91,4.996])b(0x66686b,metal,banner-.39,h,6.51,.826,.037,.054);
+   f(0x9d4639,K.flagB,banner-.39,2.947,6.537,.714,2.049);
+   block(-70.54,-62.25-banner,.19,.188,.346);
    // Dense parking flanks a clear entrance. Cool grey tree surrounds follow the curb.
-   for(const [x,z] of [[-69,-43.58],[-69,-51.33],[-69.44,-55.94],[-69.28,-60.86],[-68.95,-72.11],[-69,-79.02],[-63.89,-82.97],[-63.59,-45.02]]){
-     tree(x,z,R(7.1,10.7),R(1.67,2.48),1);
-     post(0xe4ddd0,plain,x,-.038,z,.148,1.14,10,.129);
+   for(const [x,z] of [[-69,-43.58],[-69,-51.33],[-69.44,-55.94],[-60.58,-59.41],[-68.95,-72.11],[-69,-79.02],[-63.89,-82.97],[-63.59,-45.02]]){
+     const mature=x===-60.58;
+     tree(x,z,R(7.1,10.7)*(mature?.946:1),R(1.67,2.48)*(mature?1.44:1),mature?0:1);
+     if(!mature)post(0xe4ddd0,plain,x,-.038,z,.148,1.14,10,.129);
      if(x< -68)block(x,z,.45,.45,.71);
      flat(0x584739,plain,x,-.023,z,1.13,1.13);
      for(const d of [-1,1]){

@@ -1,6 +1,6 @@
  // Contact and traffic are independent fields projected in metric site
  // space. Both passes, all camera positions and the 4K export share them.
- let groundUV=(vec2f(71.5,97.5)+p.xz*.125)/vec2f(3584.,4096.);
+ let groundUV=(vec2f(71.5,97.5)+p.xz*.125)/vec2f(1792.,2048.);
  let localH=p.y-(textureSampleLevel(ground,clampS,groundUV,0.).b*10.-3.);
  let plan=useUV(p.xz);
  let groundLOD=clamp(log2(max(.125,footprint)*6.8),0.,4.);
@@ -9,12 +9,7 @@
  let bedHeight=1.-smoothstep(.18,.67,abs(localH));
  let byEdge=trace.x*bedHeight;
  let flow=trace.y*bedHeight;
- // Convert UV distances back to metres per independent face, so planks
- // and glazing collect dust only at their own lips and joints.
- let areaUV=max(.0000000001,abs(su.x*sv.y-su.y*sv.x));
- let sizeST=min(vec2f(300.),vec2f(length(dx*sv.y-dy*su.y),length(dy*su.x-dx*sv.x))/areaUV);
- let rimST=max(vec2f(0.),min(st,1.-st)*sizeST);
- let sep=min(rimST.x,rimST.y);
+ // rimST is already in metres on each independent face (finishes.wgsl).
  let buff=clamp(.59+.86*(t0.r-.5)+.48*(t1.r-.5)+.26*(fine.a-.5),.08,1.);
  let grain0=fine.r-.5;
  let tone0=t0.r-.5;
@@ -54,6 +49,13 @@
    let surface=frame*(1.-.933*cutout)*(1.-.62*(1.-smoothstep(.001,.013,inset)));
    albedo=surface+vec3f(.092)*(1.-smoothstep(.004,.009+footprint,bolt))*.012/(.012+footprint);
    rough=.572+.138*cutout;gloss=.117-.095*cutout;relief=.149*(fine.gb-.5);
+   // Pressed grate slots and the bolt recesses are local to the cover.
+   let slotWidth=max(.0002,facePixel.x);
+   let rim=coverage(abs(groove-.0168),.0016,slotWidth)*slotEnds*close;
+   let boltRim=coverage(abs(bolt-.008),.0017,footprint)*close;
+   let local=vec2f(-sign(fract(st.x*12.)-.5)*rim,0.)+
+       sign(st-.5)*(rimST-vec2f(.044,.037))*boltRim/max(.0001,bolt);
+   relief+=faceToAxes*local*.71;
  }
  // Below one projected pixel retain the filtered base material. The
  // broad traffic and edge masks fade continuously before this branch.
@@ -70,8 +72,11 @@
     let surface=textureSampleGrad(noise,linearS,axes*.182+t1.rr*.006,dx*.182,dy*.182);
     let binder=textureSampleGrad(noise,linearS,axes*.792+vec2f(.28,.61),dx*.792,dy*.792);
     let cut=surface.a*close*smoothstep(.335,.594,t0.r);
-    let wheel=flow*(.68+.32*buff);
-    let dust=byEdge*(.36+.64*buff);
+    // Irregular polishing in the pressure field. The tyre shoulders
+    // and the edge of a splash dry out before the lower track does.
+    let abrasion=smoothstep(.34,.689,.63*surface.r+.37*binder.r+.29*tone0);
+    let wheel=flow*(.54+.46*abrasion);
+    let dust=byEdge*(.24+.41*buff+.35*abrasion);
     if(mark){
       // Broken paint exposes aggregate first on the paths of wheels.
       let grit=binder.g*.4+.33*binder.r+.27*fine.a;
@@ -96,12 +101,19 @@
       let recessed=(1.-smoothstep(-pix,pix,seam))*present;
       let seal=(1.-smoothstep(.008,pix+.019,abs(seam)))*.027/(.027+pix)*present;
       albedo=mix(albedo,vec3f(.063,.066,.069)*(.655+.76*f+.47*tone1+.68*grain0),recessed*.63);
-      albedo*=1.-wheel*.284-seal*.56-.35*cut+.174*tone0+.16*grain0;
-      albedo=mix(albedo,vec3f(.179,.159,.122)*(.98+tone1*.52+grain0),dust*.34);
-      rough=clamp(rough-wheel*.135+tone1*.18+recessed*.048,.369,.93);
-      relief+=.145*(binder.gb-.5);gloss+=.013*wheel;
+      let burnish=smoothstep(.19,.79,flow+.29*tone1+.19*(binder.r-.5))*abrasion;
+      let splash=byEdge+.32*(surface.r-.5)+.24*tone1+.12*grain0;
+      let residue=(1.-smoothstep(.016,.177+footprint*.34,abs(splash-.29)))*dust;
+      let chips=smoothstep(.5,.76,binder.b+.25*grain0)*close;
+      albedo*=1.-wheel*.23-seal*.56-.35*cut+.174*tone0+.16*grain0-.116*burnish;
+      let silt=vec3f(.196,.161,.118)*(.95+tone1*.52+.69*grain0+.211*chips);
+      albedo=mix(albedo,silt,.26*dust+.31*residue);
+      rough=clamp(rough-wheel*.111-.091*burnish+tone1*.18+recessed*.048+.065*dust,.34,.93);
+      relief=relief*(1.-.28*burnish)+.145*(binder.gb-.5);
+      gloss+=.011*wheel+.014*burnish;
+      weatherFilm=.19*burnish-.15*residue+.16*seal;
     }
-    weatherFilm=dust*.28-.098*wheel;
+    weatherFilm+=dust*.28-.098*wheel;
    }else if((walk||k==1||k==44)&&top&&k!=26){
     let grid=select(vec2f(1.135,.72),select(vec2f(.594,.314),vec2f(.306,.305),k==23),walk);
     let index=axes/grid+vec2f(select(.0,fract(floor(axes.y/grid.y)*.5),walk),0.);
@@ -115,51 +127,70 @@
     let silt=trace.x*bedHeight*(.26+.74*buff);
     let polish=flow*(.3+.7*buff);
     let mip=1.-smoothstep(grid.y*.23,grid.y*.89,footprint);
-    let width=.0025+.002*salt+.006*byEdge+.015*smoothstep(.55,.79,chip.r+.3*grain0)*close;
-    let hair=min(1.,coverage(edgeDist,width,max(.0008,min(texWidth.x,texWidth.y)))+.19*exp(-edgeDist*57.));
+    // Dust settles in the rounded corners of the joint. Integrate each
+    // axis at its own pixel width so oblique pavers keep a quiet outline.
+    let fracture=smoothstep(.55,.79,chip.r+.3*grain0)*close;
+    let radius=(.008+.017*salt+.009*byEdge)*close;
+    let loss=max(0.,length(max(vec2f(radius)-joint,vec2f(0.)))-radius+.003)*close;
+    let width=.0025+.002*salt+.004*byEdge+.014*fracture+loss;
+    let jointMask=vec2f(coverage(joint.x,width,texWidth.x),coverage(joint.y,width,texWidth.y));
+    let hair=min(1.,max(jointMask.x,jointMask.y)+.19*exp(-edgeDist*57.));
     let grit=(.325+.51*buff+.165*salt)*hair*mip;
     let seep=(1.-smoothstep(.0,.045+.064*buff,edgeDist))*mip;
-    let flood=smoothstep(.58,.88,cloud.r+.33*tone1+.28*tone0);
+    let basin=cloud.r+.33*tone1+.28*tone0+.16*silt-.073*polish;
+    let flood=smoothstep(.57,.834,basin);
+    let rim=(1.-smoothstep(.012,.086,abs(basin+.091*(chip.r-.5)-.64)))*close;
     let replacement=step(.946,tile);
     // Small changes of quarry batch, a cleaner replaced paver, a
     // burnished walking line and fine soil sheltered in the bevels.
     let mixTone=.264*tone0+.232*(cloud.r-.5)+.165*tone1+.435*grain0;
     albedo*=1.+mixTone*(1.-.38*polish)+mip*((tile-.5)*.18+replacement*.041);
     albedo*=vec3f(1.)+vec3f(.065,.018,-.054)*mip*(salt-.5)*2.;
-    albedo*=1.-.079*polish-.226*silt-.114*flood-.27*grit-(.058+.111*silt)*seep;
-    let oxide=clamp(.114*flood+.217*silt+.08*grit,.0,.36);
+    albedo*=1.-.079*polish-.226*silt-.121*flood-.27*grit-(.058+.111*silt)*seep+.068*rim;
+    let oxide=clamp(.114*flood+.217*silt+.08*grit+.089*rim,.0,.36);
     albedo*=mix(vec3f(1.),vec3f(.83,.591,.313),oxide);
     let pores=(1.-smoothstep(.265,.36,chip.g+.09*grain0))*close;
     albedo*=1.-.236*pores;
     rough=clamp(.68-.192*polish+.23*tone1+.095*silt+.09*(tile-.5)*mip,.33,.87);
     relief+=.214*(fine.gb-.5)+.091*(chip.gb-.5);
-    relief+=sign(fract(index)-.5)*(.104+.065*salt)*mip*vec2f(coverage(joint.x,width*1.51,texWidth.x),coverage(joint.y,width*1.51,texWidth.y));
+    relief*=1.-.19*polish;
+    // Broken corners enlarge the joint only where material has flaked off.
+    // The intact bevel and its signed normal are integrated in finishes.
+    let chipped=clamp((.014*fracture+loss)*184.,0.,1.);
+    relief+=sign(fract(index)-.5)*(.133+.092*salt)*mip*chipped*jointMask;
     gloss+=.018*polish;
-    weatherFilm=.271*silt+.131*grit-.16*polish;
+    weatherFilm=.271*silt+.131*grit-.16*polish+.143*flood-.064*rim;
    }else if(k==20||k==43){
      // Read lengthwise fibre on either bench orientation. Streaks are
      // parallel to the slat. Exposed top fibres go grey before the sides.
      let turn=sizeST.x<sizeST.y;
      let q=select(axes,axes.yx,turn);
      let qx=select(dx,dx.yx,turn);let qy=select(dy,dy.yx,turn);
-     let scale=vec2f(.688,1.644);
-     let wood=textureSampleGrad(woodTex,linearS,q*scale,qx*scale,qy*scale);
+     // The scan's grain is vertical. Centre the measured pigment and
+     // roughness independently so the board's own finish stays visible.
+     let scale=vec2f(1.12,.572);
+     let wood=textureSampleGrad(materials,linearS,q.yx*scale,3,qx.yx*scale,qy.yx*scale);
+     let grain=clamp((wood.r-.197)*3.17,-.43,.45);
      let stretch=vec2f(.226,2.36);
      let streak=textureSampleGrad(noise,linearS,q*stretch+vec2f(.295,.149),qx*stretch,qy*stretch);
-     let fibres=(streak.r-.5)*.61+(wood.r-.5)*.39;
+     let fibres=(streak.r-.5)*.58+grain*.42;
      let exposure=select(.32,1.,top)*select(1.,.55,k==43);
-     let knot=wood.a;
      let nose=(1.-smoothstep(.002,.015+footprint,sep))*.027/(.027+footprint);
      let seat=select(.0,1.,localH>.295&&localH<.72);
      let rubbed=exposure*smoothstep(.403,.79,.48+fibres+.22*tone0+.165*tone1+.14*seat+.096*nose);
      let ash=clamp(.57*rubbed+.245*nose+.134*exposure,0.,.791);
      let lightWood=vec3f(.365,.316,.249)*(.9+grain0*.42+fibres*.65);
-     let grain=wood.r-.5;
      albedo=mix(albedo*(1.+.843*grain+.48*fibres+.38*tone1),lightWood,ash);
-     albedo*=1.+.305*grain0-.19*smoothstep(.616,.87,knot)-.152*(1.-abs(ng.y))*buff;
+     albedo*=1.+.261*grain0-.152*(1.-abs(ng.y))*buff;
      albedo*=1.-.46*byEdge*(1.-smoothstep(.06,.27,localH));
-     relief=mix(relief,select(wood.gb,wood.bg,turn)*.57-vec2f(.285),.79);
-     rough=clamp(.636-.221*rubbed+.172*grain+.09*tone0,.345,.839);
+     relief=mix(relief,(select(wood.bg,wood.gb,turn)-.5)*1.36,.82);
+     // A worn seat catches a thin highlight on its rolled front edge.
+     let radius=select(.0022,.0046,top&&seat>.5);
+     let rounded=clamp((radius+.5*facePixel-rimST)/facePixel,vec2f(0.),vec2f(1.));
+     let lip=sign(st-.5)*min(rounded,radius/facePixel)*close;
+     relief+=faceToAxes*lip*.644;
+     albedo*=1.+.089*length(lip);
+     rough=clamp(.636-.221*rubbed+.114*grain+.09*tone0+.83*(wood.a-.892),.345,.839);
      gloss=.044+.018*rubbed;
    }else if((cement||k==6)&&!top){
      // Smooth directional sun fading, capillary moisture near grade,

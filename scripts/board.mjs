@@ -22,7 +22,7 @@ export function board(){
     tasks.push({group,done:box!==' ',id,name,p,owner,pin,camera,dep,source,
       work:work.replace('  - ',''),check:check.replace('  - **验收** ','')});
   }
-  const {layout:l}=build({webLOD:true,undraped:true});
+  const {layout:l}=build({undraped:true});
   const pins=l.pins.filter(([s])=>tasks.some(t=>t.pin===s)).map(([s,x,z])=>[s,x,z]);
   for(const t of tasks) {
     if(t.pin!=='全局'&&!pins.some(p=>p[0]===t.pin))throw Error('未匹配模型定位 '+t.pin);

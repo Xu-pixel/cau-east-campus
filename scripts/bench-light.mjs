@@ -1,12 +1,12 @@
 // Run after assets:check and assets.mjs prepare. No hooks in the shipping HTML.
 // Each batch ends on a GPU queue fence. This tests renderer throughput, not display FPS.
 import {build} from 'esbuild';
-import {chromium} from 'playwright-core';
+import {launchBrowser} from './browser.mjs';
 import {resolve} from 'node:path';
 import {mkdirSync,unlinkSync,writeFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 const [label='current',width='1600',height='900',quality='auto',root='.',suite='campus']=process.argv.slice(2);
-if(!/^[\w-]+$/.test(label)||!['smooth','auto','fine','ultra'].includes(quality))throw Error('label or quality');
+if(!/^[\w-]+$/.test(label)||!['smooth','auto','fine'].includes(quality))throw Error('label or quality');
 const out=resolve('artifacts/checks/bench');
 mkdirSync(out,{recursive:true});
 const views=suite==='snow'?[
@@ -30,11 +30,11 @@ const views=suite==='snow'?[
 const {outputFiles:[js]}=await build({
  stdin:{contents:"import {init} from './seasons/engine.mjs';window.boot=init(document.querySelector('canvas'));",resolveDir:resolve(root)},
  bundle:true,keepNames:true,minify:true,target:'es2022',format:'iife',write:false,
- loader:{'.hdr':'binary','.jpg':'binary','.wgsl':'text'}
+ loader:{'.bin':'binary','.hdr':'binary','.jpg':'binary','.wgsl':'text'}
 });
 const file=resolve(out,label+'-'+process.pid+'.html');
 const pageHTML='<!DOCTYPE html><meta charset="utf-8"><style>body{margin:0}canvas{width:100vw;height:100vh}</style><canvas></canvas><span id="status" hidden></span><script>'+js.text.replace(/<\/script/gi,'<\\/script')+'</script>';
-const b=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'msedge',headless:true,args:['--force-high-performance-gpu','--use-angle=d3d11','--disable-background-networking']});
+const b=await launchBrowser();
 let generated=false;
 try{
  writeFileSync(file,pageHTML,{flag:'wx'});generated=true;

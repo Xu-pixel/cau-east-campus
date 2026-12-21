@@ -20,6 +20,9 @@ export async function previewSite(page, errors) {
       if (view && url.protocol !== 'file:') url.searchParams.set('start',view);
       return page.goto(url.href,{timeout:120000});
     },
-    close: () => server.close()
+    close: async () => {
+      server.httpServer.closeAllConnections?.();
+      await server.close()
+    }
   };
 }

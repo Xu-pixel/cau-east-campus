@@ -239,7 +239,7 @@ export function arena(api){
    for(const side of [-1,1])wall(0x3a434b,frame,W+.278,3.132,z+side*4.374,.127,.539,.749);
    word('体 育 馆',W-.261,3.41,z,2.164,.413,'w','#ebebde');
  }
- // Thin silver relief letters and five machined rings, not painted decals.
+ // Raised letters and enamelled metal rings.
  label('西立面 · 金属五环与馆名');
  const z0=N+67.4,r=2.074,rx=W-1.379;
  for(let i=0;i<5;i++){
@@ -284,7 +284,7 @@ export function arena(api){
  for(let i=0;i<24;i++){
    const z=N+2+i*4,h=westFold[23-i],j=23-i;
    const lip=10.004-.026*Math.abs(i-12),front=E+.038*Math.sin(.8*i);
-   const coat=tone(0x585e63,1+.033*Math.cos(i*3.627));
+   const coat=tone(0x454b4e,1+.033*Math.cos(i*3.627));
    wall(dark,frame,E-1.21,3.55,z,3.999,h-3.71,2.74);
    // Folded upper and lower cassettes are separated by a small drip edge at the crown.
    const trans=h>20.31?19.31+.106*Math.min(8-i,i-3):0;
@@ -298,6 +298,8 @@ export function arena(api){
    wall(0x394047,frame,E+.247,lip+.03,z-2,.215,h-lip-.155,.463);
    wall(0x50565b,metal,E+.464,lip+.052,z-1.937,.117,h-lip-.149,.164);
    wall(0x818686,metal,E+.229,h-.103,z,3.94,.098,.652);
+   for(let y=lip+1.43;y<h-.23;y+=1.43)
+    wall(0x3d4343,frame,front+(trans&&y>trans?.451:.556),y,z,3.782,.072,.048);
    const low=i===0||i===23?-.066:4.474;
    wall(tone(0x72787a,.989+.029*Math.cos(i*1.73)),titan,E+.016,low,z,3.873,lip-low-.201,.413);
    wall(0x6a7175,metal,E+.142,low,z-1.943,.142,lip-low-.114,.48);
@@ -309,7 +311,7 @@ export function arena(api){
    }
  }
  // Track side has a continuous, unsigned graphite field.
- label('东侧裙房 · 彩色檐带与面向操场的入口');
+ label('东侧裙房 · 金属檐带与面向操场的入口');
  const line=96.234,plinth=94.52;
  block(93.1,187,6.82,95.96,1.36);
  // The rear wall stops behind the window frames. The deeply shadowed
@@ -320,7 +322,9 @@ export function arena(api){
  for(let j=0;j<24;j++){
    const z=N+2+4*j;
    // Seen from the track, screen left is south.
-   const hue=j<5?0x0696d8:j<8?0xf5b32a:j<12?0xef8d17:j<14?0xd54017:j<16?0x128849:j<19?0x009353:0xe3ce1c;
+   // The northern bays face the track in the December sweep. A warm
+   // graphite fascia runs over the recessed service doors and compressors.
+   const hue=j<12?0x777570:j<14?0x994932:j<16?0x476e54:j<19?0x418662:0xaa9950;
    const gate=[2,7,10,13,14,18,20].includes(j);
    wall(0x364952,frame,plinth+.12,-.049,z,4,3.811,.19);
    if(gate){
@@ -350,6 +354,15 @@ export function arena(api){
    wall(0xb4b9b5,metal,line+.49,3.327,z,3.984,.067,.126);
    wall(0xdbd5c6,stone,line+.077,-.087,z-1.972,.354,3.423,.438);
    wall(0xcbd0c7,lamp,line-.068,3.187,z,1.212,.108,.127);
+   if(j<12&&j%3!==0){
+    for(let side of [-1,1]){
+     const Z=z+side*.68;
+     wall(0x454747,frame,line+.147,.076,Z,.99,.112,.704);
+     wall(0xb0aea5,metal,line+.201,.183,Z,.904,.725,.565);
+     wall(0x797771,K.fan,line+.493,.217,Z,.807,.65,.023)
+    }
+    block(line+.17,z,.76,2.386,.31)
+   }
    if(j%4===1)halo(line+.229,z,2.61,5.457,.225);
  }
  for(const s of [-1,1]){
@@ -357,15 +370,15 @@ export function arena(api){
    box(0x89918f,metal,E+3.11,4.28,187+s*47.967,7.696,.164,.18)
  }
  // North shoulder: a lower secondary volume and a glazed seam between halls.
- // Retain the surveyed ribbed north wall and the existing north landing.
+ // Keep the existing landing on the west. serviceCourt builds the low east bays.
  label('北侧副馆 · 斜折屋面与侧墙');
- const annexN=78.65,annexS=119.65,ax=8,ar=84.88;
- box(0x4e5b62,frame,46.44,-.197,99.15,75.721,16.849,40.07);
+ const annexN=78.65,annexS=119.65,ax=8,ar=32.64;
+ box(0x4e5b62,frame,(ar+ax)/2,-.197,99.15,ar-ax-1.159,6.932,40.07);
  block(46.44,99.15,76.88,41,2.59);
  for(const side of [-1,1]){
    const x=side<0?ax:ar;
    for(let j=0;j<10;j++){
-     const z=annexN+2.05+4.1*j,h=18.31+(j+.5)*.157+side*(j-4.5)*.183;
+     const z=annexN+2.05+4.1*j,h=7.421+(j+.5)*.157+side*(j-4.5)*.045;
      wall(0x3d474e,frame,x-side*.64,0,z,4.099,h-.064,1.584);
      wall(side<0?0xb8b9b2:0x737b7f,side<0?skin:titan,x+.142*side,5.796,z,3.925,h-5.87,.519);
      wall(0x878f90,metal,x+.29*side,5.747,z-2.046,.188,h-5.705,.929);
@@ -376,10 +389,10 @@ export function arena(api){
      if(j===0||j===9)wall(0x5e6a6f,titan,x+.293*side,-.073,z,4.021,5.879,.455)
    }
  }
- function roofP(t,z,y=0){return [ax+(ar-ax)*t,18.31+(z-annexN)/4.1*.157+(2*t-1)*((z-annexN)/4.1-5)*.183+y,z]}
- for(let j=0;j<20;j++){
-   const a=j/20,b=(j+1)/20,z0=annexN,z1=annexS;
-   const p=(t,r,h=0)=>roofP(t,z0+r*(z1-z0),h+Math.min(t*3,(1-t)*1.9,r*2.23,(1-r)*1.81)*3.29);
+ function roofP(t,z,y=0){return [ax+(ar-ax)*t,7.421+(z-annexN)/4.1*.157+(2*t-1)*((z-annexN)/4.1-5)*.045+y,z]}
+ for(let j=0;j<8;j++){
+   const a=j/8,b=(j+1)/8,z0=annexN,z1=annexS;
+   const p=(t,r,h=0)=>roofP(t,z0+r*(z1-z0),h+Math.min(t*3,(1-t)*1.9,r*2.23,(1-r)*1.81)*1.139);
    const zs=[0,.15,.3,.45,.6,.75,.9,1];
    for(let i=1;i<zs.length;i++){
      const c=zs[i-1],d=zs[i];
@@ -387,31 +400,36 @@ export function arena(api){
      tube(0x95a2a9,cap,p(a,c,.006),p(a,d,.006),.066,5)
    }
    for(const z of [z0,z1]){
-     const top=roofP(a,z),end=roofP(b,z),low=[top[0],16.285,z],other=[end[0],16.285,z];
+     const top=roofP(a,z),end=roofP(b,z),low=[top[0],6.515,z],other=[end[0],6.515,z];
      face(0x505b61,frame,...(z===z1?[low,other,end,top]:[other,low,top,end]))
    }
  }
- for(let i=0;i<21;i++){
-   const x=ax+(i+.5)*(ar-ax)/21,w=(ar-ax)/21;
+ for(let i=0;i<7;i++){
+   const x=ax+(i+.5)*(ar-ax)/7,w=(ar-ax)/7;
    box(0x374a58,glass,x,.031,annexN,w-.11,6.523,.258);
-   box(0x49565a,frame,x,6.529,annexN,w-.013,10.11,1.134);
+   box(0x49565a,frame,x,6.529,annexN,w-.013,.522,1.134);
    box(Al,metal,x-w/2,-.071,annexN-.127,.21,6.789,.44);
    for(const h of [1.871,3.909,5.1])box(0x8b9290,metal,x,h,annexN-.221,w,.084,.118)
  }
  // Set the bridge behind the broad side stairs. The old model had a void
  // from ground to sky between the two boxes.
  label('两馆之间 · 深色折角与西侧外楼梯');
- box(0x38444d,frame,51.8,-.091,129.3,73.24,15.09,19.593);
- box(0x6b777b,cap,51.761,14.992,129.29,73.47,.24,19.661);
+ // The main link steps down before the gabled gallery on the track side.
+ box(0x38444d,frame,40.59,-.091,129.3,50.82,15.09,19.593);
+ box(0x6b777b,cap,40.59,14.992,129.29,51.02,.24,19.661);
+ box(0x71716b,frame,77.21,-.091,129.3,22.42,6.783,19.593);
+ box(0x59656a,cap,77.21,6.689,129.29,22.55,.179,19.661);
  block(51.8,129.3,73.24,19.593,1.65);
  for(let i=0;i<5;i++){
    const z=121.61+3.86*i;
    wall(0x41535e,glass,15.176,-.04,z,3.792,6.929,.162);
    wall(0x3a4a52,corrugated,15.18,6.86,z,3.785,8.274,.351);
    wall(0x69777c,metal,15.047,.054,z-1.912,.171,15.183,.214);
-   wall(0x34464e,window,88.494,.032,z,3.782,4.396,.272);
-   wall(0x566269,titan,88.379,4.464,z,3.8,10.819,.323);
-   wall(0x90989a,metal,88.64,.024,z-1.921,.185,15.265,.431)
+   if(i>2){
+    wall(0x34464e,window,88.494,.032,z,3.782,4.396,.272);
+    wall(0x566269,titan,88.379,4.464,z,3.8,2.176,.323);
+    wall(0x90989a,metal,88.64,.024,z-1.921,.185,6.723,.431)
+   }
  }
  for(let i=0;i<22;i++){
    const x=W+(i+.5)*82.4/22,w=82.4/22;

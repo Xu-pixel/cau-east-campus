@@ -1,33 +1,67 @@
 name: Campus PR
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: campus-pr-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 24
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
+          fetch-depth: 2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
-          node-version: 22
-          package-manager-cache: false
-      - name: Check tracked files and asset manifest
-        run: |
-          npm run check:git
-          npm run test:assets
-      - name: Build with the same public assets as local development
+          bun-version: 1.5.0
+      - name: Check source and build with proposed assets
         env:
           CAU_ASSET_DIR: ${{ runner.temp }}/campus-cache
+          CAU_PREVIEW_ASSETS: '1'
         run: |
-          npm ci
-          npm run build
-          npm run test:web
-          npm run test:scene
-          node --test scripts/nature.test.mjs scripts/snow.test.mjs
+          bun install --frozen-lockfile
+          bun run check:git
+          bun run build
+          bun run test:web
+          bun run test:unit
+          bun run test:scene
+      - name: Render base and candidate in the same browser
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          CAU_ASSET_DIR: ${{ runner.temp }}/campus-cache
+          CAU_CI: '1'
+        run: |
+          if [ -n "$BASE" ]; then
+            before="$RUNNER_TEMP/before"
+            mkdir -p "$before"
+            git archive "$BASE" | tar -x -C "$before"
+            (
+              cd "$before"
+              if [ -f bun.lock ]; then
+                bun install --frozen-lockfile
+                bun run build
+              else
+                bun install --ignore-scripts
+                bun scripts/assets.mjs prepare
+                bun run --bun vite build
+              fi
+            )
+            bun scripts/pr-preview.mjs "$before/dist"
+          else
+            bun scripts/pr-preview.mjs
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: campus-preview-${{ github.sha }}
+          path: artifacts/preview/*.jpg
+          if-no-files-found: error
+          retention-days: 7

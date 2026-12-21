@@ -1,6 +1,6 @@
-// Run with node --test scripts/landmarks.test.mjs. Exercise the shipped
+// Run with bun test scripts/landmarks.test.mjs. Exercise the shipped
 // geometry and navigator, including the original pre-cut road surface.
-import test from 'node:test';
+import {test} from 'bun:test';
 import assert from 'node:assert/strict';
 import {build} from '../grade/site.mjs';
 import {navigation} from '../grade/nav.mjs';

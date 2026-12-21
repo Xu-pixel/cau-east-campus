@@ -5,8 +5,8 @@ await checkScene({folder:'story',name:'tour',viewport:{width:1280,height:720}},a
   p,goto,frame,press,visible,shot,sun,test,report
 })=>{
  await goto(process.argv[2]||'cinema');
- await press("b");await press("l");await p.click('[data-year="2"]');await p.fill('#clockSlider','961');await p.check('#follow');await press("l");await frame(12);
- const before=await sun();test(before.includes('秋季')&&before.includes('16:01'),before);
+ await press("b");await press("l");await p.click('[data-year="2"]');await p.click('[data-hour="1018"]');await p.check('#follow');await press("l");await frame(12);
+ const before=await sun();test(before.includes('秋季')&&before.includes('16:58')&&await p.inputValue('#clockSlider')==='1018',before);
  await press('t');
  const started=Date.now();
  await p.waitForFunction(()=>document.body.classList.contains('hide'));

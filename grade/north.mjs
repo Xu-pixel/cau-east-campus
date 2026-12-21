@@ -1,7 +1,7 @@
 // East campus, Shibanfang South Road. Estimated from the school plan, the
 // 2021 gatehouse photographs and the north-facing residential elevations.
 export function northGate(api){
- const {box,flat,face,tube,post,oval,block,halo,sign,tree,group,tone,K,sedan,cycle,bin,info}=api;
+ const {box,flat,face,tube,post,oval,block,halo,sign,tree,group,tone,K,bin,info}=api;
  const {plain,stone,glass,frame,pave,brick,hedge,grass,metal,window,road,city,slat,lantern}=K;
  const {abs,sin,cos,PI}=Math;
  const X=-50.5,Z=-253,sides=[-1,1];
@@ -85,13 +85,13 @@ function translateGate(api,x,z){
  const shift=p=>[p[0]+x,p[1],p[2]+z,...p.slice(3)],a={...api};
  for(const k of ['box','flat','oval','post'])a[k]=(c,t,X,Y,Z,...v)=>api[k](c,t,X+x,Y,Z+z,...v);
  for(const k of ['face','tube'])a[k]=(c,t,...args)=>api[k](c,t,...args.map(v=>Array.isArray(v)?shift(v):v));
- for(const k of ['block','tree','sedan','cycle','halo','bin'])a[k]=(X,Z,...v)=>api[k](X+x,Z+z,...v);
+ for(const k of ['block','tree','halo','bin'])a[k]=(X,Z,...v)=>api[k](X+x,Z+z,...v);
  a.sign=(s,X,Y,Z,...v)=>api.sign(s,X+x,Y,Z+z,...v);
  a.info={push:p=>api.info.push(shift(p))};
  return a;
 }
 function gateAssembly(api){
- const {box,flat,face,tube,post,oval,block,halo,sign,tree,group,tone,K,sedan,cycle,bin,info}=api;
+ const {box,flat,face,tube,post,oval,block,halo,sign,tree,group,tone,K,bin,info}=api;
  const {plain,stone,glass,frame,pave,brick,hedge,grass,metal,window,road,city,slat,lantern}=K;
  const {abs,sin,cos,PI}=Math;
  const X=-50.5,Z=-253,sides=[-1,1];
@@ -296,12 +296,6 @@ function gateAssembly(api){
  sign('中国农业大学',X+7.704,2.982,-250.838,1.337,.241,'n','#ece6d4','serif');
  sign('东校区北门',X+7.704,2.681,-250.838,1.104,.23,'n','#edf2e8');
  bin(X+4.64,-241.66,-.038,2);
- group('15 交通/北门和石板房南路');
- for(const [x,z,d,c] of [[-67,-258.1,0,0x3e4655],[-74.7,-258.2,0,0xe6e5df],[-29.7,-258.2,2,0xd2d1c9],[-22.9,-258.2,2,0x455565],[-9,-258.1,0,0x9eadaf],[-96,-258.1,0,0x474753],[-80.6,-268.1,0,0x6f7782],[-25.6,-271.42,0,0x3b4650],[-13.43,-274.57,0,0x55606a],[-76.73,-279.02,2,0xb6b8b1],[-44.9,-281.92,2,0xefeee8],[-24.37,-285.65,2,0x3e4954]])
-  sedan(x,z,z<-266?-.052:-.063,d,c,z<-266&&x<-26,0);
- for(let j=0;j<4;j++)cycle(-45.404,-213.02+j*1.114,.026,j%2===0?0:2,j===1);
- for(let j=0;j<3;j++)cycle(-63.99-j*.96,-254.07,.039,3,j===1);
- for(let i=0;i<4;i++)sedan(-65.87-i*4.771,-241.34,-.108,3,[0xd3cfbf,0x3b4852,0x7c7773,0xbec0bc][i],false,0);
  group('22 北门/道路指示牌');
  for(const x of [X+9.09,X-10.16]){
   const z=-264.245;
