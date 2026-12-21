@@ -1,19 +1,21 @@
 fn develop(uv:vec2f,src:texture_2d<f32>,history:texture_2d<f32>,lin:sampler,px:vec2f,invRot:mat4x4f,prevView:mat4x4f,delta:vec3f,params:vec4f,surface:texture_depth_multisampled_2d,clip:vec4f,
  eye:vec3f,sun:vec3f,key:vec3f,solar:vec3f,shadowVP:mat4x4f,shade:texture_2d<f32>,eyeSun:vec3f)->vec4f{
- let pix=vec2i(uv/px);
+ let extent=vec2i(textureDimensions(surface));
+ let pix=min(vec2i(uv*vec2f(extent)),extent-1);
  let centerVal=textureLoad(src,pix,0);
  let coord=vec2f(pix);
- let s0=textureLoad(src,pix-vec2i(1,0),0);
- let s1=textureLoad(src,pix+vec2i(1,0),0);
- let s2=textureLoad(src,pix-vec2i(0,1),0);
- let s3=textureLoad(src,pix+vec2i(0,1),0);
+ // Clamp the stencil at the canvas edges, where an out-of-range
+ // textureLoad may otherwise contribute black to a bright silhouette.
+ let s0=textureLoad(src,max(pix-vec2i(1,0),vec2i(0)),0);
+ let s1=textureLoad(src,min(pix+vec2i(1,0),extent-1),0);
+ let s2=textureLoad(src,max(pix-vec2i(0,1),vec2i(0)),0);
+ let s3=textureLoad(src,min(pix+vec2i(0,1),extent-1),0);
  // Differentiate view-space positions from the depth attachment itself.
  // In particular, an orthogonal wall has constant z even far off-axis.
  // Use one fixed sample across the entire stencil: MSAA distance averages
  // on a silhouette would put a fictitious surface between the two layers.
- let extent=vec2i(textureDimensions(surface));
  let focal=params.w;
- let eyeRay=vec3f((uv*vec2f(2.,-2.)+vec2f(-1.,1.)+clip.zw)/px*(.5/focal),-1.);
+ let eyeRay=vec3f((uv*vec2f(2.,-2.)+vec2f(-1.,1.)+clip.zw)*vec2f(extent)*(.5/focal),-1.);
  let z=viewZ(surface,pix,clip);
  let radial=z*length(eyeRay);
  let agree=1.-smoothstep(.002,.02,abs(radial-centerVal.w)/max(.1,radial));
@@ -42,7 +44,8 @@ fn develop(uv:vec2f,src:texture_2d<f32>,history:texture_2d<f32>,lin:sampler,px:v
  let r=clamp(1.53*focal/z,2.5,62.);
  var light=0.;var bounce=vec3f(0.);
  var dir=vec2f(cos(angle),sin(angle));
- let count=select(16,8,params.z>.5);
+ // Use the same lighting and occlusion samples in every camera state.
+ let count=16;
  if(z<198.&&agree>0.){
   for(var j=0;j<count;j++){
     dir=vec2f(-.73737*dir.x-.67549*dir.y,.67549*dir.x-.73737*dir.y);
@@ -55,15 +58,14 @@ fn develop(uv:vec2f,src:texture_2d<f32>,history:texture_2d<f32>,lin:sampler,px:v
     let d=dot(a,a);
     let ao=clamp((dot(a,normal)-slack)*inverseSqrt(.000075+d)-.061,0.,1.)*max(0.,1.-d*.525);
     light+=ao;
-    bounce+=min(textureLoad(src,tap,0).rgb,vec3f(1.6))*ao;
+    if(ao>0.){bounce+=min(textureLoad(src,tap,0).rgb,vec3f(1.6))*ao;}
   }
  }
- let taps=16./f32(count);
  // Do not mistake gaps between nearby moving leaves for deep cavities.
  let isolation=1.-smoothstep(.027,.29,(abs(left-right)+abs(top-bottom))/(z+.31));
- let ao=exp(-light*mix(.176,.381,confidence)*agree*taps*mix(.48,1.,isolation));
+ let ao=exp(-light*mix(.176,.381,confidence)*agree*mix(.48,1.,isolation));
  let localTint=clamp(sqrt(max(centerVal.rgb,vec3f(.003))),vec3f(.09),vec3f(.735));
- var color=centerVal.rgb*mix(.164,1.,ao)+bounce*localTint*(.022*agree*taps);
+ var color=centerVal.rgb*mix(.164,1.,ao)+bounce*localTint*(.022*agree);
  // Trace a short segment toward the light in the current eye's depth
  // buffer. This recovers contact lost to shadow-map bias under sill lips,
  // window grilles, small rail posts and stone nosings. Keep thin silhouettes
@@ -72,7 +74,7 @@ fn develop(uv:vec2f,src:texture_2d<f32>,history:texture_2d<f32>,lin:sampler,px:v
  if(z<34.&&facing>.055&&agree>.1&&key.r>.19&&confidence>.25){
   let distanceLimit=min(.61,64.*z/focal);
   var blocked=.0;
-  let steps=select(9,5,params.z>.5);
+  let steps=9;
   for(var i=0;i<steps;i++){
    let portion=(f32(i)+.45+.52*phase)/f32(steps);
    let t=distanceLimit*portion;
@@ -99,7 +101,7 @@ fn develop(uv:vec2f,src:texture_2d<f32>,history:texture_2d<f32>,lin:sampler,px:v
    let stepUV=(shadowVP*vec4f(ray,0.)).xy*vec2f(.5,-.5);
    let z0=.5-dot(eye,sun)/2400.;
    let dimensions=vec2f(textureDimensions(shade));
-   let steps=select(10,5,params.z>.5);
+   let steps=10;
    var integrated=0.;
    for(var j=0;j<steps;j++){
     let t=(f32(j)+phase)/f32(steps)*path;
@@ -113,45 +115,66 @@ fn develop(uv:vec2f,src:texture_2d<f32>,history:texture_2d<f32>,lin:sampler,px:v
    let density=(1.-smoothstep(.16,.52,solar.x))*forward;
    color+=key*vec3f(1.,.925,.774)*density*integrated*(.000722*path/f32(steps));
  }
+ // A stationary camera integrates the jittered samples directly on the
+ // output grid. Motion needs a real reprojection and neighbourhood clipping.
+ var smoothColor=color;
+ if(params.y>0.&&params.z==0.){
+  smoothColor=mix(color,textureSampleLevel(history,lin,uv,0.).rgb,params.y);
+ }
  let prev=prevView*vec4f(pos+delta,1.);
- let prevUV=prev.xy/prev.w*vec2f(.5,-.5)+.5;
+ let prevUV=prev.xy/max(.0001,prev.w)*vec2f(.5,-.5)+.5;
  let speed=length((uv-prevUV)/px);
- var weight=params.y;
- let joined=textureSampleLevel(history,lin,prevUV,0.);
- let diff=abs(joined.w-length(pos+delta));
- let lo=min(centerVal.rgb,min(min(s0.rgb,s1.rgb),min(s2.rgb,s3.rgb)));
- let hi=max(centerVal.rgb,max(max(s0.rgb,s1.rgb),max(s2.rgb,s3.rgb)));
- let envelope=(hi-lo)*.166+.013;
- var previous=joined.rgb;
- if(params.z>.5){
-  weight=min(weight,.805-.301*smoothstep(5.,45.,speed));
-  weight*=1.-smoothstep(.017,.121,diff/(.47+centerVal.w));
-  previous=clamp(joined.rgb,lo*.73-envelope,hi+envelope);
+ if(params.z!=0.&&params.y>0.){
+  let moving=params.z>.5;
+  let at=select(uv,prevUV,moving);
+  let joined=textureSampleLevel(history,lin,at,0.);
+  let diff=abs(joined.w-length(pos+delta))/(.47+centerVal.w);
+  var weight=params.y;
+  let valid=prev.w>0.&&all(at>=vec2f(0.))&&all(at<=vec2f(1.));
+  if(moving){
+   weight=min(weight,.97-.43*smoothstep(3.,44.,speed));
+   weight*=1.-smoothstep(.012,.083,diff);
+  }else{
+   // Wind is local. Keep stationary distant walls and paving accumulating.
+   let change=abs(joined.rgb-color);
+   let reactive=smoothstep(.012,.095,diff)*smoothstep(.025,.19,max(change.r,max(change.g,change.b)));
+   weight=min(weight,mix(.97,.54,reactive*(1.-smoothstep(39.,83.,distance))));
+  }
+  var previous=joined.rgb;
+  if(moving||weight<.78){
+   // Clip the history ray in luma/chroma space, preserving hue at
+   // coloured edges and containing bright reflections from an old frame.
+   let mid=ycocg(centerVal.rgb);
+   let a0=ycocg(s0.rgb);let a1=ycocg(s1.rgb);
+   let b0=ycocg(s2.rgb);let b1=ycocg(s3.rgb);
+   let lo=min(mid,min(min(a0,a1),min(b0,b1)));
+   let hi=max(mid,max(max(a0,a1),max(b0,b1)));
+   let radius=.55*(hi-lo)+vec3f(.008,.004,.004);
+   let origin=(hi+lo)*.5+ycocg(color)-mid;
+   let offset=ycocg(previous)-origin;
+   let outside=abs(offset)/radius;
+   let reach=max(1.,max(outside.x,max(outside.y,outside.z)));
+   previous=rgbOf(origin+offset/reach);
+   // On newly exposed edges use a short filter along the edge, never
+   // across its normal. Preserve subpixel railings with two similar neighbours.
+   let across=abs(a0.x-mid.x)+abs(a1.x-mid.x);
+   let down=abs(b0.x-mid.x)+abs(b1.x-mid.x);
+   let tangent=select(s2.rgb+s3.rgb,s0.rgb+s1.rgb,across<down);
+   let contrast=(hi.x-lo.x)/(.04+hi.x);
+   let edge=smoothstep(.26,.8,contrast)*(1.-weight);
+   color+=clamp(.5*tangent-centerVal.rgb,vec3f(-.12),vec3f(.12))*(edge*.24);
+  }
+  smoothColor=mix(color,clamp(previous,vec3f(0.),vec3f(62.)),select(0.,weight,valid));
  }
- if(prev.w<=.0||any(prevUV<vec2f(0.))||any(prevUV>vec2f(1.))){weight=0.;}
- if(params.z<.5){previous=textureLoad(history,pix,0).rgb;weight=params.y;}
- if(params.z< -.5){
-  // Moving silhouettes in a still shot must reject old foliage, without
-  // throwing away the accumulated detail of stationary stone and sky.
-  let change=abs(previous-color);
-  let reactive=max(smoothstep(.006,.062,diff/(.31+centerVal.w)),
-    smoothstep(.035,.22,max(change.r,max(change.g,change.b))));
-  let windRange=1.-smoothstep(39.,83.,distance);
-  weight=min(weight,mix(.96,.48,reactive*windRange));
-  previous=mix(previous,clamp(previous,lo-envelope,hi+envelope),windRange);
- }
- let smoothColor=mix(color,min(previous,vec3f(62.)),weight);
- // Capture soft, short shutter streaks for a moving eye, rejecting depth discontinuities.
- if(params.z>.5&&speed>2.&&centerVal.w<750.){
-   var sum=vec3f(0.);var w=0.;
-   let blur=(prevUV-uv)*min(.19,5.6/max(speed,1.));
-   for(var j=-2;j<=2;j++){
-    let p=textureSampleLevel(src,lin,uv+blur*(f32(j)+phase-.5)*.5,0.);
-    let wi=1.-smoothstep(.01,.09,abs(p.w-centerVal.w)/(centerVal.w+.25));w+=wi;sum+=wi*p.rgb;
-   }
-   color=mix(smoothColor,sum/max(w,.1),min(1.,w)*smoothstep(2.,11.,speed)*.285);
- }else{color=smoothColor;}
- return vec4f(max(color,vec3f(0.)),centerVal.w);
+ return vec4f(max(smoothColor,vec3f(0.)),centerVal.w);
+}
+fn ycocg(c:vec3f)->vec3f{
+ let rb=(c.r+c.b)*.5;
+ return vec3f((c.g+rb)*.5,(c.r-c.b)*.5,(c.g-rb)*.5);
+}
+fn rgbOf(c:vec3f)->vec3f{
+ let rb=c.x-c.z;
+ return vec3f(rb+c.y,c.x+c.z,rb-c.y);
 }
 fn rayC(uv:vec2f,inv:mat4x4f)->vec3f{
  let ndc=uv*vec2f(2.,-2.)+vec2f(-1.,1.);

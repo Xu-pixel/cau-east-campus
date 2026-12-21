@@ -1,7 +1,7 @@
 // Ground-level details on the existing walkable surfaces. All coordinates are metres.
 // The sloping faces, grilles and thresholds lie within the current navigation heights.
 // Their own deterministic pattern does not consume the campus vegetation random stream.
-export function kerb({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R,rnd,K,info,blender,map,plants}){
+export function kerb({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R,rnd,K,info,map,plants}){
   const {plain,stone,frame,metal,tile,pave,road}=K;
   const {abs,min,max,sin,cos,PI,ceil,round}=Math;
   const tau=PI*2, sides=[-1,1], charcoal=0x30363a, joint=0x4a4d4b, steel=0x788283,

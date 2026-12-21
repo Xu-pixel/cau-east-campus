@@ -191,48 +191,15 @@ function portico({K,box,block,api}){
 }
 
 
-// Local cedars. The layered, drooping sprays make a dark outline against
-// the lit stone without changing the campus planting order or random seed.
-function lawn({K,box,face,api,pt,block}){
+// Reuse the evergreen tree family in the two raised beds.
+function lawn({K,box,api,pt,block}){
  const z=monument;
  box(0xa59e8d,K.stone,0,-.31,z,10.3,.445,7.44);
  box(0x708346,K.grass,0,.135,z,10.04,.051,7.23);
  block(0,z,10.24,7.4);
- let state=6123;
- const random=()=>((state=state*16807%2147483647)/2147483647);
  function cedar(x,z,h,r){
-  const stem=[x,h,z];
-  api.tube(0x503b2a,K.bark,pt([x,-.32,z]),pt(stem),h*.021,.035,9);
-  for(let j=0;j<13;j++){
-   const u=j/13,y=h*(.19+.81*u),len=r*(1-.81*u),n=10;
-   for(let i=0;i<n;i++){
-    const t=2*Math.PI*((i+.28*random())/n+.123*j),a=Math.cos(t),b=Math.sin(t);
-    const L=len*(.64+random()*.6),lift=(random()-.61)*L*.45,level=y+(random()-.49)*.085*h;
-    const at=(d,s,v)=>[x+L*d*a-b*s,level+lift*d+v+.22*L*(d-.57)**2,z+L*d*b+a*s];
-    const color=api.tone(0x244331,.8+random()*.42+u*.1);
-    if(j<11)api.tube(0x4f4438,K.bark,pt([x,y-.19,z]),pt(at(.82,0,.02)),.06,.018,4,false);
-    for(let q=0;q<6;q++){
-     const t=.12+.133*q,h0=(.049+.117*random())*L,span=(.235+random()*.13-.027*q)*L;
-     const peak=at(t,0,h0+.1),tip=at(t+.33,0,.036);
-     for(let f of [-1,1]){
-      const cusp=at(t+.06+random()*.15,f*span,-.01-.164*random()*L);
-      const base=at(t-.123,0,-.028);
-      const under=at(t,0,-.19);
-      face(color,K.hedge,peak,f===1?cusp:base,f===1?base:cusp);
-      face(color,K.hedge,peak,f===1?tip:cusp,f===1?cusp:tip);
-      if(q>=3){
-       const leaf=at(t+.17,f*span*1.28,-.06*L);
-       const base2=at(t+.1,f*span*.83,.03);
-       const tip2=at(t+.11,f*span*.57,.027*L);
-       face(color,K.hedge,cusp,leaf,tip2);
-       face(color,K.hedge,base2,tip,tip2)
-      }
-      face(0x233c2a,K.hedge,under,f===1?base:cusp,f===1?cusp:base);
-      face(0x29432e,K.hedge,under,f===1?cusp:tip,f===1?tip:cusp)
-     }
-    }
-   }
-  }
+  const [u,,v]=pt([x,0,z]);
+  api.tree(u,v,h,r,4)
  }
  for(let f of [-1,1]){
   box(0xb6a78e,K.stone,18.6*f,-.31,6.28,16.64,.51,6.88);

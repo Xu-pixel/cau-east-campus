@@ -24,7 +24,7 @@ export function aptMesh(b){
 }
 // The long south side has its own constant opening pitch. Do not stretch a
 // generic window array around a corner or map the wings through road axes.
-export function eastCourt({box,face,post,group,block,halo,K,tone,blender}){
+export function eastCourt({box,face,post,group,block,halo,K,tone}){
  const {plaster,stone,metal,frame,glass,window,worn,slat}=K;
  const cream=0xdedbd1,brick=0x995e4f,concrete=0xb3ac9f,grille=0x667072;
  const H=ry(47.42), pitch=3.006*1.023;

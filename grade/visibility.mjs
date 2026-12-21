@@ -33,7 +33,7 @@ export function campusMeshes(scene,material){
   const {name}=b,zone=parseInt(name),cover=name.includes('地被细节');
   const tree=zone===14||name.includes('冬季/乔木'),street=zone===15;
   const snow=name.includes('融雪');
-  const season=zone===23?1:(zone===14&&!name.includes('常绿_')||zone===8&&(cover||name.includes('镜面水渠与石墩')))?-1:0;
+  const season=zone===23?1:(zone===14&&!name.includes('常绿_')&&!name.includes('枝干_')||zone===8&&(cover||name.includes('镜面水渠与石墩')))?-1:0;
   const attrs={position:new T.BufferAttribute(b.position,3),normal:new T.BufferAttribute(b.normal,3,true),
                tint:new T.BufferAttribute(b.color,4),uv:new T.BufferAttribute(b.uv,2,true)};
   const bounds=new T.Box3().setFromBufferAttribute(attrs.position);
@@ -101,13 +101,14 @@ export function viewFilter(parts){
    m.frustumCulled=true
   }
  }
- function select(camera,eye,fast,pass,clip=null){
+ // A visitor queries an alternate view without changing the live draw list.
+ function select(camera,eye,fast,pass,clip=null,visit=null){
   const reflection=pass!==0,facade=pass>=2;
   frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),camera.coordinateSystem,camera.reversedDepth);
   const zoom=Math.max(1,Math.min(1.75,.74/Math.tan(camera.fov*Math.PI/360)));
   for(const m of parts){
    const d=m.userData,box=d.box;
-   m.visible=false;
+   if(!visit)m.visible=false;
    if(!d.active||!frustum.intersectsBox(box))continue;
    if(reflection){
     if(d.cover||(!facade&&d.land))continue;
@@ -127,12 +128,13 @@ export function viewFilter(parts){
     if(d.tree&&range>(reflection?135:315))continue
    }
    if(d.lod!==null){
-    const coarse=d.far!==null&&fast&&range>(reflection?27:d.zone===14?84:69);
-    const medium=(reflection&&range>15)||range>(fast?48:82);
+    const coarse=d.far!==null&&fast&&range>(reflection?27:d.tree?62:69);
+    const medium=(reflection&&range>15)||range>(fast?(d.tree?34:48):82);
     const count=coarse?d.far:medium?d.lod:Infinity;
     if(!count)continue;
-    m.geometry.setDrawRange(0,count)
+    if(!visit)m.geometry.setDrawRange(0,count)
    }
+   if(visit){visit(m);continue}
    // The exact jittered camera was used above, including in reflected views.
    m.frustumCulled=false;m.visible=true
   }

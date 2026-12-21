@@ -1,6 +1,6 @@
 // 学生 3 号公寓。西院两端与操场一侧原有的南、北翼衔接。
 // 根据冬季补拍照片和现有楼层标高估算尺寸，单位为米。
-export function dorm({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R,rnd,K,info,blender,map,plants,bin}){
+export function dorm({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R,rnd,K,info,map,plants,bin}){
  const {plain,frame,metal,stone,glass,window,slat,lantern,pave,tile,wood,
    plaster=31,lobby=32,ac=33,perforated=40,worn=42}=K;
  const {sin,cos,abs,PI,sqrt,ceil,floor}=Math, sides=[-1,1];
@@ -74,7 +74,7 @@ export function dorm({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tr
   f(shade,window,u,y+.04,base+.036,w-.088,h-.087);
   f(0xb9bab6,metal,u,y+.021,base+.045,.041,h-.036);
   f(0x62453a,frame,u,y+h-.043,base+.048,w+.08,.058);
-  if(!blender)b(sill,metal,u,y-.038,base+.052,w+.092,.042,.123);
+  b(sill,metal,u,y-.038,base+.052,w+.092,.042,.123);
  }
  for(const side of sides){
   for(let j=0;j<14;j++){
@@ -95,10 +95,8 @@ export function dorm({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tr
   const v=1.415, h=1.904, half=w/2, tint=wnd(), warm=tone(cream,range(.963,1.014));
   b(warm,plaster,u,y+h,.735,w+.056,dy-h,1.524);
   f(0x686a68,frame,u,y+h-.036,1.475,w+.03,.048);
-  if(!blender){
-   b(off,metal,u,y-.021,.741,w+.095,.062,1.564);
-   f(0x9f9f98,frame,u,y+.039,1.504,w+.047,.029);
-  }
+  b(off,metal,u,y-.021,.741,w+.095,.062,1.564);
+  f(0x9f9f98,frame,u,y+.039,1.504,w+.047,.029);
   f(tint,window,u,y,v,w,h);
   // Half-open sliding lights and cloth behind the windows.
   const a=roll(), opening=choose([-1,1]);
@@ -110,9 +108,9 @@ export function dorm({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tr
    const left=u+opening*range(.3,.93),start=y+range(.04,.26),cw=range(.31,.61);
    const cloth=choose([0x939a9f,0x898b8c,0x77786d,0xa5a69f,0xa99c8e,0x526577,0x78808c]);
    f(cloth,plain,left,start,v+.009,cw,y+1.472-start);
-   if(!blender)for(let k=0;k<3;k++)f(tone(cloth,.82+.065*k),plain,left+(k-1)*cw*.285,start,v+.015,.041,y+1.47-start);
+   for(let k=0;k<3;k++)f(tone(cloth,.82+.065*k),plain,left+(k-1)*cw*.285,start,v+.015,.041,y+1.47-start);
   }
-  if(!blender&&roll()<.18){
+  if(roll()<.18){
    const t=u+range(-.8,.8);
    f(choose([0x604943,0x445569,0xb6ae81,0xc0b8ae]),plain,t,y+.04,v+.019,.29,.23);
    f(0x323837,plain,t+.03,y+.265,v+.019,.237,.023);
@@ -131,7 +129,7 @@ export function dorm({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tr
   f(trim,metal,u,y+1.426,v+.039,w,.066);
   f(trim,metal,u,y+1.837,v+.037,w,.058);
   f(off,metal,u+opening*w/6,y+.067,v+.04,.032,1.38);
-  if(!blender&&roll()<.22){
+  if(roll()<.22){
    // Shallow edge chips and weather marks, with different lengths per floor.
    const x=u+range(-.94,.94),t=y+h+.047;
    face(0xa19f94,worn,p(x-.066,t,1.502),p(x+.091,t,1.502),p(x+.023,t+range(.046,.11),1.502));
@@ -156,12 +154,10 @@ export function dorm({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tr
    f(0x797671,frame,x+.194,y0+.018,.783,.014,.546);
    f(0x883529,plain,x+.307,y0+.384,.786,.146,.037);
    f(0x555a5a,metal,x+.307,y0+.316,.783,.121,.022);
-   if(!blender){
-    b(0x70695f,metal,x,y0-.049,.38,.81,.052,.728);
-    bar(0x63594c,metal,[x+.267,y0+.52,.372],[x+.232,y0+.782,.082],.022,5);
-    bar(off,metal,[x-.227,y0+.4,.41],[x-.227,y0+.884,.071],.019,5);
-    b(0x6a645d,metal,x+.236,y0-.205,.124,.047,.218,.152);
-   }
+   b(0x70695f,metal,x,y0-.049,.38,.81,.052,.728);
+   bar(0x63594c,metal,[x+.267,y0+.52,.372],[x+.232,y0+.782,.082],.022,5);
+   bar(off,metal,[x-.227,y0+.4,.41],[x-.227,y0+.884,.071],.019,5);
+   b(0x6a645d,metal,x+.236,y0-.205,.124,.047,.218,.152);
   }
   for(let t=0;t<3;t++)f(black,metal,u,y+.158+t*.214,1.263,gap,.036);
   for(const s of sides)f(black,metal,u+s*(gap/2-.049),y+.137,1.265,.032,.476);
@@ -286,7 +282,6 @@ export function dorm({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tr
     }
     for(let i=0;i<=steps;i++){
      const head=i===0||i===steps||i===floor(steps/2);
-     if(!head&&blender&&i%2)continue;
      const u=a+(c-a)*i/steps,v=t+(e-t)*i/steps;
      b(head?rail:zinc,metal,u,head?y:y+.106,v,head?.035:.016,head?1.085:.87,head?.035:.016);
     }
@@ -550,7 +545,7 @@ export function dorm({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tr
  // Blue polycarbonate canopies. Each winter strip is a padded, folded
  // panel with bound edges, a window and a weighted lower hem.
  function stripCurtain(F,center,width,h){
-  const {p,b,f}=F, N=blender?8:26,M=blender?12:36;
+  const {p,b,f}=F, N=26,M=36;
   const phase=range(.04,1.17),sag=range(.011,.038);
   const base=choose([0xc2bfbe,0xb6b5b4,0xbab7b5,0xb4b4b3,0xbebdbc]);
   function pt(a,t){
@@ -572,7 +567,7 @@ export function dorm({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tr
     const edge=k===1||k===N||j===1||j===M;
     const shade=(.928+.083*cos(20*k/N-phase+.49*j/M)+.037*sin(53*k/N+j*.097))*(edge?.818:1);
     const c=tone(base,shade);
-    if(j<M/2||blender)face(c,metal,previous[k-1],previous[k],pos,row[k-1]);
+    if(j<M/2)face(c,metal,previous[k-1],previous[k],pos,row[k-1]);
     else if(k<N/2){
      face(c,metal,previous[k-1],previous[k],row[k-1]);
      face(c,metal,previous[k],pos,row[k-1]);
@@ -594,7 +589,7 @@ export function dorm({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tr
    const u=center+s*(width/2-.012);
    b(0xa4a5a2,metal,u,h-.121,.149,.051,.082,.094);
    f(0x696764,metal,u,h-.089,.202,.025,.035);
-   if(!blender)for(let j=0;j<M;j++){
+   for(let j=0;j<M;j++){
     const a=pt((s+1)*.5,j/M),q=pt((s+1)*.5,(j+1)/M);
     tube(0x8b8a8c,metal,a,q,.009,.009,5,false);
    }
@@ -721,7 +716,6 @@ export function dorm({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tr
    box(0x9b9484,worn,x+s*.739,base-.006,z,.085,.123,1.557);
    box(0xa09c92,worn,x,base-.006,z+s*.739,1.399,.123,.082);
   }
-  if(blender)continue;
   for(let i=0;i<69;i++){
    const u=x+range(-.648,.648),v=z+range(-.648,.648),a=range(0,2*PI),r=range(.034,.079);
    const X=cos(a)*r,Z=sin(a)*r;

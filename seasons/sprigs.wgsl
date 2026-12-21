@@ -1,4 +1,4 @@
-fn pigment(p:vec3f,st:vec2f,leafN:vec4f,root:vec4f,axis:vec4f,eye:vec3f,sun:vec3f,key:vec3f,sky:vec3f,look:vec4f,climate:vec4f,m1:mat4x4f,m2:mat4x4f,a:texture_2d<f32>,b:texture_2d<f32>,age:f32,soil:vec3f)->vec4f{
+fn pigment(p:vec3f,st:vec2f,leafN:vec4f,root:vec4f,axis:vec4f,eye:vec3f,sun:vec3f,key:vec3f,sky:vec3f,look:vec4f,climate:vec4f,m1:mat4x4f,m2:mat4x4f,a:texture_2d<f32>,b:texture_2d<f32>,shadowSampler:sampler,age:f32,soil:vec3f)->vec4f{
  let edge=soil.x;
  let bush=axis.w>=1.;
  let ray=eye-p;
@@ -7,7 +7,7 @@ fn pigment(p:vec3f,st:vec2f,leafN:vec4f,root:vec4f,axis:vec4f,eye:vec3f,sun:vec3
  let n0=normalize(leafN.xyz);
  let up=normalize(axis.xyz);
  let n=normalize(n0*select(-1.,1.,dot(n0,v)>0.)+up*select(1.48,.35,bush));
- let mask=cineShadow(p,up,sun,a,b,m1,m2,d);
+ let mask=cineShadow(p,up,sun,a,b,m1,m2,shadowSampler);
  let choice=fract(vec3f(231.458,83.24,371.561)*root.w+vec3f(.143,.173,.197)*fract(axis.w)+.177*leafN.w);
  let cluster=.5+.25*sin(root.z*3.9+root.x*1.53)+.25*sin(root.x*4.36-root.z*1.92);
  let tint=clamp(.38*cluster+.42*choice.x+.2*choice.y,0.,1.);

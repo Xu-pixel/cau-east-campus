@@ -47,7 +47,7 @@ export function westCorner(api,layout){
   bed(-44.91,n,-40.11,s);
   for(const x of [-44.28,-40.763])plant(x,(n+s)*.5,1.15,s-n,.544);
   for(let z=n+1.56;z<s-.45;z+=5.41){
-   tree(-42.54,z,R(11,15),R(3.26,4.19));post(0xd6d1bb,K.wrap,-42.54,.031,z,.177,1.06,9,.166)
+   tree(-42.54,z,R(11,15),R(3.26,4.19))
   }
  }
  flat(0xc4bdb4,pave,-42.74,.031,-120.34,6.43,2.23);
@@ -65,7 +65,6 @@ export function westCorner(api,layout){
  flat(0x696661,metal,-46.67,-.031,-136.0,.41,2.06);
  for(let j=0;j<6;j++)flat(0xd3af49,plain,-46.67,-.02,-136.83+j*.31,.29,.126);
  tree(-44.41,-133.2,12.31,4.33,0);
- post(0xdad8c4,K.wrap,-44.41,.025,-133.2,.218,.94,9,.184);
  for(const [x,z] of [[-30.63,-120.6],[-30.64,-132.23]])tree(x,z,7.52,2.19);
  for(let j=0;j<2;j++){
   const h=j*.697,x=-29.92,z=-121.86;

@@ -1,4 +1,5 @@
 import {declarations} from './intake.mjs'
+import {tatamiIds,barkIds} from './tatami.mjs'
 import {scans} from './asset-lib.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync, readdirSync} from 'node:fs'
@@ -16,16 +17,20 @@ for (const {id,file,sha256} of inputs) {
   assert.equal(createHash('sha256').update(read('dist/assets/'+name)).digest('hex'),sha256)
   assert(scripts.includes('/assets/'+name),name)
 }
-for(const id of scans){
-  const matches=files.filter(f=>f.startsWith(id+'-')&&f.endsWith('.jpg'))
+const packed=files.some(f=>f.startsWith('tatami-'))
+const bank=packed?[...tatamiIds,...scans.slice(9)]:scans
+const bark=files.some(f=>f.startsWith('bark-start-'));
+for(const id of bark?[...bank,...barkIds]:bank){
+  const matches=files.filter(f=>f.startsWith(id+'-')&&/^[\w-]{8}\.jpg$/.test(f.slice(id.length+1)))
   assert.equal(matches.length,1,id)
   const content=read('dist/assets/'+matches[0])
   assert(content.equals(read('seasons/assets/'+id+'.jpg')),id)
   const {width,height}=await new Bun.Image(content).metadata()
-  assert.deepEqual([width,height],[1024,1024],id)
+  const size=tatamiIds.includes(id)||barkIds.includes(id)?2048:1024
+  assert.deepEqual([width,height],[size,size],id)
   assert(scripts.includes('/assets/'+matches[0]),id)
 }
-console.log('Verified five 1024² surface sets and the separate road fissure map.')
+console.log('Verified',packed?'six Tatami and two original':'five original','1024² surface sets and the separate road fissure map.')
 const {outputDirectory} = JSON.parse(read('vercel.json'))
 assert.equal(outputDirectory, 'dist', 'Vercel must publish the Vite output directory')
 const root = readdirSync(new URL('../dist/', import.meta.url)).sort()

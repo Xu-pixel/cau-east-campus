@@ -42,16 +42,14 @@ export function lampPost(s,x,z,dx,dz,h=4.6){
 
 // Whitewashed plane trees and a flush, slotted cast-iron tree guard.
 export function verge(s,x,z,h=10.8,r=3.52,existing=false,y=.026){
- const {K,post,box,tree,flat}=s;
- if(!existing)tree(x,z,h,r);
+ const {K,box,tree,flat}=s;
+ if(!existing)tree(x,z,h,r,6);
  flat(0x494b42,K.plain,x,y+.013,z,1.38,1.32);
  for(const d of [-1,1]){
   box(0xaaa591,K.stone,x+d*.711,y-.028,z,.077,.058,1.5);
   box(0xb4afa4,K.stone,x,y-.028,z+d*.692,1.37,.058,.075);
   for(let i=-4;i<=4;i++)flat(0x676d62,K.metal,x+d*.46,y+.021,z+i*.139,.337,.056)
  }
- post(0xcec9b7,K.plaster,x,y+.018,z,.191,1.12,10,.159);
- post(0x938572,K.bark,x,y+1.133,z,.163,.32,10,.128)
 }
 
 export function hedge(s,api,x,z,w,d,h=.62,y=.03){

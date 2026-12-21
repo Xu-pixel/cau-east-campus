@@ -15,7 +15,7 @@ export function publicRuntime(){
  for(const file of ['seasons/assets/starter.bin',targets.skyDay,targets.skySunset])
   add(file,'export default '+value(basename(file)));
  add('seasons/assets/streams.mjs',
-  'export const lightFiles='+JSON.stringify(lights.map(f=>urls[f]))+';'+
+  'export const barkFiles=[],barkPreview=null,tatami=false;export const lightFiles='+JSON.stringify(lights.map(f=>urls[f]))+';'+
   'export const textures='+JSON.stringify(textures.map(f=>urls[f]))+';');
  const loader=JSON.stringify(resolve(root,'seasons/public-mesh.mjs'));
  const load=id=>'import {loadMesh} from '+loader+';const data=await loadMesh('+

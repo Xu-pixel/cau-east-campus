@@ -1,3 +1,4 @@
+import {tatamiIds} from './tatami.mjs';
 import {scans} from './asset-lib.mjs';
 import {launchBrowser} from './browser.mjs';
 import {previewSite} from './preview-site.mjs';
@@ -49,7 +50,8 @@ try{
   await page.waitForSelector('#view[data-detail="ready"]',{timeout:60000});
   const maps=requests.filter(url=>url.endsWith('.jpg'));
   assert.equal(maps.length,scans.length+1);
-  for(const id of [...scans,'asphalt']){
+  const bank=maps.some(url=>url.includes('/tatami-'))?[...tatamiIds,...scans.slice(9)]:scans;
+  for(const id of [...bank,'asphalt']){
    assert(maps.some(url=>url.includes('/assets/'+id+'-')),id)
   }
   await menu('m','mapBox');

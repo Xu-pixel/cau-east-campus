@@ -3,12 +3,14 @@
 import {test} from 'bun:test';
 import assert from 'node:assert/strict';
 import {build} from '../grade/site.mjs';
+import {closePavingGaps,plazaRuns} from '../seasons/paving.mjs';
 import {navigation} from '../grade/nav.mjs';
 import {icb,landingHeight} from '../grade/icbAccess.mjs';
 import {altitude} from '../grade/relief.mjs';
 
-const meshes=new Map();
-const data=build({webLOD:true,filteredJoints:true,emit(part){
+const meshes=new Map(),plazaBands=[],paving=[];
+const data=build({webLOD:true,filteredJoints:true,plazaBands,emit(part){
+ if(part.name.startsWith('29 地形/')&&part.color.some((v,i)=>i%4===3&&v===5))paving.push(part);
  if(/主楼前石雕|馆前|南站|国际学院|操场东/.test(part.name))meshes.set(part.name,part)
 }});
 const nav=navigation(data);
@@ -92,4 +94,30 @@ test('station signs, plaza bypasses and gym paths lead to open ground',()=>{
  for(const p of [[-223.31,381.15],[1.36,187.31],[-20.81,243.27],[-25.3,230.32]]){
   assert(!nav.open(...p),'occupied '+p)
  }
+});
+
+test('the plaza retains half-bond tiles across contrasting bands and clipped terrain',()=>{
+ const runs=plazaRuns(plazaBands);
+ assert.equal(runs.length,5);
+ const row=runs.find(r=>r.north<31&&r.south>31);
+ const tint=(x,z)=>{
+  const shift=Math.floor(z/.314)%2*.5;
+  const center=(Math.floor(x/.594+shift)+.5-shift)*.594;
+  return row.stones.find(s=>center<s.until).color
+ };
+ // The authored gap around x=.07 cuts the middle of an odd-course
+ // stone. On the next course the joint lies at zero.
+ assert.equal(tint(-.15,.42),tint(.15,.42));
+ assert.notEqual(tint(-.15,.74),tint(.15,.74));
+ let moved=0;
+ for(const mesh of paving){
+  const original=mesh.position.slice();
+  closePavingGaps(mesh,plazaBands);
+  for(let i=0;i<original.length;i++)if(original[i]!==mesh.position[i]){
+   assert.equal(i%3,0);
+   assert(Math.abs(original[i]-mesh.position[i])<.01);
+   moved++
+  }
+ }
+ assert(moved>100)
 });

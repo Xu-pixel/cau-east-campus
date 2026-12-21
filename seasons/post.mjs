@@ -1,12 +1,11 @@
 import * as T from 'three/webgpu';
-import {Fn,wgslFn,vec2,vec3,vec4,uniform,texture,sampler,screenUV,float,mix,max,min,exp2,smoothstep,fract,sin,abs,dot,select} from 'three/tsl';
+import {Fn,If,wgslFn,vec2,vec3,vec4,uniform,texture,sampler,screenUV,float,mix,max,min,exp2,smoothstep,fract,sin,abs,dot,select} from 'three/tsl';
 import temporalSource from './temporal.wgsl';
 function target(){return new T.RenderTarget(4,4,{type:T.HalfFloatType,depthBuffer:false})}
 function quad(node){
  const m=new T.NodeMaterial();
  m.depthTest=m.depthWrite=m.toneMapped=false;m.fragmentNode=node;return new T.QuadMesh(m);
 }
-const develop=wgslFn(temporalSource);
 // Work in linear light. Each octave has an independent horizontal and vertical lobe.
 const diffuse=Fn(([map,step,cut])=>{
  const uv=screenUV;
@@ -30,16 +29,29 @@ const film=Fn(([rgb])=>{
  c.assign(mix(vec3(l),c,float(.983).sub(smoothstep(.46,1.,l).mul(.129))));
  return max(c,vec3(0.))
 });
-export function postChain(renderer,hdr,cam,{lens,shared,exposure,look,sun,key,solar,shadow}){
- let old=target(),result=target();
- const tex=texture(hdr.texture),prev=texture(old.texture),fresh=texture(result.texture);
+export function postChain(renderer,cam,{lens,shared,exposure,look,sun,key,solar,shadow}){
+ // The scene, temporal history and final canvas share one pixel grid.
+ let read=target(),write=target();
+ const prev=texture(read.texture),fresh=texture(write.texture);
  const it=uniform(new T.Matrix4()),vp=uniform(new T.Matrix4()),delta=uniform(new T.Vector3()),params=uniform(new T.Vector4());
  const previousEye=new T.Vector3(),now=new T.Matrix4(),basis=new T.Matrix4();
  const px=shared.px;
  const clip=uniform(new T.Vector4());
  const eye=uniform(new T.Vector3()),eyeSun=uniform(new T.Vector3());
- const temporal=quad(develop(screenUV,tex,prev,sampler(tex),px,it,vp,delta,params,texture(hdr.depthTexture),clip,
-   eye,sun,key,solar,shadow.matrix,shadow.tex,eyeSun));
+ // WGSL uses the same textureLoad(depth, pixel, 0) for mip zero of a
+ // regular depth texture and sample zero of a multisampled depth texture.
+ const passes=new WeakMap();
+ let temporal;
+ function bindDepth(hdr){
+  if(!passes.has(hdr)){
+   const multisample=hdr.samples>1;
+   const source=multisample?temporalSource:temporalSource.replaceAll('texture_depth_multisampled_2d','texture_depth_2d');
+   const tex=texture(hdr.texture);
+   passes.set(hdr,quad(wgslFn(source)(screenUV,tex,prev,sampler(tex),px,it,vp,delta,params,texture(hdr.depthTexture),clip,
+    eye,sun,key,solar,shadow.matrix,shadow.tex,eyeSun)))
+  }
+  temporal=passes.get(hdr)
+ }
  const levels=[];
  for(let j=0;j<4;j++){
   const a=target(),b=target(),step=uniform(new T.Vector2());
@@ -54,14 +66,21 @@ export function postChain(renderer,hdr,cam,{lens,shared,exposure,look,sun,key,so
    const inner=st.sub(.5);
    const far=smoothstep(45,210,ref.a);
    const coc=abs(float(1).div(max(.1,ref.a)).sub(1/23)).mul(4.8).min(2.24).mul(focus);
-   const near=vec3(0).toVar(),field=vec3(0).toVar();
-   for(let [x,y] of [[1,0],[-1,0],[0,1],[0,-1]]){
-    const d=vec2(x,y).mul(px);
-    near.addAssign(fresh.sample(st.add(d)).rgb.mul(.25));
-    field.addAssign(fresh.sample(st.add(d.mul(coc))).rgb.mul(.25))
-   }
+   const near=vec3(0).toVar();
+   const taps=[[1,0],[-1,0],[0,1],[0,-1]].map(([x,y])=>vec2(x,y).mul(px));
+   for(const d of taps)near.addAssign(fresh.sample(st.add(d)).rgb.mul(.25));
+   // For subpixel defocus, interpolate the four neighbours already read
+   // for sharpening. Larger lens radii still sample the original offsets.
+   const field=mix(base,near,coc.min(1)).toVar();
+   If(coc.greaterThan(1),()=>{
+    field.assign(vec3(0));
+    for(const d of taps)field.addAssign(fresh.sample(st.add(d.mul(coc))).level(0).rgb.mul(.25))
+   });
    const detail=base.sub(near).clamp(-.083,.083);
-   base.assign(mix(base,field,coc.mul(.4).min(.74)).add(detail.mul(float(.356).sub(far.mul(.21)))));
+   // Keep fine texture contrast, but do not overshoot a silhouette.
+   const edge=abs(detail).dot(vec3(.25,.5,.25)).div(dot(base,vec3(.25,.5,.25)).add(.035));
+   const amount=float(.29).sub(far.mul(.17)).mul(float(1).sub(smoothstep(.055,.32,edge)));
+   base.assign(mix(base,field,coc.mul(.4).min(.74)).add(detail.mul(amount)));
    const bloom=vec3(0).toVar();
    levels.forEach(({output},j)=>bloom.addAssign(output.sample(st).rgb.mul([.32,.29,.23,.16][j])));
    base.addAssign(bloom.mul(strength).mul(mix(.074,.202,look.w)).mul(vec3(1.05,1,.94)));
@@ -79,10 +98,18 @@ export function postChain(renderer,hdr,cam,{lens,shared,exposure,look,sun,key,so
  let j=0,hold=0;
  const halton=(n,b)=>{let r=0,f=1/b;while(n>0){r+=(n%b)*f;n=Math.floor(n/b);f/=b}return r-.5};
  return {
-  resize(w,h){old.setSize(w,h);result.setSize(w,h);for(const {a,b,step} of levels){
-    w=Math.max(2,Math.ceil(w/2));h=Math.max(2,Math.ceil(h/2));step.value.set(1/w,1/h);a.setSize(w,h);b.setSize(w,h)
-  }},
-  prepare(cut,moving,wind){
+  needsSamples(){return hold<32},
+  resize({width,height},effects){
+   read.setSize(width,height);write.setSize(width,height);
+   px.value.set(1/width,1/height);
+   let {width:w,height:h}=effects;
+   for(const {a,b,step} of levels){
+    w=Math.max(2,Math.ceil(w/2));h=Math.max(2,Math.ceil(h/2));
+    step.value.set(1/w,1/h);a.setSize(w,h);b.setSize(w,h)
+   }
+  },
+  prepare(cut,moving,wind,hdr){
+   bindDepth(hdr);
    if(cut){j=0;hold=0;previousEye.copy(cam.position)}
    if(moving)hold=0;
    eye.value.copy(cam.position);
@@ -93,24 +120,26 @@ export function postChain(renderer,hdr,cam,{lens,shared,exposure,look,sun,key,so
    basis.copy(cam.matrixWorldInverse).setPosition(0,0,0);
    now.multiplyMatrices(p,basis);it.value.copy(now).invert();
    if(cut)vp.value.copy(now);
-   const spread=moving?.38:1;
-   p.elements[8]+=2*spread*halton(j%32+1,2)*px.value.x;
-   p.elements[9]+=2*spread*halton(j%32+1,3)*px.value.y;
+   p.elements[8]+=2*halton(j%32+1,2)/hdr.width;
+   p.elements[9]+=2*halton(j%32+1,3)/hdr.height;
    // The principal point follows both the off-axis lens and subpixel jitter.
    clip.value.set(cam.near,cam.far,p.elements[8],p.elements[9]);
    cam.projectionMatrixInverse.copy(p).invert();
    delta.value.copy(cam.position).sub(previousEye);
-   params.value.set(j%32,cut?0:moving?.807:hold/(hold+1),moving?1:wind?-1:0,.5*Math.abs(p.elements[5])/px.value.y)
+   const past=Math.min(j,32);
+   params.value.set(j%32,past/(past+1),moving?1:wind?-1:0,.5*Math.abs(p.elements[5])*hdr.height);
+   // A different stratum for each of the 32 subpixel sample locations.
+   return ((j*13)%32+.5)/32
   },
-  render(dt,cut,moving,capture){
-   prev.value=old.texture;fresh.value=result.texture;
+  render(){
+   prev.value=read.texture;fresh.value=write.texture;
    ev.value=lens.ev;noise.value=lens.grain;strength.value=lens.bloom??.67;
    focus.value=lens.falloff??.22;vignette.value=lens.vignette??.73;tick.value=(j%53)*.721;
-   draw(temporal,result);
+   draw(temporal,write);
    for(const {h,v,a,b} of levels){draw(h,a);draw(v,b)}
    draw(composite,null);
    previousEye.copy(cam.position);vp.value.copy(now);j++;hold=Math.min(32,hold+1);
-   [old,result]=[result,old]
+   const swap=read;read=write;write=swap
   }
  }
 }

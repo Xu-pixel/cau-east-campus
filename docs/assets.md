@@ -1,6 +1,6 @@
 # 校园二进制素材
 
-[Vercel Blob 私有库 cau-campus-archive](https://vercel.com/naomi129977-9049s-projects/~/stores/blob/store_DF9nVMvGbw0BHjGK) 保存运行文件、白模、材质源文件和实拍参考照片。[清单](../assets/manifest.json) 记录运行素材的私有路径、版本、大小和 SHA-256。[Vercel Public Blob](https://vercel.com/naomi129977-9049s-projects/~/stores/blob/store_1Cd8VGvGj7zN4exP) 分发已审核的运行输入和由此生成的浏览器资源。站点访客和本地开发者使用公开地址，无需密钥。替换素材时请新建版本。
+[Vercel Blob 私有库 cau-campus-archive](https://vercel.com/naomi129977-9049s-projects/~/stores/blob/store_DF9nVMvGbw0BHjGK) 保存运行文件、模型、材质源文件和实拍参考照片。[清单](../assets/manifest.json) 记录运行素材的私有路径、版本、大小和 SHA-256。[Vercel Public Blob](https://vercel.com/naomi129977-9049s-projects/~/stores/blob/store_1Cd8VGvGj7zN4exP) 分发已审核的运行输入和由此生成的浏览器资源。站点访客和本地开发者使用公开地址，无需密钥。替换素材时请新建版本。
 
 ## 本地开发
 
@@ -23,7 +23,7 @@
 | 登记类型 | 允许内容 | 归档方式 |
 | --- | --- | --- |
 | `ref` | 现场拍摄的原始参考照片，JPG、PNG、WebP | 私有 `ref/`，不发布 |
-| `model` | 未压缩的 Blender 白模或 GLB，可用 ZIP 封装单个模型 | 私有 `model/`，不发布 |
+| `model` | 单个 GLB 2.0 模型，可用 ZIP 封装该文件 | 私有 `model/`，不发布 |
 | `material` | 贴图和环境材质，JPG、PNG、WebP、HDR、EXR、KTX2 | 私有 `material/`，不发布 |
 | 清单中已有的 ID | 两张天空、路网、盾徽、沥青和表面包的版本更新 | 私有 `runtime/`，经明确授权后分发 |
 
@@ -33,7 +33,7 @@
 
 ```sh
 bun run assets:register ref ../gate.jpg "$URL" '本人实拍，东南门朝北' '获准公开供建模参考'
-bun run assets:register model ../A01.zip "$URL" 'A01 图书馆白模 v1.0.0' '作者授权公开'
+bun run assets:register model ../library.glb "$URL" '图书馆 GLB v1.0.0' '作者授权公开'
 bun run assets:register material ../brick.png "$URL" '本人制作，外墙砖' 'CC0'
 bun run assets:register asphalt ../asphalt-v1.1.0.jpg "$URL" '本人制作' 'CC0' --public
 ```

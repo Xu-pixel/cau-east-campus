@@ -104,7 +104,7 @@ export function winterPlantTexture(T){
    }
    g.restore();continue
   }
-  const brush=tile===13,plane=tile===8||tile===9,dense=tile===7;
+  const brush=tile===13,plane=tile===8||tile===9;
   const sparse=tile<3;
   const grain=plane?0x6a5947:brush?0x644130:pick([0x625247,0x5b4c41,0x6d5f51,0x584d44]);
   function sprout(x,y,angle,length,w,order){
@@ -118,7 +118,7 @@ export function winterPlantTexture(T){
     const d=length*r(.77,1.23)/pieces;
     const u=x+d*sin(dir),v=y+d*cos(dir);
     if(u<13||u>499||v<11||v>499)return;
-    const width=max(brush?.69:1.23,w*(1.-.83*f));
+    const width=max(brush?.69:1.27,w*(1.-.875*f));
     stroke(x,y,u,v,width,ink(grain,tint*r(.8,1.1)));
     if(width>1.75){
      // Follow the local tangent even on horizontal forks. Both edges
@@ -131,12 +131,12 @@ export function winterPlantTexture(T){
       stroke(sx-nx*.17,sy-ny*.17,sx+nx*.11,sy+ny*.11,.62,ink(grain,1.47))
      }
     }
-    if(order>0&&i>=(order===1?1:0)&&r()<(sparse?.59:.91)){
-     const off=dir+side*r(.25,brush?.89:1.16);
-     const len=length*(order===1?r(.21,.52):r(.237,.514))*(1.-f*.57);
+    if(order>0&&i>=(order===1?1:0)&&r()<(brush?.91:sparse?.49:.67)){
+     const off=dir+side*r(.235,brush?.89:1.01);
+     const len=length*(order===1?r(.23,.48):r(.266,.638))*(1.-f*.68);
      sprout(u,v,off,len,max(1.,width*r(.39,.72)),order-1);
      side*=-1
-    }else if(r()<.57){
+    }else if(r()<(brush?.57:.29)){
      const bud=r(1.26,3.29);
      pip(u,v,-dir,1.23,bud,ink(grain,.81));
      pip(u+.44*cos(dir),v-.44*sin(dir),-dir,.42,bud*.72,ink(0xa97850))
@@ -161,11 +161,13 @@ export function winterPlantTexture(T){
    }
    if(brush&&r()<.22)pip(x,y,dir,2.53,4.21,ink(0x9b3522));
   }
-  const count=brush?6:dense?6:sparse?2:tile%2?3:4;
+  // A single tapered continuation, sometimes paired. Heavy radial
+  // sprays made distant winter trees look like tufts of dead leaves.
+  const count=brush?6:tile===7?3:tile%3===0?1:2;
   for(let i=0;i<count;i++){
    const t=count===1?0:i/(count-1)-.5;
    sprout(256+(brush?r(-28,28):0),22,t*(brush?.726:.857)+r(-.12,.12),
-     r(361,463)*(1.-.29*abs(t)),brush?r(3.8,6.42):r(7.14,11.308),dense?3:2)
+     r(361,463)*(1.-.29*abs(t)),brush?r(3.8,6.42):r(4.71,6.89),2)
   }
   g.restore()
  }
@@ -228,8 +230,7 @@ float winterPlantSurface(int k,vec3 p,vec2 uv,float dist,inout vec3 a,inout vec3
 
 // Winter tree and herb cells use the same interleaved material codes, normals
 // and indexed draw ranges as the main scene. Keep near-only detail at the end.
-export function winterBatch({blender,group,face,emit,tone,K},name,shadow=true){
- if(blender)group(name,shadow);
+export function winterBatch({emit,tone,K},name,shadow=true){
  const P=[],N=[],C=[],UV=[],base=[],middle=[],extra=[];
  function vertex(p,n,c,k,u=0,v=0){
   const i=P.length/3;
@@ -251,7 +252,6 @@ export function winterBatch({blender,group,face,emit,tone,K},name,shadow=true){
  // axis and width are vectors in world units. A planar card keeps the
  // centre of the painted root exactly on the physical fork at every scale.
  function card(tile,p,axis,width,color,n=up,detail=false,flip=false){
-  if(blender)return;
   const leaf=tile>=14,straw=tile>=10&&tile<=12;
   const k=leaf?K.dryleaf:straw?K.straw:K.twig;
   const u=(tile%4)*64,v=floor(tile/4)*64;
@@ -268,7 +268,7 @@ export function winterBatch({blender,group,face,emit,tone,K},name,shadow=true){
   quad(a,a+1,a+2,a+3,detail)
  }
  function close(){
-  if(blender||!P.length)return;
+  if(!P.length)return;
   const Idx=P.length/3<65535?Uint16Array:Uint32Array;
   emit({name,shadow,position:Float32Array.from(P),normal:Int8Array.from(N),
     color:Uint8Array.from(C),uv:Uint8Array.from(UV),index:Idx.from(base.concat(middle,extra)),lodCount:base.length+middle.length,farCount:middle.length?base.length:0})

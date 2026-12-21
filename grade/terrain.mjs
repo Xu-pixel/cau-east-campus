@@ -26,12 +26,11 @@ function divide(parts,nx,nz,c){
  }
 }
 function cell(axis,x){let j=0;while(j+2<axis.length&&x>axis[j+1])j++;return j}
-export function installGrade({blender,raw}){
+export function installGrade(){
  const extra=[],grid=new Map(),dropped=new Set();
  const key=(i,j)=>i+j*4096;
  let cnt=0;
  function index(a,b,c,kind){
-  if(blender)return;
   const x=a[0],z=a[2],dx=b[0]-x,dz=b[2]-z,ux=c[0]-x,uz=c[2]-z;
   const det=dx*uz-dz*ux;if(abs(det)<1e-7)return;
   const row=[x,z,a[1],uz/det,-ux/det,-dz/det,dx/det,b[1]-a[1],c[1]-a[1],kind];

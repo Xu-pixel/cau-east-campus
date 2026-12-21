@@ -1,5 +1,5 @@
 // Both sculptures are static indexed meshes in site metres. Keep their
-// smooth normals across section seams and use the regular quads for export.
+// smooth normals across section seams.
 import {DX,DZ} from './survey.mjs';
 const {min,max,hypot}=Math;
 const clamp=x=>max(0,min(1,x));
@@ -21,10 +21,6 @@ export function sculptureMesh(api,name,material,x0=0,y0=0,z0=0,scale=1){
   for(let j=0;j<=h;j++)for(let i=0;i<stride;i++)pts.push(at(i/w,j/h));
   for(let j=0;j<=h;j++)for(let i=0;i<stride;i++){
    const a=id(i,j),b=id(i+1,j),c=id(i+1,j+1),d=id(i,j+1);
-   if(api.blender){
-    if(i<w&&j<h)api.face(color,material,...(reverse?[a,d,c,b]:[a,b,c,d]).map(t=>point(pts[t])));
-    continue
-   }
    const p=pts[a],du=sub(pts[id(i+1,j)],pts[id(i-1,j)]),dv=sub(pts[id(i,j+1)],pts[id(i,j-1)]);
    const n=unit(reverse?cross(dv,du):cross(du,dv));
    pos.push(...point(p));norm.push(...n.map(q=>Math.round(q*127)));
@@ -34,10 +30,9 @@ export function sculptureMesh(api,name,material,x0=0,y0=0,z0=0,scale=1){
   }
  }
  function finish(){
-  if(api.blender)return;
   api.emit({name,shadow:true,
    position:Float32Array.from(pos),normal:Int8Array.from(norm),color:Uint8Array.from(rgb),
-   uv:Uint8Array.from(uv),index:(pos.length<3*65535?Uint16Array:Uint32Array).from(ids),faces:new Uint8Array()})
+   uv:Uint8Array.from(uv),index:(pos.length<3*65535?Uint16Array:Uint32Array).from(ids)})
  }
  return {grid,finish}
 }

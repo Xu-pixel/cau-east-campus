@@ -115,14 +115,14 @@
     }
     weatherFilm+=dust*.28-.098*wheel;
    }else if((walk||k==1||k==44)&&top&&k!=26){
-    let grid=select(vec2f(1.135,.72),select(vec2f(.594,.314),vec2f(.306,.305),k==23),walk);
-    let index=axes/grid+vec2f(select(.0,fract(floor(axes.y/grid.y)*.5),walk),0.);
+    let grid=select(vec2f(1.135,.72),paverSize,walk);
+    let index=select(axes/grid,paverPhase,walk);
     let slab=floor(index);
     let joint=min(fract(index),1.-fract(index))*grid;
     let edgeDist=min(joint.x,joint.y);
     let tile=hash2(slab+vec2f(12.,.52));
     let salt=hash2(slab+vec2f(62.853,2.36));
-    let chip=textureSampleGrad(noise,linearS,axes*.93+vec2f(.263,.477),dx*.93,dy*.93);
+    let chip=textureSampleGrad(noise,linearS,(axes+paverOffset)*.93+vec2f(.263,.477),dx*.93,dy*.93);
     let cloud=textureSampleGrad(noise,linearS,axes*.195+vec2f(.415,.123),dx*.195,dy*.195);
     let silt=trace.x*bedHeight*(.26+.74*buff);
     let polish=flow*(.3+.7*buff);
@@ -151,7 +151,7 @@
     albedo*=mix(vec3f(1.),vec3f(.83,.591,.313),oxide);
     let pores=(1.-smoothstep(.265,.36,chip.g+.09*grain0))*close;
     albedo*=1.-.236*pores;
-    rough=clamp(.68-.192*polish+.23*tone1+.095*silt+.09*(tile-.5)*mip,.33,.87);
+    rough=clamp(.68-.192*polish+.23*tone1+.095*silt+.17*(tile-.5)*mip,.33,.87);
     relief+=.214*(fine.gb-.5)+.091*(chip.gb-.5);
     relief*=1.-.19*polish;
     // Broken corners enlarge the joint only where material has flaked off.

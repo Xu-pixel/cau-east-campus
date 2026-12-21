@@ -1,6 +1,6 @@
 // 现状图的工学院由南、北两翼和中间教学楼围合。东立面朝向图书馆。
 // X 向东、Z 向南。平面轮廓、碰撞及地图共用同一组坐标，单位约为米。
-export function engineering({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R,rnd,K,info,blender}){
+export function engineering({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R,rnd,K,info}){
   const {plain,stone,glass,frame,brick,metal,light,window,spandrel,lit,lantern}=K;
   const {sin,cos,PI}=Math;
   const wall=0x9d5749, tile=0x995245, old=0x884138, pale=0xe0dacf, cap=0xede8dc,
@@ -90,10 +90,10 @@ export function engineering({box,flat,face,front,tube,post,oval,hoop,block,halo,
   // Separate shadows sit behind the vector glyphs, keeping them readable down the axis.
   for(const [index,char] of [...'工学院'].entries()){
     const y=21.59-index*2.436,u=3.919;
-    if(!blender)sign(char,...A(u+.083,y-.092,.681),2.026,2.355,'e','#3e2920');
-    sign(char,...A(u,y,blender?.613:.829),2.017,2.334,'e','#fff1ce');
+    sign(char,...A(u+.083,y-.092,.681),2.026,2.355,'e','#3e2920');
+    sign(char,...A(u,y,.829),2.017,2.334,'e','#fff1ce');
   }
-  sign('COLLEGE OF ENGINEERING',...A(2.317,19.2,blender?.613:.779),6.742,.471,'vertical','#ffedc8');
+  sign('COLLEGE OF ENGINEERING',...A(2.317,19.2,.779),6.742,.471,'vertical','#ffedc8');
   // Pale frame and dark red infill, topped by a clerestory at each landing.
   function stair(f,L,yTop){
     const b=f.piece;
@@ -363,7 +363,6 @@ export function engineering({box,flat,face,front,tube,post,oval,hoop,block,halo,
    for(const [x,z] of [[-69,-43.58],[-69,-51.33],[-69.44,-55.94],[-60.58,-59.41],[-68.95,-72.11],[-69,-79.02],[-63.89,-82.97],[-63.59,-45.02]]){
      const mature=x===-60.58;
      tree(x,z,R(7.1,10.7)*(mature?.946:1),R(1.67,2.48)*(mature?1.44:1),mature?0:1);
-     if(!mature)post(0xe4ddd0,plain,x,-.038,z,.148,1.14,10,.129);
      if(x< -68)block(x,z,.45,.45,.71);
      flat(0x584739,plain,x,-.023,z,1.13,1.13);
      for(const d of [-1,1]){

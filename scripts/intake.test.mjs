@@ -28,7 +28,7 @@ test('Publication requires an approved ID, increasing version and explicit licen
   for(const patch of [{public:false},{license:''},{id:'other'},{file:'demo-v0.0.1.jpg'},
    {file:'../demo.jpg'},{url:'https://example.org'},{bytes:105000000}])
    expect(()=>read(patch)).toThrow();
-  for(const [id,file] of [['ref','gate.jpg'],['model','A01.zip'],['material','road.exr']]){
+  for(const [id,file] of [['ref','gate.jpg'],['model','A01.glb'],['model','A01.zip'],['material','road.exr']]){
    expect(read({id,file,public:false})[0].a.public).toBe(false);
    expect(()=>read({id,file,public:true})).toThrow();
    expect(()=>read({id,file:'walk.MP4',public:false})).toThrow();
@@ -41,14 +41,20 @@ test('Publication requires an approved ID, increasing version and explicit licen
 test('Reject videos masquerading as photos, textures or models, including inside a ZIP',async()=>{
  const input=(id,file,data)=>checkInput({id,file,public:false,bytes:data.length,sha256:sha256(data)},data);
  const video=Buffer.from('000000206674797069736f6d0000020069736f6d69736f32','hex');
- const blend=Buffer.from('BLENDER-v400'+'.'.repeat(24));
+ const json=Buffer.from('{"asset":{"version":"2.0"}} ');
+ const glb=Buffer.alloc(20+json.length);
+ glb.write('glTF');glb.writeUInt32LE(2,4);glb.writeUInt32LE(glb.length,8);
+ glb.writeUInt32LE(json.length,12);glb.write('JSON',16);json.copy(glb,20);
  const zip=async files=>Buffer.from(await new Bun.Archive(files,{format:'zip'}).bytes());
- for(const [id,file] of [['ref','gate.jpg'],['material','wall.png'],['model','gate.blend'],['model','gate.glb']]){
+ for(const [id,file] of [['ref','gate.jpg'],['material','wall.png'],['model','gate.glb']]){
   await expect(input(id,file,video)).rejects.toThrow()
  }
- await expect(input('model','A.zip',await zip({'A.blend':blend,'walk.mp4':video}))).rejects.toThrow();
- await expect(input('model','A.zip',await zip({'A.blend':video}))).rejects.toThrow();
- await input('model','A.zip',await zip({'A.blend':blend}));
+ await expect(input('model','A.zip',await zip({'A.glb':glb,'walk.mp4':video}))).rejects.toThrow();
+ await expect(input('model','A.zip',await zip({'A.glb':video}))).rejects.toThrow();
+ await expect(input('model','A.obj',glb)).rejects.toThrow();
+ await expect(input('model','A.zip',await zip({'A.obj':glb}))).rejects.toThrow();
+ await input('model','A.glb',glb);
+ await input('model','A.zip',await zip({'A.glb':glb}));
  const jpg=Buffer.from(await new Bun.Image(Bun.file('docs/reference/east-campus-plan.png')).resize(8).jpeg().bytes());
  await input('ref','gate.jpg',jpg);
  await input('material','brick.jpg',jpg);

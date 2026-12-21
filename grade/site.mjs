@@ -19,13 +19,13 @@ import {grove} from './trees.mjs';
 import {cityDetail} from './city.mjs';
 import {addProps} from './props.mjs';
 // 东区图书馆室外模型 · 米制。X 向东，Y 向上，Z 向南。
-// 设计图比例尺推算，非实测坐标。WebGL 与 Blender 共用这一份参数。
+// 设计图比例尺推算，非实测坐标。Three.js 的 WebGPU 和 WebGL 渲染器共用这些参数。
 import {kerb} from './kerb.mjs';
 import {portal} from './portal.mjs';
 import {videoSite} from './videoSite.mjs';
 export const K={plain:0,stone:1,glass:2,frame:3,pave:4,strip:5,brick:6,hedge:7,grass:8,leaf:9,metal:10,light:11,window:12,water:13,road:14,spandrel:15,bark:16,city:17,slat:18,glow:19,wood:20,lit:21,lantern:22,tile:23,curtain:24,entry:25,inlay:26,tartan:27,turf:28,paint:29,flood:30,plaster:31,lobby:32,ac:33,wrap:34,plane:35,twig:36,straw:37,snow:38,dryleaf:39,perforated:40,wintercoat:41,worn:42,cedar:43,terrazzo:44,wire:45,fabric:46,gymNorth:47,gymGrille:48,gymSouth:49,blossom:50,gymClerestory:51,gymRoof:52,gymPearl:53,gymGraphite:54,gymDiffuser:55,gymBadge:56,gymEnd:57,gymReturn:58,rockPanel:59,resin:60,crashPad:61,gripBolt:62,needles:65,ginkgo:66,panel:67,wideJoint:68,
  ceramic:69,splitStone:70,blind:71,studio:72,fan:73,book:74,flagA:75,flagB:76,directory:77,slow:78,
- zinc:79,thaw:80,boxleaf:81,granite:82,litter:83,trunk:84,grille:85,seal:86,emergency:87,riser:88,clay:89,tar:90,slabs:91,led:92,marble:93,perforation:94,glazing:95,steel:96,foyer:97,chain:98};
+ zinc:79,thaw:80,boxleaf:81,granite:82,litter:83,trunk:84,grille:85,seal:86,emergency:87,riser:88,clay:89,tar:90,slabs:91,led:92,marble:93,perforation:94,glazing:95,steel:96,foyer:97,chain:98,pineBark:99,furrow:100};
 export const bounds=[SX(-550),SX(373),SZ(-766),SZ(464)];
 const {PI,sin,cos,sqrt,max,min,abs,floor,round,ceil}=Math, TAU=2*PI;
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -38,11 +38,9 @@ const zN=[0,0,1],zS=[0,0,-1],xP=[1,0,0],xM=[-1,0,0],top=[0,1,0],btm=[0,-1,0];
 import {fieldWalk} from './fieldWalk.mjs';
 import {altitude} from './relief.mjs';
 import {installGrade} from './terrain.mjs';
-export function build({blender=false,emit=()=>{},undraped=false,filteredJoints=false}={}){
-// WebGPU can integrate the true panel joints over a pixel. The editable
-// meshes and legacy shaders still need physical gaps and solid tiles.
-const panelFaces=filteredJoints&&!blender;
-const terrain=undraped?null:installGrade({blender}),output=emit;
+export function build({emit=()=>{},undraped=false,filteredJoints=false,plazaBands=null}={}){
+// WebGPU integrates panel joints over a pixel. The WebGL path uses geometry.
+const terrain=undraped?null:installGrade(),output=emit;
 emit=b=>{b=fitMesh(b);output(terrain?terrain.lift(b):b)};
 let seed=11092019;
 function rnd(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
@@ -50,23 +48,14 @@ let R=(a,b)=>mix(a,b,rnd()),pick=a=>a[floor(rnd()*a.length)];
 let customPlanting=false;
 const obstacles=[],ao=[],lights=[],signs=[],plants=[],info=[],map=[],snowSupports=[];
 const {plain,stone,glass,frame,pave,strip,brick,hedge,grass,leaf,metal,light,window,water,road,spandrel,bark,city,slat,glow,wood,lit,lantern,tile}=K;
-let P=[],N=[],C=[],UV=[],I=[],Q=[],name='',shadow=true;
+let P=[],N=[],C=[],UV=[],I=[],name='',shadow=true;
 function flush(){
- if(P.length)emit({name,shadow,position:Float32Array.from(P),normal:Int8Array.from(N),color:Uint8Array.from(C),uv:Uint8Array.from(UV),index:(P.length/3<65535?Uint16Array:Uint32Array).from(I),faces:Uint8Array.from(Q)});
- P=[];N=[];C=[];UV=[];I=[];Q=[];
+ if(P.length)emit({name,shadow,position:Float32Array.from(P),normal:Int8Array.from(N),color:Uint8Array.from(C),uv:Uint8Array.from(UV),index:(P.length/3<65535?Uint16Array:Uint32Array).from(I)});
+ P=[];N=[];C=[];UV=[];I=[];
 }
 // A welded torus can reuse its vertices at both seams. Keep the normals per
 // vertex so moving highlights don't skip at the edge of each radial segment.
 function arenaBand(c,rows,cols,at){
- if(blender){
-  // The Blender importer welds corners by position and preserves quad faces.
-  const net=Array.from({length:rows},(_,j)=>Array.from({length:cols},(_,k)=>at(TAU*j/rows,TAU*k/cols)[0]));
-  for(let j=0;j<rows;j++){
-   const a=net[j],b=net[(j+1)%rows];
-   for(let k=0;k<cols;k++){const q=(k+1)%cols;face(c,K.gymBadge,a[k],b[k],b[q],a[q])}
-  }
-  return
- }
  if(P.length+rows*cols*3>450000)flush();
  const start=P.length/3,ix=(j,k)=>start+(j%rows)*cols+(k%cols);
  for(let j=0;j<rows;j++)for(let k=0;k<cols;k++){
@@ -81,7 +70,6 @@ function group(n,s=true){flush();name=n;shadow=s}
 function face(c,k,a,b,d,e=null,n=null,other=null){
  if(terrain&&a[1]<=.081&&a[1]>=-.255&&!name.startsWith('29 地形')&&terrain.reserve(name,c,k,a,b,d,e))return;
  let i=P.length/3;P.push(...a,...b,...d);if(e)P.push(...e);
- Q.push(e?4:3);if(blender){C.push(k);return}
  if(!n)n=unit(cross(sub(b,a),sub(d,a)));
  let x=round(n[0]*127),y=round(n[1]*127),z=round(n[2]*127),r=c>>16,g=(c>>8)&255,v=c&255;
  N.push(x,y,z,x,y,z,x,y,z);C.push(r,g,v,k,r,g,v,k,r,g,v,k);UV.push(0,0,255,0,255,255);I.push(i,i+1,i+2);
@@ -181,7 +169,7 @@ function panels(x,w,y,h,z,d,idx){
  let rowgap=j%4===0&&idx===0?.052:.015;
  let color=tone(grey,R(.966,1.022)),gapY=rowgap;
  function clad(c,a,b,gap){
-  if(panelFaces){
+  if(filteredJoints){
    const t=y+dh*(j+1),f=z+.002;
    face(c,gapY>.03?K.wideJoint:K.panel,[a,y0,f],[b,y0,f],[b,t,f],[a,t,f],zN)
   }else box(c,stone,(a+b)*.5,y0+gapY,z-.043,b-a-gap,dh-gapY,.09)
@@ -193,7 +181,7 @@ function panels(x,w,y,h,z,d,idx){
  }else clad(color,lo,hi,.014);
  }
  for(let s of [-1,1]){
-  const lip=panelFaces?.081:0;
+  const lip=filteredJoints?.081:0;
   box(tone(grey,.936),stone,x+s*(w/2-.022),y0+.018,z-(d+.08-lip)/2,.043,dh-.021,d-.085+lip)
  }
  }
@@ -298,11 +286,11 @@ for(let s of [-1,1]){
  group('05 '+side+'立面/错动的书架板块');
  function stack(l,r,y,h,offset){
  let n=max(1,round((r-l)/1.17)),m=max(1,round(h/1.18)),w=(r-l)/n,dh=h/m;
- const lip=panelFaces?.045:0;
+ const lip=filteredJoints?.045:0;
  at(offset-.46+lip/2,y,(l+r)/2+B,.83+lip,h,r-l,0xa7a496,plain);
  for(let j=0;j<m;j++)for(let i=0;i<n;i++){
   const c=tone(limestone,R(.943,1.026));
-  if(panelFaces){
+  if(filteredJoints){
    const x=X+s*(offset+.0035),b=y+j*dh,t=y+(j+1)*dh;
    const a=B+l+(s<0?i:i+1)*w,d=B+l+(s<0?i+1:i)*w;
    face(c,K.panel,[x,b,a],[x,b,d],[x,t,d],[x,t,a],s<0?xM:xP)
@@ -380,22 +368,28 @@ rect(0xb0afa9,pave,-44,60,-.12,-166,-145.3);
 group('07 广场/入口纵带与浅色石铺地',false);
 // The long north–south bands drift west as they approach the gym.
 for(let [b,f,a,e] of [[-39.68,-9.5,-23.8,12.48],[-7.78,4.25,-23.8,12.48],[6,16,-26.2,10.5],[17.82,29.8,-28.3,8.8],[31.5,42.92,-31.6,6.3]]){
+ const bands=[];
+ if(plazaBands)plazaBands.push({north:SZ(b),south:SZ(f),west:SX(a),east:SX(e),bands});
+ function bandRect(c,l,r){
+  if(plazaBands)bands.push({left:SX(l),right:SX(r),color:c});
+  rect(c,strip,l,r,.009,b,f)
+ }
  let w=(e-a)/17;
  for(let i=0;i<17;i++){
  let x=a+(i+.5)*w,c=i%2?pick([0x797c81,0x73767b,0x777a7c]):pick([0xc3c1ba,0xbebdb6,0xbebcb6]);
- if(b>-7.78 || i===0)rect(c,strip,x-w*.498,x+w*.498,.009,b,f);
+ if(b>-7.78 || i===0)bandRect(c,x-w*.498,x+w*.498);
  }
  if(b< -7.78){
   // Align two pale courses with the centre of the entrance. Single dark strips separate them.
   for(let n=-11;n<6;n++){
    const left=Math.max(-21.67,.625+2.15*n),right=Math.min(12.48,.625+2.15*(n+1));
-   if(right-left>.01)rect((n+12)%3===1?0x565b61:0xc3c3bc,strip,left,right,.009,b,f);
+   if(right-left>.01)bandRect((n+12)%3===1?0x565b61:0xc3c3bc,left,right);
   }
  }else if(b===-7.78){
   for(let n=-11;n<6;n++){
    const left=Math.max(-21.67,.625+2.15*n),right=Math.min(12.48,.625+2.15*(n+1));
    const band=n===3||n===-4||n===-7||n===-10;
-   if(right-left>.01)rect(band?0x535963:0xc5c3bb,strip,left,right,.009,b,f);
+   if(right-left>.01)bandRect(band?0x535963:0xc5c3bb,left,right);
   }
  }
 }
@@ -462,7 +456,7 @@ function screen(x,z,len=8.5){
  block(x,z,.34,len,.67);halo(x,z,1.73,len+.7,.43)
 }
 group('08 景观/中轴花箱与西街口');
-plazaDetails({box,flat,face,front,post,tube,hoop,block,halo,tone,group,R,rnd,map,K,blender});
+plazaDetails({box,flat,face,front,post,tube,hoop,block,halo,tone,group,R,rnd,map,K});
 for(let i=0;i<8;i++)planter(-42.16,-7+i*1.5,1.04,1.28,.46,true);
 group('08 景观/南门西侧与条带花园');
 for(let x of [-40.1,-35.26,-29.68]){
@@ -578,12 +572,12 @@ for(let [x,z,t] of [[-24.8,-12,'图书馆  ↑'],[15.9,7.06,'奥运体育馆  �
 }
 
 // The engineering school is a single connected building with an eastern courtyard.
-const engineeringFootprint=engineering({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R,rnd,K,info,blender});
+const engineeringFootprint=engineering({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R,rnd,K,info});
 for(let x of [-64,-74])for(let z of [-119,12,28,52])tree(x,z,R(7.9,12.1));
 for(let z of [-106.9,-98.9,-91.7,-37.3,-18.6])tree(-62.4,z,R(7.6,10.5),2.63,1);
 seed=312343;
 // Same venue footprint and walk context, revised façades and split roof.
-arena({K,group,face,box,block,tone,blender,tube,halo,sign,arenaBand});
+arena({K,group,face,box,block,tone,tube,halo,sign,arenaBand});
 const GX=8,GZ=65.6;
 // Three speculative flagstaffs were in front of the left-hand lettering in the
 // old model. The west elevation in the supplied photographs is unobstructed.
@@ -599,16 +593,16 @@ for(let z of [GZ-3.1]){
 seed=2305147485;
 for(let j=0;j<12;j++){tree(GX-4.7,GZ+3.92+j*7.4,R(5.1,6.18),1.97);tree(GX+4.2+j*5.14,GZ-4.1,5.42,1.78)}
 
-cityDetail({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R,rnd,K,info,blender});
+cityDetail({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R,rnd,K,info});
 const furniture=addProps({box,flat,block,group,K});
 // Preserve the planting stream independently of parking occupancy.
 const seedBeforeVideo=37126288;
 seed=seedBeforeVideo;
-videoSite({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R,rnd,K,info,blender,map,plants,...furniture});
+videoSite({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R,rnd,K,info,map,plants,...furniture});
 seed=seedBeforeVideo;
 // Ground luminaires stay in their original beds when a planting is removed.
 const emptyBeds=[];
-const sharedApi={snowSupports,vacantBed:()=>emptyBeds.push(plants.length),planting:v=>customPlanting=v,engineeringFootprint,box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R,rnd,K,info,blender,map,plants,...furniture,lawn,bench,planter};
+const sharedApi={snowSupports,vacantBed:()=>emptyBeds.push(plants.length),planting:v=>customPlanting=v,engineeringFootprint,box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R,rnd,K,info,map,plants,...furniture,lawn,bench,planter};
 seed=204915;
 winterSite(sharedApi);
 seed=seedBeforeVideo;
@@ -633,10 +627,10 @@ streetDetail(sharedApi);
 seed=50712;
 const layout=grounds(sharedApi);
 westCorner(sharedApi,layout);
-garden({face,group,tone,K,blender,map,plants,emit});
-kerb({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R,rnd,K,info,blender,map,plants});
+garden({face,group,tone,K,map,plants,emit});
+kerb({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R,rnd,K,info,map,plants});
 fieldWalk(sharedApi,layout);
-portal({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R,rnd,K,info,blender,map,plants});
+portal({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R,rnd,K,info,map,plants});
 // Append these trees last so existing plant slots, props and seeds stay fixed.
 const beforeSouth=seed;seed=20241016;
 southCampus({...sharedApi,emit},layout);
@@ -657,9 +651,11 @@ for(let j=0;j<plants.length;j++){
  info.push([xx,y+.08,zz,.46]);
 }
 flush();
-grove({plants,blender,emit,group,face,oval,tone,K});
-flush();const surface=terrain?.finish(face,group);flush();
+const surface=terrain?.finish(face,group);flush();
 const data=fitData({obstacles,ao,lights,signs,plants,info,map,snowSupports,bounds,layout});
+// Survey the planting points once. Fitting each branch vertex independently
+// stretches trunks into ellipses and shears crowns across the grid breaks.
+grove({plants:data.plants,emit:b=>output(terrain?terrain.lift(b):b),tone,K});
 if(terrain){
  data.surface=surface;
  for(const t of data.signs)t.y+=altitude(t.x,t.z);

@@ -569,7 +569,7 @@ async function start(webgl,starter){
  function updateButton(){
   const shot=photoViews[place-photoStart];
   $('photoBar').hidden=!shot;
-  if(place<0&&(location.hash.startsWith('#photo-')||location.hash==='#lamps'||(!flight.height&&location.hash==='#bridge')))history.replaceState(null,'',location.pathname+location.search);
+  if(place<0&&(location.hash.startsWith('#photo-')||location.hash==='#pavers'||location.hash==='#lamps'||(!flight.height&&location.hash==='#bridge')))history.replaceState(null,'',location.pathname+location.search);
   if(shot){
    $('photoCount').textContent=padPhoto(shot.number)+' / '+photoViews.length;
    $('photoName').textContent=shot.label;
@@ -661,7 +661,7 @@ async function start(webgl,starter){
   rig.snap(yaw,pitch);clearRate();engine.discontinuity();updateButton();changed=true
  }
  function jump(i,onFoot=false){
-  if(i<photoStart&&(location.hash.startsWith('#photo-')||location.hash==='#lamps'||location.hash==='#bridge'))history.replaceState(null,'',location.pathname+location.search);
+  if(i<photoStart&&(location.hash.startsWith('#photo-')||location.hash==='#pavers'||location.hash==='#lamps'||location.hash==='#bridge'))history.replaceState(null,'',location.pathname+location.search);
   flight.stop();eyeShift=0;
   resetKeys();place=max(0,i);i=place;walk=onFoot||!stations[i][1];
   if(lockMouse()&&!walk)document.exitPointerLock();
@@ -1254,7 +1254,10 @@ async function start(webgl,starter){
  let measured='',span=0,samples=0,stamp=0;
  const readout=$('performanceReadout');
  function showRate(){
-  readout.hidden=!measured;readout.textContent=measured;
+  readout.hidden=webgl&&!measured;
+  const size=engine.sceneSize;
+  readout.textContent=size?
+   ['场景 '+size.width+' × '+size.height,'输出 '+view.width+' × '+view.height,measured].filter(Boolean).join('　'):measured;
   const level=$('heightReadout');level.hidden=!walk;
   if(walk){
    const [x,z]=p,delta=(altitude(x+8*sin(yaw),z-8*cos(yaw))-altitude(x,z))*12.5;
@@ -1270,8 +1273,11 @@ async function start(webgl,starter){
   if(stamp&&now>stamp){
    span+=now-stamp;samples++;
    if(span>=1000){
-    const px=engine.shared.px.value;
-    measured='最近移动约 '+Math.round(samples*1000/span)+' 帧/秒　内部 '+Math.round(1/px.x)+' × '+Math.round(1/px.y);
+    measured='最近移动约 '+Math.round(samples*1000/span)+' 帧/秒';
+    if(webgl){
+     const px=engine.shared.px.value;
+     measured+='　内部 '+Math.round(1/px.x)+' × '+Math.round(1/px.y)
+    }
     span=samples=0;
     if(!$('cameraBox').hidden)showRate()
    }
@@ -1279,6 +1285,15 @@ async function start(webgl,starter){
   stamp=now
  }
  function fromAlbum(){
+  if(location.hash==='#pavers'){
+   jump(0,true);
+   p=nav.spawn(.25,34.3);groundY=nav.height(...p);
+   yaw=atan2(.29,4.8);pitch=atan2(-3.59,hypot(.29,4.8));
+   optics.fov=50;controls[1]();rig.snap(yaw,pitch);
+   history.replaceState(null,'','#pavers');
+   if(!search.has('light'))webgl?lighting(6):lighting(-1,[3,1077,3]);
+   return true
+  }
   if(location.hash==='#lamps'){
    jump(41);
    p=nav.spawn(-67.13,-3.847);groundY=nav.height(...p);
@@ -1307,11 +1322,11 @@ async function start(webgl,starter){
  if(!fromAlbum())jump(homeStation,true);
  lookHint();
  if(search.has('light'))lighting(Number.isInteger(startLight)&&startLight>=0&&startLight<modes.length?startLight:0);
- else if(place<photoStart&&location.hash!=='#bridge'&&location.hash!=='#lamps'){
+ else if(place<photoStart&&location.hash!=='#bridge'&&location.hash!=='#lamps'&&location.hash!=='#pavers'){
   if(webgl)lighting(glPreset);else lighting(-1,homeSky)
  }
  addEventListener('hashchange',()=>{if(!fromAlbum())jump(homeStation,true)});
- let lastAir=0,adaptUntil=0,film=null,shot=-1;
+ let lastAir=0,adaptUntil=0,film=null,shot=-1,warmTurns=null;
  function drawStory(seconds,dt,still=0){
   const {pose:[x,y,z,X,Y,Z,angle],light,ev,k}=frameAt(seconds,nav),cut=shot!==k||still>0;
   shot=k;
@@ -1358,11 +1373,14 @@ async function start(webgl,starter){
   for(let i=0;i<count;i++)update(dt/count);
   if(changed){settled=0;adaptUntil=now+2020}
   const animate=!webgl&&engine.inBreeze()&&now-lastAir>=1000/30-1;
-  if(capture||changed||animate||settled<32||(!optics.lock&&now<adaptUntil)){
+  const accumulating=webgl?settled<32:engine.needsSamples;
+  const active=changed||capture;
+  if(active||(!engine.refining&&(animate||accumulating||(!optics.lock&&now<adaptUntil)))){
    const elapsed=lastAir?Math.max(0,now-lastAir)*.001:dt;lastAir=now;
    position();engine.render(dt,walk,changed,capture,elapsed);sampleRate(now,changed&&!capture);settled++;changed=false;
    if(capture)saveFrame();
   }
+  if(warmTurns&&!warmTurns(now,active,!!detailTask))warmTurns=null;
   requestAnimationFrame(loop)
  }
  $('status').textContent='正在编译着色器与绘制首帧';
@@ -1370,7 +1388,8 @@ async function start(webgl,starter){
  position();engine.render(.033,walk,true);await engine.ready?.();prev=performance.now();requestAnimationFrame(loop);
  $('loader').style.opacity=0;setTimeout(()=>{
   $('loader').hidden=true;
-  if(starter)loadDetails()
+  if(starter)loadDetails();
+  if(!webgl)engine.prepareTurns().then(task=>{warmTurns=task}).catch(error=>console.warn('无法预热视角',error))
  },440);
  view.addEventListener('gpucontextlost',e=>{e.preventDefault();fail(Error('图形设备已断开，恢复后请重新加载页面。'))});
  /* DEV */

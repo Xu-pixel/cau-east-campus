@@ -59,31 +59,21 @@ export function streetLight(s,api,x,z=127.16,h=7.24){
 }
 
 export function treePit(s,api,x,z,canopy){
- const {flat,box,post,rod,K}=s,{R}=api;
+ const {flat,box,K}=s,{R}=api;
  flat(0x5b5345,K.plain,x,.034,z,1.15,1.02);
  for(const d of [-1,1]){
   box(0x8f8a7e,K.stone,x,.018,z+d*.515,1.21,.026,.065);
   box(0xa0998a,K.stone,x+d*.58,.018,z,.06,.026,.97)
  }
  if(canopy){
-  // A seasonal crown from the existing plant library. No second trunk.
-  s.tree(x,z,R(5.45,7.21),R(1.94,2.48),2);
-  post(0xccc9bc,K.plaster,x,.024,z,.164,1.13,9,.145);
+  s.tree(x,z,R(5.45,7.21),R(1.94,2.48),0);
   return
  }
  s.block(x,z,.293,.293,.37);
- post(0xcecbbb,K.plaster,x,.024,z,.152,1.15,9,.129);
- post(0x62504a,K.bark,x,1.17,z,.129,2.05,8,.074);
- for(let j=0;j<4;j++){
-  const a=j*PI/2+R(-.4,.4),u=x+cos(a)*.82,v=z+sin(a)*.69,h=R(3.25,3.96);
-  rod(0x665247,K.bark,[x,2.14+j*.125,z],[u,h,v],.074,.035,6);
-  for(const f of [-.72,.06,.85]){
-   const b=a+f,t=u+cos(b)*R(.62,1.45),o=v+sin(b)*R(.58,1.5),l=h+R(.31,.89);
-   rod(0x584b40,K.bark,[u,h,v],[t,l,o],.039,.014,4);
-   rod(0x625244,K.bark,[t,l,o],[t+cos(b)*.47,l-R(.23,.78),o+sin(b)*.49],.018,.004,4);
-   rod(0x706051,K.bark,[t,l,o],[t+cos(b+.68)*.495,l+R(.03,.62),o+sin(b+.68)*.52],.016,.005,4)
-  }
- }
+ api.tree(DX(x),DZ(z),R(5.09,6.06),R(1.74,2.23));
+ // The old four hand-built forks consumed 4 × (2 + 3 × 5) random
+ // values. Keep the downstream west-street furniture in place.
+ for(let i=2;i<68;i++)api.rnd();
 }
 
 // The short ribbed wedges at the cycle bays run up the curb, not across the lane.

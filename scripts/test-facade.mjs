@@ -77,6 +77,30 @@ try{
   }
   return results
  },views);
+ // Exercise the real scene target above the old movement limit. Checking
+ // the canvas alone would miss a smaller framebuffer upscaled in post.
+ await page.setViewportSize({width:2048,height:1152});
+ const sizes=await page.evaluate(async()=>{
+  const e=await window.boot,r=e.renderer,draw=r.render.bind(r),seen=new Set();
+  r.render=(scene,camera)=>{
+   if(scene===e.scene&&camera===e.cam){
+    const target=r.getRenderTarget();
+    seen.add([target.width,target.height].join('x'))
+   }
+   return draw(scene,camera)
+  };
+  try{
+   e.resize();e.discontinuity();
+   for(let i=0;i<32;i++){
+    const moving=i>=6&&i<24;
+    if(moving){e.cam.position.x+=.08;e.cam.rotateY(.002)}
+    e.render(.04,true,moving,i===22);
+    if(i%4===3)await e.ready()
+   }
+  }finally{r.render=draw}
+  return [...seen]
+ });
+ assert.deepEqual(sizes,['2048x1152']);
  console.log(JSON.stringify(results,null,2));
  assert.deepEqual(errors,[]);
  for(const v of results){

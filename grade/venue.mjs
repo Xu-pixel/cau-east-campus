@@ -5,7 +5,7 @@ import {DX,DZ} from './survey.mjs';
 export const west=7.6,east=90.0,north=139.0,south=235.0;
 export const westFold=[18.32,18.49,18.64,18.78,18.97,19.22,19.51,20.03,20.83,21.67,22.51,23.35,24.19,25.03,25.87,26.71,27.87,27.81,26.55,25.04,23.32,21.54,19.76,17.98];
 export function arena(api){
- const {group,K,blender:clay,tone}=api;
+ const {group,K,tone}=api;
  const {frame,plain,glass,lit,metal,stone,window,slat,spandrel,light}=K;
  const skin=K.gymPearl,titan=K.gymGraphite;
  const cap=K.gymRoof,lightwell=K.gymClerestory;
@@ -101,11 +101,6 @@ export function arena(api){
     let r=i===6?.965:ridge(i);
     sloping(0x6d8088,lightwell,i,k-.524,k-.16,-.083,Math.max(.031,r-.028),.977)
   }
-  // The browser integrates these fine mullions at screen scale.
-  if(clay)for(let j=1;j<18;j++){
-    const t=j/18,y=profile(i,t)-.122,Y=profile(i+1,t)-.122;
-    if(Math.abs(y-Y)>.08)box(0x829094,metal,X(t),Math.min(y,Y),k,.094,Math.abs(y-Y),.088)
-  }
  }
  // End cheeks follow the sloping rafters, including different north/south eaves.
  for(const [i,z,r] of [[0,N,-1],[23,S,1]]){
@@ -187,8 +182,6 @@ export function arena(api){
   wall(0xdadcd4,metal,out-.899,foot-.018,edgeZ,.154,high-foot-.061,.063);
   if(foot>0)wall(0xd8dad1,lamp,out-.938,foot+.046,edgeZ,.049,high-foot-.202,.041);
   wall(0xc2c4bf,metal,out-.223,high-.121,z,3.965,.114,.696);
-  if(clay)for(let y=Math.ceil((foot+.146)/.56)*.56;y<high-.205;y+=.56)
-    wall(Al,metal,out-.371,y,z,3.81,.041,.049);
   if(foot>0){
     wall(0x6a716e,metal,W+1.3,foot-.125,z,3.982,.076,3.525);
     wall(0x2a3539,frame,W-.21,foot-.196,z,3.913,.072,.237);
@@ -247,7 +240,7 @@ export function arena(api){
    // Alternating offsets at each projected crossing, identical to
    // arena-detail.py. Normals are evaluated in physical metre coordinates.
    const amp=.178,rad=.131;
-   api.arenaBand(clay?0xe1dfd8:[0x428ee9,0x252639,0xf34e2e,0xfad11b,0x21c77e][i],clay?224:160,clay?24:16,(a,b)=>{
+   api.arenaBand([0x428ee9,0x252639,0xf34e2e,0xfad11b,0x21c77e][i],160,16,(a,b)=>{
      const ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b);
      const x=rx-amp*Math.cos(a*2),dx=2*amp*Math.sin(a*2),len=Math.hypot(dx,r);
      const n=[sb*r/len,ca*cb+sa*sb*dx/len,sa*cb-ca*sb*dx/len];
@@ -256,9 +249,9 @@ export function arena(api){
    });
    for(let j=0;j<4;j++){
      const a=Math.PI*(.25+.5*j),y=h+r*Math.cos(a),u=z+r*Math.sin(a);
-     tube(shade,metal,[rx,y,u],[7.336,y,u],.0515,clay?20:12);
-     tube(0x929593,metal,[rx+.097,y,u],[rx+.184,y,u],.071,clay?24:14);
-     tube(0x4e5352,metal,[7.09,y,u],[7.279,y,u],.105,clay?24:14);
+     tube(shade,metal,[rx,y,u],[7.336,y,u],.0515,12);
+     tube(0x929593,metal,[rx+.097,y,u],[rx+.184,y,u],.071,14);
+     tube(0x4e5352,metal,[7.09,y,u],[7.279,y,u],.105,14);
    }
  }
  word('中国农业大学体育馆',W-1.137,16.429,N+15.82,15.792,1.792,'w','#8e8982');

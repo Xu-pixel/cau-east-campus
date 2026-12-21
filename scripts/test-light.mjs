@@ -1,6 +1,7 @@
 import {launchBrowser} from './browser.mjs';
 import {readFileSync,mkdirSync} from 'node:fs';
 import {previewSite} from './preview-site.mjs';
+import {checkSunFilter} from './check-sun-filter.mjs';
 import assert from 'node:assert/strict';
 
 const [file='light',comparison]=process.argv.slice(2);
@@ -63,11 +64,13 @@ try{
  else if(nature)await check(67,'08:25',2,0);
  else await check(1,'06:23',2,0);
  assert.equal(await p.inputValue('#quality'),'auto');
- assert.deepEqual(await p.locator('#view').evaluate(c=>[c.width,c.height]),[1848,1039]);
+ assert.deepEqual(await p.locator('#view').evaluate(c=>[c.width,c.height]),[2560,1440]);
  await p.keyboard.press('c');
  await p.locator('#advanced').evaluate(d=>d.open=true);
+ // Native canvas dimensions are stable across the high and film paths.
+ await p.waitForFunction(()=>document.getElementById('performanceReadout').textContent.includes('场景 2560 × 1440'));
  await p.selectOption('#quality','fine');await wait(6);
- assert.deepEqual(await p.locator('#view').evaluate(c=>[c.width,c.height]),[2133,1200]);
+ assert.deepEqual(await p.locator('#view').evaluate(c=>[c.width,c.height]),[2560,1440]);
  await p.keyboard.press('Escape');
  await p.setViewportSize({width:1440,height:810});await wait(12);
  assert.equal(await p.inputValue('#quality'),'fine');
@@ -113,6 +116,10 @@ try{
  await (await saved).saveAs(path);
  const bytes=readFileSync(path);
  assert.deepEqual([bytes.readUInt32BE(16),bytes.readUInt32BE(20)],[1440,810]);
+ if(!nature){
+  const shader=readFileSync(new URL('../seasons/lighting.wgsl',import.meta.url),'utf8');
+  console.log('Solar shadow transitions',await p.evaluate(checkSunFilter,shader))
+ }
 
  assert.deepEqual(errors,[]);
  console.log('Local WebGPU and PNG OK',bytes.length)

@@ -253,7 +253,8 @@ export function auditorium(api,t,layout,landing){
  // Keep the centreline free. The two beds continue beyond the south end.
  group('20 曾宪梓报告厅/廊南树池与沿路庭灯');
  for(const [px,pz,H,R] of [[-164.79,-106.787,12.37,3.85],[-162.225,-98.73,10.78,3.92],[-151.22,-87.32,11.41,3.63],[-157.45,-75.339,13.98,4.72],[-161.91,-74.35,14.6,4.33]]){
-  tree(px,pz,H,R,0);
+  // The beds south of the auditorium carry the spreading pine form.
+  tree(px,pz,H,R,pz>S?5:0);
   box(0x65523d,K.litter,px,-.104,pz,1.35,.143,1.35);
   for(let s of [-1,1]){
    box(plinth,K.granite,px+s*.718,-.097,pz,.096,.213,1.52);

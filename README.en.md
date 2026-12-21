@@ -8,7 +8,7 @@ Walk the paths, teleport from the map or fly over campus in this Three.js walkth
 
 Open `/#bridge` after starting the site for a view of the skybridge from 20 m above the road. Press **V** to land, then walk south under the bridge. The night view at street level is `/#photo-20`. The auditorium appears as 曾宪梓报告厅 on the map.
 
-Desktop rendering combines five 1024 × 1024 surface sets with procedural mortar, window interiors, curtains and snow. Mobile and low-memory devices use smaller textures. See the [rendering notes](docs/rendering.md) for packing and sampling details.
+The default material library contains five 1024 × 1024 surface sets. WebGPU starts in High quality with temporal antialiasing. Movement, still views and captures use the same resolution at the device pixel ratio, capped at 5.25 megapixels. Press **C** and open the lens and quality panel to check the live resolution or select Film for 4× MSAA. See [rendering notes](docs/rendering.md).
 
 The first frame uses a starter pack of about 1.4 MB. The current lighting slot loads independently. Walk while the higher resolution textures download. Press **C** to check progress or retry a failed download.
 
@@ -47,6 +47,8 @@ bun run dev
 
 Open the URL printed in the terminal. The first run installs dependencies, downloads about 11.67 MiB of [assets](docs/assets.md) and verifies each file. No sign-in is required. Later runs download only missing or damaged files.
 
+For the optional six Comfy Tatami sets, place the [complete export](docs/rendering.md#本地-tatami-材质) in `../campus-pbr/` next to the repository or set `CAU_PBR_DIR`. The first conversion requires FFmpeg. Subsequent runs reuse the cache. Check the asphalt at `/#photo-3` and brickwork at `/#photo-22`. Run `CAU_PBR_DIR=off bun dev` to use the default library.
+
 Production uses `bun run build:blob` to deploy code only. Browsers load textures, geometry and lighting from Vercel Public Blob. Use `bun run build` for a self-contained offline build.
 
 ## Build and preview
@@ -64,7 +66,7 @@ Deploy the entire `dist/` directory with `index.html` and `assets/` side by side
 
 Choose a [task](TODO.md) and follow the [contribution guide](CONTRIBUTING.md). **Include a browser recording in your PR for visual or interaction changes.** Share models, textures and videos as attachments or read-only links. Keep them out of Git.
 
-[Building models](docs/white-model.md) · [Lighting and performance](docs/rendering.md) · [Vegetation and snow](docs/nature.md)
+[Three.js scene development](docs/scene.md) · [Lighting and performance](docs/rendering.md) · [Vegetation and snow](docs/nature.md)
 
 ## Credits and licenses
 

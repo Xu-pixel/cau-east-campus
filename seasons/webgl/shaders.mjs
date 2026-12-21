@@ -398,6 +398,7 @@ vec3 skyIrr(vec3 n){
 }
 void main(){
  int k=int(vTint.a+.1);
+ if(k==99||k==100)k=16;
  int fieldId=k;
  if(k==94&&length(fract(vUv*vec2(16.,9.))-.5)<.226)discard;
  if(k==98&&min(abs(fract((p.x+p.z+p.y)*9.)-.5),abs(fract((p.x+p.z-p.y)*9.)-.5))>.032)discard;
@@ -455,7 +456,10 @@ void main(){
  // Keep the painted band on distant trunks and their reflections when
  // the renderer drops fine material detail during travel.
  bool treeTrunk=(k==16||k==35)&&vUv.y>.5;
- if(treeTrunk || uPass==0 && (dist<(uFast?56.:105.)||ground) || (uPass==2&&(k==1||k==6||k==20)))
+ bool tatami=textureSize(uMaterials,0).z==11;
+ // Tatami supplies the brick joints. Retain the road's puddle calculation.
+ bool skipBase=tatami&&!clay&&(k==6||(k==14&&!evening));
+ if(!skipBase&&(treeTrunk || uPass==0 && (dist<(uFast?56.:105.)||ground) || (uPass==2&&(k==1||k==6||k==20))))
   campusSurface(p,ng,k,uMode,a,n,rough,wet);
  if(!clay&&uPass!=2&&(!uFast||uPass==0)&&(dist<(uFast?64.:140.)||k==7||k==8||k==31||k==33))
   finishCampus(k,p,ng,vUv,dist,a,n,rough);
@@ -497,7 +501,46 @@ void main(){
  bool mineral=masonry||ground||k==0||k==1||k==6||k==44||k==67||k==68||
               k==69||k==70||k==82||k==88||k==89||k==91||k==93||k==97;
  float signal=1.-smoothstep(.047,.39,max(length(dx),length(dy)));
- if(!clay&&(hardware||mineral||polymer)&&signal>.001){
+ float materialAO=1.;
+ bool wall=k==6||k==31||k==42||(axis.y<=.61&&k==1&&fieldId==1);
+ if(tatami&&!clay&&(k==14||wall)&&signal>.001){
+  bool red=k==6&&p.x> -173.&&p.x< -122.&&p.z> -180.&&p.z< -95.;
+  bool coat=k==31||k==42;
+  float layer=k==6?(red?6.:7.):k==14?0.:coat?2.:1.;
+  float period=k==6?(red?1.95:1.4):k==14?4.04:coat?1.:1.23;
+  vec2 metric=vec2(axis.y<.025?1./max(.707,max(axis.z,axis.x)):1.,1.)/period;
+  vec2 tile=coord*metric,gx=dx*metric,gy=dy*metric;
+  vec4 scan=textureGrad(uMaterials,vec3(tile,layer),gx,gy);
+  float cavity;
+  if(k==6){
+   vec4 rgba=textureGrad(uMaterials,vec3(tile,layer+3.),gx,gy);
+   a=mix(a,rgba.rgb,signal*(red?.84:.57));
+   cavity=rgba.a;
+  }else{
+   float mean=k==14?.419:coat?.442:.587;
+   vec4 occ=textureGrad(uMaterials,vec3(tile,8.),gx,gy);
+   cavity=k==14?occ.r:coat?occ.b:occ.g;
+   if(k==14){
+    vec2 mask=sfField(coord*.0763).rg;
+    float worn=smoothstep(.469,.663,mask.r);
+    if(worn>.005){
+     vec2 alternate=coord/3.+vec2(.389,.151);
+     scan=mix(scan,textureGrad(uMaterials,vec3(alternate,5.),dx/3.,dy/3.),worn);
+     cavity=mix(cavity,textureGrad(uMaterials,vec3(alternate,8.),dx/3.,dy/3.).a,worn);
+     mean=mix(mean,.335,worn);
+    }
+    float tar=textureGrad(uCracks,coord*.092+mask*.051,dx*.092,dy*.092).r;
+    a*=1.-.259*smoothstep(.037,.163,.309-tar)*signal;
+   }
+   a*=clamp(1.+(scan.r-mean)*(k==14?1.065:.705)*signal,.68,1.28);
+  }
+  float weight=signal*(coat?.68:.86);
+  materialAO=mix(1.,cavity,weight);
+  weight*=1.-wet;
+  rough=mix(rough,clamp(scan.a,.26,.96),weight);
+  vec2 slope=(scan.gb*2.-1.)*weight;
+  n=normalize(n+(axis.y>.61?vec3(slope.x,0.,slope.y):axis.x>axis.z?vec3(0.,slope.yx):vec3(slope,0.)));
+ }else if(!clay&&(hardware||mineral||polymer)&&signal>.001){
   float layer=k==14?0.:masonry?2.:1.;
   float freq=1./(hardware||polymer?.814:k==14?4.04:masonry?3.54:1.71);
   mat2 R=mat2(.8,-.6,.6,.8);
@@ -509,10 +552,10 @@ void main(){
    float tar=textureGrad(uCracks,coord*.092,dx*.092,dy*.092).r;
    a*=1.-.259*smoothstep(.037,.163,.309-tar)*signal;
   }
-  vec2 mid=masonry?vec2(.541,.455):vec2(.5);
+  vec2 mid=masonry&&!tatami?vec2(.541,.455):vec2(.5);
   vec2 slope=mix(a1.gb-mid,transpose(R)*(a2.gb-mid),choice);
-  float tone=scan.r-(masonry?.511:k==14?.515:.711);
-  float finish=scan.a-(masonry?.796:k==14?.929:.844);
+  float tone=scan.r-(tatami?(masonry?.442:.587):masonry?.511:k==14?.515:.711);
+  float finish=scan.a-(tatami?.804:masonry?.796:k==14?.929:.844);
   float amt=signal*(hardware||k==93||k==97?.56:.98);
   a*=clamp(1.+tone*amt*(hardware?.176:polymer?.31:masonry?.414:k==14?.946:.682),.61,1.36);
   rough=clamp(rough+amt*(finish*(masonry?.362:.872)-.23*tone),.14,.96);
@@ -754,6 +797,7 @@ void main(){
   indirect*=.86+ng.y*.22;
   lin*=.91+.16*ng.y;
  }
+ indirect*=materialAO;
  vec3 c=lin*(indirect*ao+key*nl*vis*sqrt(ao));
  if(powder>.02)c+=powder*vec3(.021,.025,.039);
  vec3 r=reflect(-V,n);

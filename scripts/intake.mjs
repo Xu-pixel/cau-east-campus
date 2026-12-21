@@ -8,38 +8,37 @@ const attachment=/^https:\/\/github\.com\/user-attachments\/assets\/[a-f0-9]{8}-
 const limit=100*1024*1024;
 const sources={
  ref:/\.(jpg|jpeg|png|webp)$/i,
- model:/\.(blend|glb|zip)$/i,
+ model:/\.(glb|zip)$/i,
  material:/\.(jpg|jpeg|png|webp|hdr|exr|ktx2)$/i
 };
 export const isSource=id=>Object.hasOwn(sources,id);
 
 function checkSource(a){
  if(a.public!==false||!sources[a.id].test(a.file))
-  throw Error('仅接收明确标注的实拍照片、白模或材质源文件，禁止视频和公开发布源文件');
+  throw Error('仅接收明确标注的实拍照片、GLB 模型或材质源文件，禁止视频和公开发布源文件');
 }
 
 async function checkModel(file,bytes){
  if(/\.zip$/i.test(file)){
-  // A single Blender or GLB file can be wrapped for GitHub attachment transport.
+  // Allow a single GLB wrapped in a ZIP for GitHub attachment transport.
   // Reject multi-entry archives and large or nested packages before decoding.
   const end=bytes.length-22;
   if(end<30||bytes.readUInt32LE(0)!==0x04034b50||bytes.readUInt32LE(end)!==0x06054b50||
-     bytes.readUInt16LE(end+10)!==1)throw Error('白模 ZIP 只允许一个模型文件');
+     bytes.readUInt16LE(end+10)!==1)throw Error('模型 ZIP 只允许一个模型文件');
   const dir=bytes.readUInt32LE(end+16);
   if(dir+46>end||bytes.readUInt32LE(dir)!==0x02014b50||bytes.readUInt32LE(dir+24)>limit)
-   throw Error('白模 ZIP 目录无效或模型超过 100 MiB');
+   throw Error('模型 ZIP 目录无效或模型超过 100 MiB');
   const files=await new Bun.Archive(bytes,{format:'zip'}).files();
   const [entry]=files;
-  if(files.size!==1||!/^[-\w. ]+\.(blend|glb)$/i.test(entry[0])||entry[1].size>limit)
-   throw Error('白模 ZIP 内仅可放单个 .blend 或 .glb');
+  if(files.size!==1||!/^[-\w. ]+\.glb$/i.test(entry[0])||entry[1].size>limit)
+   throw Error('模型 ZIP 内仅可放单个 .glb');
   return checkModel(entry[0],Buffer.from(await entry[1].arrayBuffer()))
  }
  if(bytes.length>=20){
-  if(/\.blend$/i.test(file)&&bytes.toString('latin1',0,7)==='BLENDER')return;
   if(/\.glb$/i.test(file)&&bytes.toString('latin1',0,4)==='glTF'&&bytes.readUInt32LE(4)===2&&
      bytes.readUInt32LE(8)===bytes.length&&bytes.toString('latin1',16,20)==='JSON')return;
  }
- throw Error('请提供未压缩的 Blender 白模或有效的 GLB 模型')
+ throw Error('请提供有效的 GLB 2.0 模型')
 }
 
 async function checkSourceBytes(a,bytes){

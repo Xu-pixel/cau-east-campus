@@ -1,5 +1,6 @@
 // Derive boot and mobile assets from the very same verified scans and bake.
 // Only the selected volume and the small starter file are needed to walk.
+import {prepareBark,prepareTatami} from './tatami.mjs';
 import {join} from 'node:path';
 import {readFileSync} from 'node:fs';
 import {DataUtils,FloatType} from 'three';
@@ -10,7 +11,6 @@ const dir=join(root,'seasons/assets');
 const write=(name,bytes)=>writeAtomic(join(dir,name),bytes);
 const read=name=>readFileSync(join(dir,name));
 const relative=key=>targets[key].split('/').at(-1);
-const images=[...scans.map(id=>id+'.jpg'),relative('asphalt')];
 // Box-filter in linear radiance to preserve the energy of bright cloud edges.
 function sky(key){
  const src=read(relative(key));
@@ -48,6 +48,9 @@ export async function streamAssets(){
   write(name,chunk(i));return ref(name)
  });
  write('lamps1024.bin',chunk(count));
+ // Keep the published Blob layout independent of optional local artwork.
+ const packed=process.env.CI?null:prepareTatami(dir);
+ const images=[...(packed??[]),...scans.slice(packed?9:0).map(id=>id+'.jpg'),relative('asphalt')];
  const previews=[];
  for(const name of images)previews.push(await new Bun.Image(read(name)).resize(512).jpeg({quality:86}).bytes());
  const parts=[...previews,chunk(count),sky('skyDay'),sky('skySunset')];
@@ -56,10 +59,23 @@ export async function streamAssets(){
  parts.forEach((p,i)=>header.writeUInt32LE(p.length,4+i*4));
  const startup=Buffer.concat([header,...parts]);
  write('starter.bin',startup);
+ // A separate preview keeps CAU1 and the WebGL load path unchanged.
+ const bark=process.env.CI?[]:prepareBark(dir);
+ if(bark.length){
+  const header=Buffer.alloc(4*bark.length),small=[];
+  for(const [i,file] of bark.entries()){
+   const bytes=await new Bun.Image(read(file)).resize(256).jpeg({quality:85}).bytes();
+   header.writeUInt32LE(bytes.length,4*i);small.push(bytes)
+  }
+  write('bark-start.bin',Buffer.concat([header,...small]))
+ }
  const exports=[
+  'export const barkFiles=['+bark.map(ref).join(',')+'];',
+  'export const barkPreview='+(bark.length?ref('bark-start.bin'):'null')+';',
+  'export const tatami='+!!packed+';',
   'export const lightFiles=['+slots.join(',')+'];',
   'export const textures=['+[...images,'lamps1024.bin'].map(ref).join(',')+'];'
  ];
  write('streams.mjs',Buffer.from([...imports,...exports,''].join('\n')));
- console.log('首屏素材',startup.length,'字节，按需光照',count,'组')
+ console.log(packed?'Tatami':'标准材质','首屏素材',startup.length,'字节，按需光照',count,'组')
 }

@@ -9,13 +9,6 @@ let hardware=k==3||k==10||k==18||k==33||k==40||k==79||k==94||k==96||k==98||
 let synthetic=k==27||k==28||k==29||(k>=59&&k<=62);
 let mineral=walk||cement||polish||coated||k==0||k==17||fired;
 let scanWeight=1.-smoothstep(.047,.39,footprint);
-// Recover metric edge directions, including reflected and rotated faces.
-// The sign of the UV Jacobian is essential on the north and west returns.
-let jacST=su.x*sv.y-su.y*sv.x;
-let areaUV=max(1e-10,abs(jacST));
-let dU=(dx*sv.y-dy*su.y)*(sign(jacST)/areaUV);
-let dV=(dy*su.x-dx*sv.x)*(sign(jacST)/areaUV);
-let sizeST=min(vec2f(300.),vec2f(length(dU),length(dV)));
 let rimST=max(vec2f(0.),min(st,1.-st)*sizeST);
 let sep=min(rimST.x,rimST.y);
 let faceToAxes=mat2x2f(dU/max(.0001,length(dU)),dV/max(.0001,length(dV)));
@@ -42,7 +35,48 @@ if(k==74&&m!=2.&&footprint<.035){
  gloss=.037+.06*cut;
  albedo*=1.+.173*cut;
 }
-if((mineral||street||hardware||synthetic)&&m!=2.&&scanWeight>.001){
+// Tatami layers 0/1/2/5 use surveyed pigment and four AO channels in 8.
+// Bricks use the matching sRGB + AO layers 9/10, including the mortar.
+// Choose a single continuous projection for each elevation. Running the
+// old procedural joints here would draw two overlapping coursing grids.
+let hasTatami=textureNumLayers(materials)==11u;
+let wall=k==6||k==31||k==42||(!top&&k==1&&!cladding);
+if(hasTatami&&(street||wall)&&m!=2.&&scanWeight>.001){
+ let campusRed=k==6&&p.x> -173.&&p.x< -122.&&p.z> -180.&&p.z< -95.;
+ let coat=k==31||k==42;
+ let layer=select(select(select(1,2,coat),0,street),select(7,6,campusRed),k==6);
+ let period=select(select(select(1.23,1.,coat),4.04,street),select(1.4,1.95,campusRed),k==6);
+ let metric=vec2f(select(1.,1./max(.707,max(dir.z,dir.x)),!top&&dir.y<.025),1.)/period;
+ let tile=axes*metric;
+ let sx=dx*metric;let sy=dy*metric;
+ var scan=textureSampleGrad(materials,linearS,tile,layer,sx,sy);
+ var cavity=1.;
+ if(k==6){
+  let rgba=textureSampleGrad(materials,linearS,tile,layer+3,sx,sy);
+  let pigment=pow(max(rgba.rgb,vec3f(.01)),vec3f(2.2));
+  albedo=mix(albedo,pigment,scanWeight*select(.57,.84,campusRed));
+  cavity=rgba.a;
+ }else{
+  var mean=select(select(.587,.442,coat),.419,street);
+  let occ=textureSampleGrad(materials,linearS,tile,8,sx,sy);
+  cavity=select(select(occ.g,occ.b,coat),occ.r,street);
+  if(street){
+   // Weathered patches, with a different period from the aggregate.
+   let worn=smoothstep(.469,.663,.69*t0.r+.31*t1.r);
+   if(worn>.005){
+    let alternate=axes/3.+vec2f(.389,.151);
+    scan=mix(scan,textureSampleGrad(materials,linearS,alternate,5,dx/3.,dy/3.),worn);
+    cavity=mix(cavity,textureSampleGrad(materials,linearS,alternate,8,dx/3.,dy/3.).a,worn);
+    mean=mix(mean,.335,worn);
+   }
+  }
+  albedo*=clamp(1.+(scan.r-mean)*select(1.41,2.13,street)*scanWeight,.46,1.63);
+ }
+ let detail=scanWeight*select(.86,.68,coat);
+ materialAO=mix(1.,cavity,detail);
+ relief+=(scan.gb*2.-1.)*detail;
+ rough=mix(rough,clamp(scan.a,.26,.96),detail);
+}else if((mineral||street||hardware||synthetic)&&m!=2.&&scanWeight>.001){
  let renderCoat=k==31||k==42||k==17;
  let ceramic=k==69;
  let split=k==70;
@@ -60,7 +94,8 @@ if((mineral||street||hardware||synthetic)&&m!=2.&&scanWeight>.001){
  let oblique=!top&&dir.y<.025&&sizeST.x>.224&&!hardware;
  let stretchX=select(1.,1./max(.707,max(dir.z,dir.x)),oblique);
  let metric=vec2f(stretchX,1.);
- let siteUV=axes*metric;
+ var siteUV=axes*metric;
+ if(walk){siteUV+=paverOffset;}
  let sx=dx*metric;
  let sy=dy*metric;
  // A second projection, rotated and offset. Rotate its decoded slope back
@@ -71,10 +106,10 @@ if((mineral||street||hardware||synthetic)&&m!=2.&&scanWeight>.001){
  let b=textureSampleGrad(materials,linearS,(turn*siteUV)*tilt+vec2f(.389,.151),layer,(turn*sx)*tilt,(turn*sy)*tilt);
  let w=smoothstep(.36,.648,.69*t0.r+.31*t1.r);
  let raw=mix(a,b,w);
- let middle=select(vec2f(.5),vec2f(.541,.455),renderCoat);
+ let middle=select(vec2f(.5),vec2f(.541,.455),renderCoat&&!hasTatami);
  let slopes=mix(a.gb-middle,transpose(turn)*(b.gb-middle),w)*metric;
- let stain=raw.r-select(select(.711,.511,renderCoat),.515,street);
- let grain=raw.a-select(select(.844,.796,renderCoat),.929,street);
+ let stain=raw.r-select(select(select(.711,.511,renderCoat),.515,street),select(.587,.442,renderCoat),hasTatami);
+ let grain=raw.a-select(select(select(.844,.796,renderCoat),.929,street),.804,hasTatami);
  let detail=scanWeight*select(.98,.56,polish||hardware);
  if(split&&sizeST.x<.67&&sizeST.y<.25){
   // The footing is made from individual split-face blocks. Its older
@@ -112,7 +147,7 @@ if((mineral||street||hardware||synthetic)&&m!=2.&&scanWeight>.001){
    basis=faceToAxes;gap=vec2f(.007,select(.008,.026,zone==68&&st.y<.5));
    lip=vec2f(.0031);depth=.012;
   }else if(walk){
-   unit=select(vec2f(.594,.314),vec2f(.306,.305),k==23);
+   unit=paverSize;
    lip=vec2f(.0045+.0018*max(0.,.711-raw.r));depth=.0057;
   }else if(polishedSlab){
    unit=vec2f(.935,.638);gap=vec2f(.003);lip=vec2f(.0021);depth=.00265;
@@ -131,7 +166,7 @@ if((mineral||street||hardware||synthetic)&&m!=2.&&scanWeight>.001){
    gap=vec2f(.0017);lip=vec2f(.0023);depth=.0027;
   }
   let phase=at/unit;
-  let bond=phase+vec2f(select(0.,fract(floor(phase.y)*.5),fired||walk),0.);
+  let bond=select(phase+vec2f(select(0.,fract(floor(phase.y)*.5),fired),0.),paverPhase,walk);
   let signedD=(fract(bond+.5)-.5)*unit;
   let unitID=floor(bond);
   let unitTone=hash2(unitID)-.5;
@@ -214,7 +249,7 @@ if((mineral||street||hardware||synthetic)&&m!=2.&&scanWeight>.001){
   let vertical=sizeST.y>2.5*sizeST.x&&!top;
   let stretch=select(vec2f(.309,5.181),vec2f(5.181,.309),vertical);
   let draw=textureSampleGrad(materials,linearS,axes*stretch,1,dx*stretch,dy*stretch);
-  let satin=draw.r-.708;
+  let satin=draw.r-select(.708,.587,hasTatami);
   albedo*=1.+.286*satin*detail;
   rough=clamp(rough+.217*satin*detail,.131,.83);
   relief+=select(vec2f(0.,draw.b-.5),vec2f(draw.g-.5,0.),vertical)*.174*detail;

@@ -1,6 +1,6 @@
 import {winterBatch} from './winterBotany.mjs';
 // 绿化地被。独立随机序列让各个种植槽的造型不受建筑或树阵调整影响。
-export function garden({face,group,tone,K,blender,map,plants,emit}) {
+export function garden({face,group,tone,K,map,plants,emit}) {
   const {sin,cos,floor,ceil,max,min,PI}=Math, tau=PI*2;
   const patches=new Map(), hedges=map.filter(b=>b[4]===0);
   map.forEach((b,i)=>{
@@ -22,7 +22,7 @@ export function garden({face,group,tone,K,blender,map,plants,emit}) {
     face(c,k,p,lateral(mid,side,halfWidth,twist),tip,lateral(mid,side,-halfWidth,-twist));
   }
   function sprig(p,a,scale,c,side){
-    let count=blender?2:(rnd()<.42?2:3);
+    let count=rnd()<.42?2:3;
     const base=r(.94,1.19),s=scale*r(.82,1.22);
     for(let j=0;j<count;j++){
       let turn=side?r(-1.15,1.15):j*2.38+r(-.3,.3);
@@ -33,7 +33,7 @@ export function garden({face,group,tone,K,blender,map,plants,emit}) {
   function blossom(p,color){
     let a=tau*rnd(),b=lateral(p,a,.019,r(.074,.143));
     face(0x73883b,K.plain,p,lateral(p,a+1.6,.006,0),b);
-    let n=blender?4:6,s=r(.018,.032);
+    let n=6,s=r(.018,.032);
     for(let i=0;i<n;i++){
       let t=a+i*tau/n;
       leaflet(tone(color,r(.91,1.06)),b,t,s,r(.004,.012),s*.56);
@@ -48,10 +48,9 @@ export function garden({face,group,tone,K,blender,map,plants,emit}) {
     if(!c)c=0x6e8537;
     const angle=alongX?0:PI*.5;
     const world=(u,y,v)=>alongX?[x+u,y,z+v]:[x-v,y,z+u];
-    const step=blender?.39:.214;
+    const step=.214;
     const rows=max(2,ceil(L/step*Math.sqrt(level)));
-    const cols=blender?2:W<.55?2:3;
-    const extra=blender?1.37:1.;
+    const cols=W<.55?2:3;
     let prev,phase=r(0,tau);
     for(let i=0;i<=rows;i++){
       let end=i===0||i===rows;
@@ -78,13 +77,12 @@ export function garden({face,group,tone,K,blender,map,plants,emit}) {
           face(tone(c,r(.95,1.055)*tint),K.hedge,A,B,C);
           face(tone(c,r(.95,1.055)*tint),K.hedge,A,C,D);
           let count=(lower?2.36:side?2.32:2.47)*(border?.91:1)*Math.sqrt(level);
-          if(blender)count*=.82;
           for(let l=floor(count+rnd());l>0;l--){
             let q=rnd(),s=rnd();
             let p=s<q?lerp(lerp(A,B,q),C,s):lerp(lerp(A,D,s),C,q);
             if(!lower)p[1]-=.008;
             let dir=side?angle+(j<2?-1:1)*PI/2:tau*rnd();
-            sprig(p,dir,extra*(border?.69:1),tone(c,lower?.91:1),side);
+            sprig(p,dir,border?.69:1,tone(c,lower?.91:1),side);
           }
         }
       }
@@ -94,14 +92,14 @@ export function garden({face,group,tone,K,blender,map,plants,emit}) {
         for(let j=0;j<cross.length;j++){
           let A=cross[j],B=cross[(j+1)%cross.length];
           face(c,K.hedge,base,sign<0?B:A,sign<0?A:B);
-          for(let n=0;n<(blender?2:5);n++){
+          for(let n=0;n<5;n++){
             let p=lerp(base,lerp(A,B,rnd()),Math.sqrt(rnd()));
-            sprig(p,angle+(sign<0?PI:0),extra*(border?.62:1),c,true);
+            sprig(p,angle+(sign<0?PI:0),border?.62:1,c,true);
           }
         }
       }
       prev=cross;
-      if(border && !end && !blender && sin(.8+u*4.+phase)>.18){
+      if(border && !end && sin(.8+u*4.+phase)>.18){
         const hue=pick([0xf7e8c2,0xfcf2de,0xdfa077,0xd8756c]);
         let ax=r(-W*.23,W*.23);
         for(let j=0;j<4;j++){
@@ -134,23 +132,23 @@ export function garden({face,group,tone,K,blender,map,plants,emit}) {
     const muted=pick([0x8c9d56,0x819444,0x748d48,0x94a255]);
     const beds=hedges.filter(([u,v,W,D])=>Math.abs(u-x)<(w+W)/2&&Math.abs(v-z)<(d+D)/2);
     function free(u,v){return !beds.some(([X,Z,W,D])=>Math.abs(u-X)<W*.5+.039&&Math.abs(v-Z)<D*.5+.039)}
-    let sum=floor((w-.18)*(d-.18)*level*(blender?3.3:12.7));
+    let sum=floor((w-.18)*(d-.18)*level*12.7);
     for(let i=0;i<sum;i++){
       let u=x+(w-.22)*r(-.5,.5),v=z+(d-.22)*r(-.5,.5);
       if(!free(u,v))continue;
       let wave=.5+.25*sin(u*3+v*6)+.25*sin(u*2.16-v*1.86);
       let hue=tone(muted,.85+wave*.24);
-      if(wave>.62 && rnd()<.136)tuft(u,v,pick([0x537333,0x759536,0x6c853b]),r(1.34,2.07),blender?5:8,true);
-      else tuft(u,v,hue,r(.73,1.04)*(blender?1.32:1),rnd()<.5?4:6);
+      if(wave>.62 && rnd()<.136)tuft(u,v,pick([0x537333,0x759536,0x6c853b]),r(1.34,2.07),8,true);
+      else tuft(u,v,hue,r(.73,1.04),rnd()<.5?4:6);
     }
     for(const [u,v] of plants){
       if(Math.abs(u-x)>w/2-.15||Math.abs(v-z)>d/2-.15)continue;
-      let n=blender?6:14;
+      let n=14;
       for(let j=0;j<n;j++){
         let a=j*tau/n+r(-.24,.24),rad=r(.156,.378);
         let X=u+rad*cos(a),Z=v+rad*sin(a);
         if(Math.abs(X-x)>w/2-.142||Math.abs(Z-z)>d/2-.142||!free(X,Z))continue;
-        tuft(X,Z,pick([0x526937,0x7b9643,0x607e33]),r(1.3,2.2),blender?6:9,true);
+        tuft(X,Z,pick([0x526937,0x7b9643,0x607e33]),r(1.3,2.2),9,true);
       }
     }
   }
@@ -167,19 +165,19 @@ export function garden({face,group,tone,K,blender,map,plants,emit}) {
   // In winter the clipped boxwood still has leaves. Brown outer growth
   // catches the light above the dull green shadowed core. The rose canes,
   // sedges and litter are confined to the open parts of each planting bed.
-  if(!emit&&!blender)return;
+  if(!emit)return;
   const unit=(x,y,z)=>{
     const m=Math.hypot(x,y,z)||1;return [x/m,y/m,z/m]
   };
   const baseY=.177;
   for(const [id,areas] of patches){
-    const batch=winterBatch({face,group,blender,emit,tone,K},'23 冬季/地被细节 '+id);
+    const batch=winterBatch({emit,tone,K},'23 冬季/地被细节 '+id);
     const {vertex,quad,card}=batch;
 
     // Curved three-dimensional strands cross the fine painted blades.
     // Taper the ribbon, darken the foot and twist its free end.
     function strand(p,a,size,reach,tip,color,width,wind,rush){
-      const segments=blender?3:4;
+      const segments=4;
       let prev;
       for(let i=0;i<=segments;i++){
         const t=i/segments,turn=a+t*.72;
@@ -187,17 +185,12 @@ export function garden({face,group,tone,K,blender,map,plants,emit}) {
         const pt=lateral(lateral(p,a,reach*t*(.29+.71*t),h),a+1.57,wind*t*t,0);
         const w=width*(1-.93*t*t);
         const l=lateral(pt,turn+1.57,w,t*w*.48),q=lateral(pt,turn-1.57,w,-t*w*.48);
-        if(blender){
-          if(prev)face(color,K.plain,prev[0],prev[1],q,l);
-          prev=[l,q]
-        }else{
-          const n=unit(cos(turn),t*1.4,sin(turn));
-          const c=tone(color,.61+.54*t);
-          const start=vertex(l,n,c,K.plain);
-          vertex(q,n,tone(c,.91),K.plain);
-          if(i)quad(prev,prev+1,start+1,start,true);
-          prev=start
-        }
+        const n=unit(cos(turn),t*1.4,sin(turn));
+        const c=tone(color,.61+.54*t);
+        const start=vertex(l,n,c,K.plain);
+        vertex(q,n,tone(c,.91),K.plain);
+        if(i)quad(prev,prev+1,start+1,start,true);
+        prev=start
       }
     }
     function blades(x,z,height,brush=false){
@@ -225,7 +218,7 @@ export function garden({face,group,tone,K,blender,map,plants,emit}) {
         const top=brush?r(.62,1.05):seedHead?r(.75,1.24):r(.04,.54);
         const c=brush?pick([0x724636,0x5f392b,0x805846]):pick([0xffdf9c,0xcead76,0xb5915b,0xe6c991,0xc6a377]);
         const width=brush?.0061:r(.0023,.0057),wind=r(-.23,.21)*size;
-        if(!blender||i<7)strand(p,a,size,reach,top,c,blender?.017:width,wind,brush||seedHead)
+        strand(p,a,size,reach,top,c,width,wind,brush||seedHead)
       }
     }
     function flecks(x,z,size,detail=true){
@@ -236,7 +229,7 @@ export function garden({face,group,tone,K,blender,map,plants,emit}) {
        [w*sin(a),r(-.16,.19)*w,-w*cos(a)],tone(0xfff2db,r(.65,1.1)),n,detail,rnd()<.5)
     }
     function clippings([x,z,w,d,type,h,border,c],level){
-      if(border||blender)return;
+      if(border)return;
       const alongX=w>d,L=max(w,d),W=min(w,d);
       const world=(u,y,v)=>alongX?[x+u,y,z+v]:[x-v,y,z+u];
       const a=alongX?0:PI*.5,phase=r(0,tau);
@@ -333,7 +326,6 @@ export function garden({face,group,tone,K,blender,map,plants,emit}) {
           else if(flowerBed&&wave>.172||edgeGrass&&wave>.77)blades(u,v,r(.325,.612))
         }
       }
-      if(blender)return;
       const area=w*d*level;
       // Drifted leaves and flattened fragments of straw concentrate near
       // the leeward kerb, with smaller, isolated clumps in the open lawn.

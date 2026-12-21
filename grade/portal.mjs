@@ -1,7 +1,7 @@
 // South entrance. The plan gives a single drum between two pairs of hinged doors.
 // The dark head, slender mullions and opening on the right follow the front photograph.
 // All setting-out dimensions are visual estimates in metres, relative to the plaza.
-export function portal({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,group,K,info,blender}){
+export function portal({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,group,K,info}){
  const {plain,stone,glass,frame,metal,curtain,entry,light,tile}=K;
  const {sin,cos,PI}=Math;
  const L=-10.78,R=5.1,center=1.22,left=-2.66,d=-45.59;

@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu';
 import {attribute,uv,positionLocal,positionWorld,cameraPosition,normalLocal,varying,wgslFn} from 'three/tsl';
+import {leafTypes} from '../grade/leafShapes.mjs';
 import {twigTemplate,shootIndex} from './leaf-template.mjs';
 import windSource from './wind.wgsl';
 import shoots from './shoots.wgsl';
@@ -38,9 +39,11 @@ export function canopy(){
   }\n`+hashSource)(root,bend.w));
   mat.fragmentNode=wgslFn(surface+'\n'+leafShadow)(positionWorld,facing,uv(),bark,root,identity,cameraPosition,...sunlight,wind);
   mat.side=T.DoubleSide;mat.toneMapped=false;
-  const capacity=1050;
-  const layers=Array.from({length:4},(_,i)=>{
-   const {position,normal,uv:coords,bend,index:ids,leaves}=twigTemplate(i>1,i%2);
+  const capacity=800;
+  const labels=['国槐','银杏','悬铃木','马褂木','松针'];
+  const layers=Array.from({length:leafTypes.length*2},(_,i)=>{
+   const family=i>>1;
+   const {position,normal,uv:coords,bend,index:ids,leaves}=twigTemplate(leafTypes[family],i%2);
    const g=new T.InstancedBufferGeometry();
    for(const [k,data,n] of [['position',position,3],['normal',normal,3],['uv',coords,2],['bend',bend,4]]){
     g.setAttribute(k,new T.Float32BufferAttribute(data,n))
@@ -52,19 +55,20 @@ export function canopy(){
    });
    const mesh=new T.Mesh(g,mat);
    mesh.frustumCulled=false;mesh.visible=false;mesh.renderOrder=1;
-   mesh.name=i>1?'银杏 · 几何叶片':'阔叶 · 几何叶片';scene.add(mesh);
+   mesh.name=labels[family]+' · 几何叶片';scene.add(mesh);
    return {mesh,g,arrays,leaves,size:0}
   });
   const frustum=new T.Frustum(),vp=new T.Matrix4(),sphere=new T.Sphere();
   const last=new T.Vector3(1e5,1e5,1e5),dir=new T.Quaternion();
-  let lens=0,aspect=0,range=0,limit=0;
+  let lens=0,aspect=0,range=0,limit=0,winter=false;
   const hide=()=>{for(const layer of layers)layer.mesh.visible=false};
-  function prepare(cam,radius,budget){
+  function prepare(cam,radius,budget,cold=false){
    hide();
    if(!radius){wind.value.z=0;range=0;return}
    const eye=cam.position;
    if(last.distanceToSquared(eye)>.14**2||Math.abs(dir.dot(cam.quaternion))<.99965||
-     lens!==cam.fov||aspect!==cam.aspect||range!==radius||limit!==budget){
+     lens!==cam.fov||aspect!==cam.aspect||range!==radius||limit!==budget||cold!==winter){
+    winter=cold;
     lens=cam.fov;aspect=cam.aspect;range=radius;limit=budget;
     last.copy(eye);dir.copy(cam.quaternion);
     frustum.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse),cam.coordinateSystem,cam.reversedDepth);
@@ -72,6 +76,7 @@ export function canopy(){
     // short steps so a visible card cannot lose its replacement.
     const rows=[];
     index.visit(eye,radius+.29,(r,b,d,extent)=>{
+     if(cold&&r[b+7]<8)return;
      sphere.center.fromArray(r,b);sphere.radius=extent+1.1;
      if(frustum.intersectsSphere(sphere))rows.push({r,b,d})
     });

@@ -1,7 +1,7 @@
 // December street elevations. Exposed faces get individual aluminium windows,
 // drip edges, service grilles and steps. All positions belong to the site mesh.
 export function streetDetail(api){
- const {box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R,rnd,K,info,blender,map,plants,bin,lawn,bench,planter}=api;
+ const {box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R,rnd,K,info,map,plants,bin,lawn,bench,planter}=api;
  const {plain,stone,glass,frame,pave,strip,brick,hedge,grass,metal,light,window,road,slat,wood,lit,lantern,tile,worn,plaster,ac,perforated,snow}=K;
  const {sin,cos,PI,abs}=Math,sides=[-1,1],pale=0xe7e3d8,slab=0xcfc4ac,grey=0x747471,steel=0xb7b5ab,blue=0x405460,ink=0x283138,rail=0x555755;
  const wall=(x,z,dir=0)=>{
@@ -101,7 +101,6 @@ function residential(api,wall){
  }
 }
 function gymCourt(api){
- const {blender}=api;
  const {group,box,face,front,flat,post,sign,tube,block,halo,tree,bench,tone,K}=api;
  const {glass,plain,window,frame,metal,stone,wood,road,lantern,pave,slat,lit}=K;
  // East-side bus parking and the glazed wall above the underground approach.
@@ -139,17 +138,11 @@ function gymCourt(api){
    const upper=y=>y<6.376?y:6.376+(y-6.376)*.079;
    u=upper(u);w=upper(w);
    let p=[a,u,v],q=[b,u,v],r=[b,w,h],s=[a,w,h],p2=[a,u,v+D],q2=[b,u,v+D],r2=[b,w,h+D],s2=[a,w,h+D];
-   face(steel,blender?metal:K.gymNorth,q,p,s,r);face(0xc1c3bc,metal,p,p2,s2,s);
+   face(steel,K.gymNorth,q,p,s,r);face(0xc1c3bc,metal,p,p2,s2,s);
    face(0xb7bbb4,metal,q2,q,r,r2);face(0x9a9b98,frame,s,s2,r2,r);
   };
-  if(!blender){
-   if(!run||Math.abs(run.r+.089-x)>.001||run.y!==y){run={l:x,r:x+.241,y,sheet};fields.push(run)}
-   else run.r=x+.241;
-   continue
-  }
-  sheet(x,x+.241,y,64.098,12.605,64.098,.477);
-  sheet(x,x+.241,12.605,64.098,14.784,62.408,.512);
-  sheet(x,x+.241,14.784,62.408,17.751,62.408,.525)
+  if(!run||Math.abs(run.r+.089-x)>.001||run.y!==y){run={l:x,r:x+.241,y,sheet};fields.push(run)}
+  else run.r=x+.241;
  }
  for(const {l,r,y,sheet} of fields){
    sheet(l,r,y,64.098,12.605,64.098,.477);

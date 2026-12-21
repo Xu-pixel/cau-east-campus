@@ -352,16 +352,13 @@ function southGym(api,mark,pad,pin){
   for(let j=-1;j<=1;j++)band(0x838884,metal,center+u+j*1.12,.02,.148,.071,5.7,.085);
   for(let j=1;j<=2;j++)band(0xb7bbb6,metal,center+u,j*1.91,.143,3.36,.076,.119);
   band(0x909895,slat,center+u,5.6,.15,3.352,9.94,.74);
-  if(api.blender)for(let j=0;j<5;j++)band(0xd1d2c8,metal,center+u+(j-2)*.672,5.61,.613,.173,9.968,.6);
   if(i%3===1)band(0xd0cbc0,stone,center+u,0,.479,.463,5.67,.68)
  }
- if(!api.blender){
-  // South return with pitch .672 m and a different recess / reveal ratio.
-  const a=center-10.5*3.36-2*.672-.0865,b=center+10.5*3.36+2*.672+.0865;
-  api.front(0xd0d2ca,K.gymSouth,(a+b)*.5,5.61,front+.913,b-a,9.968);
-  for(const t of [a,b])band(0xadb2ae,metal,t,5.61,.611,.028,9.968,.597);
-  band(0xa6a8a8,metal,(a+b)*.5,5.599,.612,b-a,.021,.576);
- }
+ // South return with pitch .672 m and a different recess / reveal ratio.
+ const a=center-10.5*3.36-2*.672-.0865,b=center+10.5*3.36+2*.672+.0865;
+ api.front(0xd0d2ca,K.gymSouth,(a+b)*.5,5.61,front+.913,b-a,9.968);
+ for(const t of [a,b])band(0xadb2ae,metal,t,5.61,.611,.028,9.968,.597);
+ band(0xa6a8a8,metal,(a+b)*.5,5.599,.612,b-a,.021,.576);
  band(0x4f5355,frame,center,15.411,.54,74.3,.154,1.003);
  band(0xa7aba9,metal,center,4.07,1.18,18,.34,2.6);
  band(0x444944,frame,center,3.07,1.072,10.2,1,.126);

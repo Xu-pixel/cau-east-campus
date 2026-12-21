@@ -68,7 +68,7 @@ void urban(vec3 world, vec3 normal, float mode, inout vec3 a, out vec3 e) {
 }
 `;
 
-export function cityDetail({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R:baseR,rnd:baseRnd,K,info,blender}){
+export function cityDetail({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R:baseR,rnd:baseRnd,K,info}){
  let R=baseR,rnd=baseRnd;
  const {city,plain,metal,frame,stone,window,slat,road}=K;
  const m=3.1, white=0xd6d4ce,coral=0x9b5946,blue=0x3a5262,roof=0x777d7f;
