@@ -8,16 +8,7 @@
     "surfaces": "7fc6f56effa2f02869279e9fda6de2bd53fc6b2e8a07b182c25ec51034885453"
   },
   "files": {
-    "starter.bin": "3c7b145aa5e2ce1728f86ddf9d0d79401bef7adc5d87e74a8cb541d57c42ab2e",
-    "asphalt_04_color.jpg": "0a1f2257ae6b7c80175054d89bacd24c3b91dd863429ab33a26278e890e11468",
-    "asphalt_04_normal.jpg": "c8465cc4d7f0dd9f85974216eed4b6da5f11878264383c6c01d0346bd2cdf360",
-    "asphalt_04_roughness.jpg": "f3ae1d2843ac8c346d432844dfdfe5b8ad14826487ab60cae57e14baee47b8fd",
-    "rough_concrete_color.jpg": "12e9346728ecaf75df662fb0b0718109f61f902293de246db41d5d9bab80dbff",
-    "rough_concrete_normal.jpg": "5a4a996fc548f2c583fda746bddddf8d9e517f11926b688bedbf2aefb08f8faf",
-    "rough_concrete_roughness.jpg": "338a22ae56e7ea6bd1feade678ed579984e2afd278a3f1e0aa68b796892eaca4",
-    "grey_plaster_02_color.jpg": "c2cf3a6a5c1f28557b23bd935709cb938df6694e1180582cad89a1c185488260",
-    "grey_plaster_02_normal.jpg": "8a99cfc8e5f18390c554073034d2fe2f782a19f222d8607138002d89a2a49592",
-    "grey_plaster_02_roughness.jpg": "9ab87ca9f682f5fde823ce92aca733dd15b008a30084e06f40438f388d637b62",
+    "starter.bin": "3f713d5786b312d6f137cd1a10791c5bae18235a56c3df60ee89e86136a90e3f",
     "fine_grained_wood_color.jpg": "5728b8922288dfd20ef2bf1ab2c15998e4f6fee36ff9327248166df93e8c0463",
     "fine_grained_wood_normal.jpg": "a873fee487699d7722063dc2df297e56195d48412b01daabacb62a0f3687523d",
     "fine_grained_wood_roughness.jpg": "410efc076d1a901f6e48c722254c5e8da2417bac85b3661d9a5fbbbf1f8176d3",
@@ -25,6 +16,7 @@
     "grass_ground_normal.jpg": "3c8d83a56fc1fc68558b23183559dc931310b9b1e64aafed61d7e739af150c0b",
     "grass_ground_roughness.jpg": "baa92b63cff580648d6604229cf392b1886023615e3cb820a6d34d2e689562bf",
     "lamps1024.bin": "74dc113b569c6f791c6edf6c293c01910071b82774d328aaa5c4969a87d944ce",
+    "bark-start.bin": "311bb557c82a87b0cfdf693608031447ef0dafc8e8f570e37226148a2c786ffc",
     "gi000.bin": "5d90c929ddd69d358966f0453b524c27692c5d9405279559d141632723f604a8",
     "gi001.bin": "6e70737d9d903778ce01034ac448ad617dd3ee06ab4f3f6181efffd3a24dd9d1",
     "gi002.bin": "6a78f741cc684202b75d35f8af909bb558bc7035f8bcf288e8185f288b5aed7d",
@@ -212,5 +204,78 @@
     "gi184.bin": "0c6532e25af33b3703f7edb56d9fe7e69471558ff1b0d0cd2a078250e88bc93a",
     "gi185.bin": "71fd9f7967f11ea5cb303bd7282530a9c222783f44fa562167d785eec19c7a9c",
     "gi186.bin": "4cd05b4a1b4ed3c1bd8a1399bfbf279af942e561e3267aca27a50c59a8787d8b"
+  },
+  "tatami": {
+    "version": "1.2.0",
+    "files": {
+      "tatami-asphalt.jpg": {
+        "bytes": 259989,
+        "sha256": "952a6abb503bbd53b5a8eb2fcd2ec701ba5e8f83c80748253bae6f357eaefe26"
+      },
+      "tatami-concrete.jpg": {
+        "bytes": 306968,
+        "sha256": "c5fdcf0aa47ef94dbf1a873bdb1fff24f1d4caf15d4989f6143789c89a7b85eb"
+      },
+      "tatami-plaster.jpg": {
+        "bytes": 295622,
+        "sha256": "ca36671dd721af7bf78956f1cee9ae70c414d1bb22e1ef043ba1a864b4365762"
+      },
+      "tatami-worn.jpg": {
+        "bytes": 440822,
+        "sha256": "91ef0340f33a6cf630a40978cda210c8af36841baddd8afdd9efb42328def08c"
+      },
+      "tatami-facade.jpg": {
+        "bytes": 330705,
+        "sha256": "92aadbe2643671da0078fe713c6aa1f7e5a9287a7e1c6d3526a7984a11360a7c"
+      },
+      "tatami-brick.jpg": {
+        "bytes": 263886,
+        "sha256": "0ba3789df0a9c29eb744ec8dfef37ab7a2bfd08914e4557d4476f2221486624f"
+      },
+      "tatami-occlusion.jpg": {
+        "bytes": 170157,
+        "sha256": "942cae4745972071d3bdc5d472767e3ef3afbf27028adb82ba03c73fc34d1e43"
+      },
+      "tatami-facade-color.jpg": {
+        "bytes": 425972,
+        "sha256": "55eabe5953de9fdce4ac81a039518ae949afcc4ad715d5db72141b1605c8422d"
+      },
+      "tatami-brick-color.jpg": {
+        "bytes": 319078,
+        "sha256": "8778a048cf6a83c872c2aa8297d7baa84bbd52e2be18ca07c79dc476fcea1150"
+      },
+      "tatami-bark-ridged.jpg": {
+        "bytes": 477254,
+        "sha256": "cfea5f50ace1495171864e2e118ce3d172eef20998d3c92ed191f50a96afb848"
+      },
+      "tatami-bark-ridged-color.jpg": {
+        "bytes": 467470,
+        "sha256": "f053ffa7098255503b9a3c3700085751bc6fa12d8af075afc883ad4402b6906d"
+      },
+      "tatami-bark-plates.jpg": {
+        "bytes": 325269,
+        "sha256": "17da501609e98e4ec54fc8392ccc695ad67e68fc6e0442fe4394609551833d20"
+      },
+      "tatami-bark-plates-color.jpg": {
+        "bytes": 382939,
+        "sha256": "97377ee0d68f7b0d33dde511ab9163f48b2cd2a6f34eb47646dc23e6165b03da"
+      },
+      "tatami-bark-plane.jpg": {
+        "bytes": 394458,
+        "sha256": "c351e1c59eeedc68ddffa8fb9da63ac5dd343b5ad442db1a5c5024121fcd888f"
+      },
+      "tatami-bark-plane-color.jpg": {
+        "bytes": 474351,
+        "sha256": "b6eaaaacd7301d235741c2c4ef8790a2432072c17cafdb1c360e5dc847f1ccf6"
+      },
+      "tatami-bark-furrows.jpg": {
+        "bytes": 364854,
+        "sha256": "2784deaabd60cf7b0a2ffdea5a832cda5cd822281bec97f311a59944ace46ae1"
+      },
+      "tatami-bark-furrows-color.jpg": {
+        "bytes": 497377,
+        "sha256": "c3868ff903cc6f68d122468b12f3251a130f718dff6d43a7ba2b09edbd65b25c"
+      }
+    }
   }
 }
