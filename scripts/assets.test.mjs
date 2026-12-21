@@ -17,10 +17,10 @@ test('manifest includes exactly one pin per build input',()=>{
   }
 });
 
-test('reject malformed material packs and unpinned Drive files',()=>{
+test('reject malformed material packs and unpinned Blob paths',()=>{
  assert.throws(()=>unpackScans(Buffer.alloc(64)))
  const pins=readManifest();
- delete pins.assets[0].driveId;
+ pins.assets[0].blobPath='PR-2/file.bin';
  assert.throws(()=>validateManifest(pins));
 });
 
@@ -81,7 +81,7 @@ test('geometry payloads reject truncated, duplicate, and extra sections',()=>{
   assert.throws(()=>buildInput(road,a),/路网/);
 });
 
-test('candidate metadata is portable, versioned and independent of Drive',()=>{
+test('candidate metadata is portable, versioned and independent of Blob',()=>{
   const old={id:'grassColor',version:'1.0.0',file:'grass-v1.0.0.jpg'};
   const bytes=Buffer.from('fixture');
   const file='green-v1.1.0.jpg';

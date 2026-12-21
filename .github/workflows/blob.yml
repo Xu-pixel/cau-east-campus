@@ -1,13 +1,13 @@
-name: Drive asset intake
+name: Vercel Blob asset intake
 on:
   push:
     branches: [main]
   workflow_dispatch:
     inputs:
       operation:
-        description: Check the Drive inventory or retry a merged PR
+        description: Audit the private store, retry a merged PR or import pinned releases
         type: choice
-        options: [audit, archive]
+        options: [audit, archive, seed]
         required: true
       pr:
         description: Merged PR number for replay
@@ -33,13 +33,14 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: 1.5.0
+      - run: bun install --frozen-lockfile --ignore-scripts
       - name: Verify, archive and read back before publishing
         env:
           GH_TOKEN: ${{ github.token }}
-          CAU_DRIVE_OAUTH: ${{ secrets.CAU_DRIVE_OAUTH }}
+          BLOB_READ_WRITE_TOKEN: ${{ secrets.BLOB_READ_WRITE_TOKEN }}
           PR_NUMBER: ${{ inputs.pr }}
           OPERATION: ${{ inputs.operation || 'archive' }}
-        run: bun scripts/sync-drive.mjs "$OPERATION"
+        run: bun scripts/sync-blob.mjs "$OPERATION"
       - name: Commit verified pins only
         env:
           GH_TOKEN: ${{ github.token }}
@@ -49,5 +50,5 @@ jobs:
           bun run check:git
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m '登记已回读核验的 Drive 素材'
+          git commit -m '登记已回读核验的 Vercel Blob 素材'
           git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin HEAD:main

@@ -1,5 +1,5 @@
 {
-  "schema": 3,
+  "schema": 4,
   "assets": [
     {
       "id": "skyDay",
@@ -7,7 +7,7 @@
       "file": "kloofendal_48d_partly_cloudy_puresky_2k-v1.0.0.hdr",
       "bytes": 5451493,
       "sha256": "5244534e9cf5b606f2ff513aa00ddb161b0a4826ffd88a0d3bd03ac29247d198",
-      "driveId": "1lu61Ti7k6dM-_SyPtObTupEDoltbLSAJ",
+      "blobPath": "runtime/v1.0.0/kloofendal_48d_partly_cloudy_puresky_2k-v1.0.0.hdr",
       "url": "https://github.com/Xu-pixel/cau-east-campus/releases/download/campus-assets-v1.0.0/kloofendal_48d_partly_cloudy_puresky_2k-v1.0.0.hdr"
     },
     {
@@ -16,7 +16,7 @@
       "file": "qwantani_sunset_puresky_1k-v1.0.0.hdr",
       "bytes": 1061624,
       "sha256": "e90f2130848de0364b76d2b3da7a72ce31bbb95d66bd86d5b4f85f0626421b8d",
-      "driveId": "1-A-k3MfLrSWGnxsbs8DC_Vylmh8mMbfm",
+      "blobPath": "runtime/v1.0.0/qwantani_sunset_puresky_1k-v1.0.0.hdr",
       "url": "https://github.com/Xu-pixel/cau-east-campus/releases/download/campus-assets-v1.0.0/qwantani_sunset_puresky_1k-v1.0.0.hdr"
     },
     {
@@ -25,7 +25,7 @@
       "file": "campus-road-mesh-v1.0.0.bin",
       "bytes": 798389,
       "sha256": "bdbf6c52a1f51eecea7c11648994381dfcb408948f7eb85627949361f566f9bb",
-      "driveId": "13brNczJAR-ULI7H4FaSTdwDlyq-uMeWX",
+      "blobPath": "runtime/v1.0.0/campus-road-mesh-v1.0.0.bin",
       "url": "https://github.com/Xu-pixel/cau-east-campus/releases/download/campus-assets-v1.0.0/campus-road-mesh-v1.0.0.bin"
     },
     {
@@ -34,7 +34,7 @@
       "file": "asphalt_02_diff_1k-v1.0.0.jpg",
       "bytes": 731707,
       "sha256": "1aa5ce99f58a625c71d48cfc3e68b65ca85ccb00f39e045c0a928608a0ea25ed",
-      "driveId": "1Ju2WBOUDOSl7AKO-8-hezheDED-HfTHe",
+      "blobPath": "runtime/v1.0.0/asphalt_02_diff_1k-v1.0.0.jpg",
       "url": "https://github.com/Xu-pixel/cau-east-campus/releases/download/campus-assets-v1.0.0/asphalt_02_diff_1k-v1.0.0.jpg"
     },
     {
@@ -43,7 +43,7 @@
       "file": "plaza-shield-v1.0.0.bin",
       "bytes": 92962,
       "sha256": "fe91165a988ee54b6de313c2affa4eb51f124255eb051e7b89728ad95f0ec39c",
-      "driveId": "1c8KuioKrogwdSUpLSOl0n1VLQpv-QbgJ",
+      "blobPath": "runtime/v1.0.0/plaza-shield-v1.0.0.bin",
       "url": "https://github.com/Xu-pixel/cau-east-campus/releases/download/campus-assets-v1.0.0/plaza-shield-v1.0.0.bin"
     },
     {
@@ -52,7 +52,7 @@
       "file": "campus-surfaces-v1.1.0.bin",
       "bytes": 4097755,
       "sha256": "7fc6f56effa2f02869279e9fda6de2bd53fc6b2e8a07b182c25ec51034885453",
-      "driveId": "1yRt3GYP0MM61OcuM0laBuUZYUDWUm1MV",
+      "blobPath": "runtime/v1.1.0/campus-surfaces-v1.1.0.bin",
       "url": "https://github.com/Xu-pixel/cau-east-campus/releases/download/campus-assets-v1.1.0/campus-surfaces-v1.1.0.bin"
     }
   ]

@@ -1,6 +1,6 @@
 # 校园二进制素材
 
-[Google Drive](https://drive.google.com/drive/folders/1SQIn6b5Y0aCTxcEZwUX9AI-9gI1McrYX) 是主库。[清单](../assets/manifest.json)记录 Drive 文件 ID、版本、大小和 SHA-256。GitHub Releases 只分发可公开的运行副本，Vercel 部署构建产物。修改已登记的源文件会导致审计失败。替换素材请新建版本。
+[Vercel Blob 私有库 cau-campus-archive](https://vercel.com/naomi129977-9049s-projects/~/stores/blob/store_DF9nVMvGbw0BHjGK) 保存主文件和参考附件。[清单](../assets/manifest.json) 记录运行素材的私有路径、版本、大小和 SHA-256。GitHub Releases 仅分发允许公开的运行副本。Vercel 站点和本地开发共用这些副本，不需要访问私有库。替换素材时请新建版本。
 
 ## 本地开发
 
@@ -29,17 +29,21 @@ bun run assets:register asphalt ../asphalt-v1.1.0.jpg "$URL" '作者自制' 'CC0
 
 只提交生成的 `assets/incoming/*.json`。运行文件使用清单已有 ID、递增的版本号和相同扩展名。仅在确认允许公开分发后使用 `--public`。源文件保存在 `source-摘要前缀`，不会解压或部署。可用 `bun run assets:preview asphalt ../asphalt-v1.1.0.jpg` 和 `bun run preview` 试用，重新构建恢复清单版本。
 
-PR 检查不接触 Drive 凭据。它校验候选文件并上传实机对照图到 Actions 的 Artifacts。合入 main 后，Drive asset intake 上传并回读核验，同名不同内容会中止。获准公开的运行文件由 Drive 回读内容发布到 Releases。机器人把回执移到 `assets/archive/`，更新清单并推送 main。新运行版本在清单更新后的构建中生效。失败时仍使用上一个已登记版本。
+PR 检查不接触 Blob 凭据。它校验候选文件并上传实机对照图到 Actions 的 Artifacts。合入 main 后，Vercel Blob asset intake 上传并回读核验，同名不同内容会中止。获准公开的运行文件从私有库的 `runtime/v版本号/` 回读校验后发布到 Releases。机器人把回执移到 `assets/archive/`，更新清单并推送 main。新运行版本在清单更新后的构建中生效。失败时仍使用上一个已登记版本。
 
 ## 维护者设置
 
-在 [Actions Secrets](https://github.com/Xu-pixel/cau-east-campus/settings/secrets/actions) 新增一个仓库 Secret `CAU_DRIVE_OAUTH`。值为 JSON 对象，包含 `client_id`、`client_secret`、`refresh_token` 三个字符串。Google 账号和 OAuth 授权需要能读取主库已有文件并创建文件和目录。工作流通过内置 GitHub 令牌写入回执，分支保护须允许此操作。
+在仓库的 [Actions Secrets](https://github.com/Xu-pixel/cau-east-campus/settings/secrets/actions) 中设置 `BLOB_READ_WRITE_TOKEN`，使用该私有库专属的读写令牌。只在 main 的同步步骤中读取，勿放进前端、PR 或公开构建环境。令牌轮换后请运行审计。
 
-在 [Drive asset intake](https://github.com/Xu-pixel/cau-east-campus/actions/workflows/drive.yml) 选择 main，先运行 `audit` 核验主库和 Releases。补录历史 PR 时运行 `archive` 并填写已合并的 PR 编号。也可使用 GitHub CLI。
+[归档工作流](https://github.com/Xu-pixel/cau-east-campus/actions/workflows/blob.yml) 在每次推送到 main 时自动执行。直接推送也会处理 `assets/incoming/`，PR 正文附件需要对应的合并记录。可在 Actions 页面手动运行或用 GitHub CLI。
 
 ```sh
-gh workflow run drive.yml --ref main -f operation=audit
-gh workflow run drive.yml --ref main -f operation=archive -f pr=2
+gh workflow run blob.yml --ref main -f operation=audit
+gh workflow run blob.yml --ref main -f operation=archive -f pr=2
 ```
 
-未配置凭据时，纯代码合并照常进行。有附件的归档会明确报错，配置后重跑。补录还会处理当前 main 上所有待登记项。重复执行会复用同名同内容的文件。
+- `audit` 只读核对私有库与公开副本中的所有清单文件。
+- `archive` 补录已合并的 PR，仍会处理 main 上所有待登记项。日志列出参考附件在库内的路径、字节数和摘要。再次运行时复核已有内容，不覆盖同名文件。
+- `seed` 仅用于首次迁移或重建缺失的运行文件。按现有清单验证 Releases 的内容，写入私有库并回读。如果已存在且摘要不同，流程会停止。
+
+无附件和待登记素材时，工作流不访问 Blob。GitHub 内置令牌仅用于查询合并记录、发布公开运行副本和提交回执。归档失败时检查 Actions 日志，修复后重新运行。

@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "assets:audit": "bun scripts/sync-drive.mjs audit",
+    "assets:audit": "bun scripts/sync-blob.mjs audit",
     "assets:fetch": "bun scripts/assets.mjs fetch",
     "assets:preview": "bun scripts/assets.mjs preview",
     "assets:check": "bun scripts/assets.mjs check",
@@ -49,6 +49,7 @@
   },
   "devDependencies": {
     "@types/bun": "1.5.0",
+    "@vercel/blob": "3.0.0",
     "esbuild": "0.25.10",
     "playwright-core": "1.55.0",
     "rollup": "4.71.1",

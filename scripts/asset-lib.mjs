@@ -35,16 +35,18 @@ export function unpackScans(bytes){
  return files
 }
 
+export const runtimePath = a => 'runtime/v'+a.version+'/'+a.file;
+
 export function downloadURL({version,file}){
  return 'https://github.com/Xu-pixel/cau-east-campus/releases/download/campus-assets-v'+version+'/'+file
 }
 
 export function validateManifest(doc) {
   const ids = new Set(Object.keys(targets)), files = new Set();
-  if (doc.schema !== 3 || !Array.isArray(doc.assets)) throw Error('清单格式错误');
+  if (doc.schema !== 4 || !Array.isArray(doc.assets)) throw Error('清单格式错误');
   for (const a of doc.assets) {
     const ext = ['roadMesh','insignia'].includes(a.id) ? 'bin' : targets[a.id]?.split('.').pop();
-    if (!/^[a-zA-Z0-9_-]{10,100}$/.test(a.driveId) || !ids.delete(a.id) || files.has(a.file) ||
+    if (a.blobPath !== runtimePath(a) || !ids.delete(a.id) || files.has(a.file) ||
         typeof a.version !== 'string' || !/^\d+\.\d+\.\d+$/.test(a.version) ||
         !/^[A-Za-z0-9][A-Za-z0-9_-]*-v\d+\.\d+\.\d+\.(bin|jpg|hdr)$/.test(a.file) ||
         !a.file.endsWith('-v' + a.version + '.' + ext) ||

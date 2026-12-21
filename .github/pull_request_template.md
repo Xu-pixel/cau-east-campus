@@ -7,7 +7,7 @@
 - [ ] 沿用现有素材，清单不变
 - [ ] 有候选素材，已附 GitHub 附件和 assets/incoming 登记文件，注明用途、来源和授权。白模请注明楼栋编号与基线版本。
 
-无需访问 Google Drive。可粘贴预览命令输出，未能预览时请说明原因。[登记命令](../docs/assets.md)计算大小和 SHA-256。合并后由 Actions 写入 Google Drive，PR 正文中未登记的 GitHub 附件仅作参考归档。请勿粘贴访问令牌或个人网盘凭据。
+无需 Vercel 账号。可粘贴预览命令输出，未能预览时请说明原因。[登记命令](../docs/assets.md)计算大小和 SHA-256。合并后由 Actions 写入私有 Vercel Blob，PR 正文中未登记的 GitHub 附件仅作参考归档。请勿粘贴访问令牌或个人网盘凭据。
 
 ## 验收记录
 
