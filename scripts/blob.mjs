@@ -12,11 +12,20 @@ export function blobClient(token, sdk={get,put}){
     ||!path.endsWith('/'+a.file))throw Error('非法 Blob 路径');
   const result=await sdk.get(path,{...options,useCache:false});
   if(result===null)return null;
-  if(result.statusCode!==200||result.blob.pathname!==path||result.blob.size!==a.bytes){
+  if(result.statusCode!==200||result.blob.pathname!==path){
    await result.stream?.cancel();
-   throw Error('Blob 路径或长度不匹配 '+path)
+   throw Error('Blob 路径或响应状态错误 '+path)
   }
-  return verify(a,Buffer.from(await new Response(result.stream).arrayBuffer()))
+  // A streamed response may omit Content-Length (the SDK then reports 0).
+  // Bound the decoded body by the manifest and check its actual bytes.
+  const data=Buffer.alloc(a.bytes);
+  let offset=0;
+  for await(const chunk of result.stream){
+   if(offset+chunk.byteLength>data.length)throw Error('Blob 超过登记长度 '+path);
+   data.set(chunk,offset);
+   offset+=chunk.byteLength
+  }
+  return verify(a,data.subarray(0,offset))
  }
  return {
   async get(a){

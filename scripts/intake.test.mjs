@@ -42,7 +42,7 @@ test('Private Blob verifies every read, including conflicting versions and repla
   async get(pathname,options){
    expect(options).toEqual({token:'fixture',access:'private',useCache:false});
    if(!body)return null;
-   return {statusCode:200,blob:{pathname,size:body.length},stream:new Response(body).body}
+   return {statusCode:200,blob:{pathname,size:0},stream:new Response(body).body}
   },
   async put(path,data,options){
    expect(options.access).toBe('private');
@@ -56,6 +56,10 @@ test('Private Blob verifies every read, including conflicting versions and repla
  expect((await client.put(file.blobPath,file,bytes)).created).toBe(true);
  expect(await client.get(file)).toEqual(bytes);
  expect((await client.put(file.blobPath,file,bytes)).created).toBe(false);
+ body=bytes.subarray(1);
+ await expect(client.get(file)).rejects.toThrow('SHA-256');
+ body=Buffer.alloc(bytes.length+1);
+ await expect(client.get(file)).rejects.toThrow('超过登记长度');
  body=Buffer.alloc(bytes.length);
  await expect(client.put(file.blobPath,file,bytes)).rejects.toThrow('SHA-256');
  await expect(client.put('../'+file.file,file,bytes)).rejects.toThrow('路径');
