@@ -1466,12 +1466,17 @@ async function start(webgl,starter){
   requestAnimationFrame(loop)
  }
  advance(89);
- $('status').textContent='正在绘制校园场景';
+ $('status').textContent=webgl?'正在绘制校园场景':'正在准备校园材质';
  await next();await next();
  // On a cold WebGL start the first synchronous draw can hold the main
  // thread beyond the GI timeout, even if the response has already arrived.
  // Give the requested sky a short head start. Slow links keep direct light.
  if(webgl)await Promise.race([engine.irradiance.ready(),new Promise(resolve=>setTimeout(resolve,200))]);
+ else{
+  advance(92,720);
+  await engine.prepareMaterials();
+  $('status').textContent='正在绘制校园场景'
+ }
  // Draw the first still behind the loader. A light update or input during
  // the GPU wait invalidates it. Otherwise leave the fade to the compositor.
  position();engine.render(.033,walk,true);changed=false;
