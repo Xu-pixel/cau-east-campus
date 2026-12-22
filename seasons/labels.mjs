@@ -32,6 +32,7 @@ export function makeLabels(T,data){
    g.fillText(text,0,0);g.restore()
   }
   let p=new T.Vector3(x,y,z),a=new T.Vector3(w/2,0,0),b=new T.Vector3(0,h/2,0);
+  if(typeof dir==='number')a.set(Math.sin(dir)*w/2,0,-Math.cos(dir)*w/2);
   if(dir==='e')a.set(0,0,-w/2);
   if(dir==='n')a.set(-w/2,0,0);
   if(dir==='w')a.set(0,0,w/2);

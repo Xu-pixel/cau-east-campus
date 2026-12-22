@@ -49,6 +49,20 @@ void main(){
  p=position;vN=normal;vUv=uv;vTint=tint;vec4 pos=viewMatrix*vec4(position,1.);
  eye=-pos.z;gl_Position=projectionMatrix*pos;
 }`;
+// Match both MRT outputs. With zero source alpha the surface buffer
+// keeps its original normals and depth through each pane.
+export const railFrag=`
+in vec3 p,vN;in vec2 vUv;
+uniform float uMode;
+layout(location=0)out vec4 pixel;
+layout(location=1)out vec4 gbuffer;
+void main(){
+ float facing=abs(dot(normalize(vN),normalize(cameraPosition-p)));
+ float rim=pow(clamp(1.-facing,0.,1.),3.);
+ vec3 sky=uMode>.5&&uMode<1.5?vec3(.059,.082,.096):vec3(.371,.51,.584);
+ pixel=vec4(sky*(.72+.48*vUv.y),.136+.349*rim);
+ gbuffer=vec4(0.);
+}`;
 export const depthFrag=`
 uniform sampler2D uLeaves;
 uniform float uSeason;
@@ -399,6 +413,7 @@ vec3 skyIrr(vec3 n){
 void main(){
  int k=int(vTint.a+.1);
  if(k==99||k==100)k=16;
+ if(k==101)k=6;
  int fieldId=k;
  if(k==94&&length(fract(vUv*vec2(16.,9.))-.5)<.226)discard;
  if(k==98&&min(abs(fract((p.x+p.z+p.y)*9.)-.5),abs(fract((p.x+p.z-p.y)*9.)-.5))>.032)discard;

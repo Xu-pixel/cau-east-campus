@@ -12,6 +12,7 @@ import {firstHallPlan,firstDoor,firstForecourt,firstGaze,firstViews} from '../gr
 import {secondHallPlan,secondDoor,secondForecourt,secondGaze,secondViews,secondCourse} from '../grade/secondHallPlan.mjs';
 import {weepingPagoda} from '../grade/treeForms.mjs';
 import {SX,SZ} from '../grade/survey.mjs';
+import {garden,gardenCourse,gardenPose,gardenViews,gardenTargets,stair,stairEntry,railWidth,ringPoint,galleryLevel,galleryPick} from '../grade/northGardenPlan.mjs';
 
 const meshes=new Map(),plazaBands=[],paving=[];
 const data=build({webLOD:true,filteredJoints:true,plazaBands,emit(part){
@@ -183,6 +184,84 @@ test('north door and bulletin corridor remain connected without covering the roa
  for(let z=279;z<lane;z+=.29)assert.equal(data.surface.material(-218.36,z),14);
  for(const u of [-227.447,-211.402])assert(!nav.open(u,288.5));
  assert(!nav.open(-235,298.805))
+});
+
+function walkGarden(start,goal,scenic=false){
+ const p=start.slice();if(start.deck)p.deck=true;
+ const route=scenic?gardenCourse(nav,p,goal):nav.route(p,goal);
+ assert(route?.length,'no path '+start+' to '+goal);
+ let flips=0;
+ for(const [u,v] of route){
+  for(let i=0;;i++){
+   const d=Math.hypot(u-p[0],v-p[1]);
+   if(d<.045)break;
+   assert(i<1600,'blocked '+p+' towards '+[u,v]);
+   const y=nav.footHeight(p),upper=!!p.deck,k=Math.min(.154/d,1);
+   nav.move(p,(u-p[0])*k,(v-p[1])*k);
+   if(!!p.deck!==upper){
+    flips++;
+    assert(Math.abs(p[0]-stair.foot)<.16&&Math.abs(p[1]-garden.court)<railWidth)
+   }
+   assert(Math.abs(nav.footHeight(p)-y)<.208,'level change at '+p)
+  }
+ }
+ assert(Math.hypot(p[0]-goal[0],p[1]-goal[1])<.06,'wrong approach '+p+' to '+goal);
+ assert.equal(flips,Number(!!start.deck!==!!goal.deck));
+ assert.equal(!!p.deck,!!goal.deck)
+}
+
+test('north garden entrances, tour and walking bookmarks work in both directions',()=>{
+ assert.equal(gardenViews.length,gardenTargets.length);
+ for(const name of ['老水塔','环廊玻璃','东侧开敞梯','红砖庭院','牡丹花冠'])
+  assert([...meshes.keys()].some(key=>key.includes(name)),name);
+ const {x,court,tower}=garden;
+ assert(!nav.open(x,tower));
+ assert(!nav.open(x,court+5.37));
+ for(const name of ['月迹','谷仓']){
+  const dest=entrance(name);
+  assert(nav.open(...dest));
+  for(const source of ['第一教学楼','第二教学楼','主楼','体育馆'])
+   walkGarden(entrance(source),dest)
+ }
+ for(const [i,goal] of gardenTargets.entries()){
+  const p=gardenPose(i);
+  if(p.deck)assert(Number.isFinite(galleryLevel(...p)));
+  else assert(nav.open(...p),gardenViews[i][0]);
+  walkGarden(p,goal,i===0);
+  walkGarden(goal,p)
+ }
+});
+
+test('the gallery and underpass share a plan without exchanging levels through the floor',()=>{
+ const {x,court:z,deck,radius,half}=garden;
+ const upper=a=>Object.assign(ringPoint(a),{deck:true});
+ for(let i=0;i<16;i++)walkGarden(upper(i*Math.PI/8),upper((i+1)*Math.PI/8));
+ walkGarden(stairEntry,upper(0));walkGarden(upper(0),stairEntry);
+ walkGarden([-149,261.95],[-61,261.95]);
+ walkGarden([-107.9,254],[-107.9,244.1]);
+ const below=[x,261.95],above=Object.assign([...below],{deck:true});
+ assert(nav.open(...below));assert(nav.footHeight(above)-nav.footHeight(below)>deck);
+ const p=stairEntry.slice();
+ nav.move(p,-(p[0]-x-radius),0);
+ assert(p.deck);assert(Math.abs(nav.footHeight(p)-altitude(...p)-deck)<.01);
+ nav.move(p,-5,0);assert(p[0]>x+radius-half&&p.deck);
+ nav.move(p,6,0);assert(p[0]>stair.head&&p.deck);
+ nav.move(p,7,0);assert(!p.deck&&p[0]>stair.foot);
+ const edge=[stair.foot-.06,z+railWidth-.16];
+ assert(nav.open(...edge));
+ nav.move(edge,-.17,-.26);assert(edge.deck);
+ nav.move(edge,.71,0);assert(!edge.deck);
+ walkGarden([-93.25,272.65],[-83.63,277.8]);
+ const q=upper(Math.PI/2);
+ nav.move(q,0,34);assert(q.deck&&q[1]<stair.end-.45&&q[1]>stair.end-.65);
+ nav.move(q,10,0);assert(q.deck&&q[0]<x+railWidth);
+ const eye={x,y:nav.footHeight(above)+1.67,z:below[1]},down={x:0,y:-1,z:0};
+ assert(galleryPick(above,eye,down).deck);
+ assert.equal(galleryPick(below,eye,down),undefined);
+ const [u,v]=stairEntry;
+ const step=galleryPick(stairEntry,{x:u,y:nav.height(u,v)+1.67,z:v},{x:-1,y:0,z:0});
+ assert(step.deck&&step[0]<stair.foot&&step[0]>stair.head);
+ assert(nav.open(x,z))
 });
 
 test('pending dining locations leave the ICB approach unmarked and passable',()=>{

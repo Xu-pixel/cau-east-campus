@@ -1,6 +1,7 @@
 import {entranceRamp,rampLevel} from './hallPlan.mjs';
 import {courtLevel} from './streetProfile.mjs';
 import {secondLevel} from './secondHallPlan.mjs';
+import {courtLevelAt,galleryStep,galleryRoute,galleryLevel} from './northGardenPlan.mjs';
 import {icbHeight} from './icbAccess.mjs';
 import {terraceLevel} from './eastTerrace.mjs';
 import {altitude} from './relief.mjs';
@@ -59,6 +60,7 @@ export function navigation(data){
  function move(p,dx,dz){
   let n=Math.ceil(Math.hypot(dx,dz)/.1);
   for(let i=0;i<n;i++){
+   if(galleryStep(p,dx/n,dz/n))continue;
    if(open(p[0]+dx/n,p[1]+dz/n)){p[0]+=dx/n;p[1]+=dz/n;continue}
    if(open(p[0]+dx/n,p[1]))p[0]+=dx/n;
    if(open(p[0],p[1]+dz/n))p[1]+=dz/n
@@ -99,6 +101,7 @@ export function navigation(data){
  const neighbors=[1,-1,W,-W,1+W,1-W,-1+W,-1-W];
  let from,g,seen,sequence=0;
  function route(a,b){
+  if(a.deck||b.deck)return galleryRoute(a,b,route);
   if(clear(a,b))return [b];
   let start=nearest(...a),end=nearest(...b,9);
   if(start<0||end<0)return [];
@@ -152,9 +155,14 @@ export function navigation(data){
   if(open(...b)&&clear(p,b))path.push(b);
   return path
  }
+ function footHeight(p){
+  return p.deck?altitude(...p)+galleryLevel(...p):height(...p)
+ }
  function height(x,z){
   const level=altitude(x,z),stepHeight=courtLevel(x,z);
   if(stepHeight!==undefined)return level+stepHeight;
+  const court=courtLevelAt(x,z);
+  if(court!==undefined)return level+court;
   const porch=secondLevel(x,z);
   if(porch!==undefined)return level+porch;
   if(x>=-172.46&&x<entranceRamp.east+6*.48&&Math.abs(z+147.25)<8){
@@ -200,5 +208,5 @@ export function navigation(data){
   for(let [X,Z,w,d,t] of data.map)if(t===1&&Math.abs(X-x)<w/2&&Math.abs(Z-z)<d/2)return .175;
   return .015
  }
- return {open,move,route,clear,height,landing,spawn:(x,z)=>{if(open(x,z))return [x,z];let k=nearest(x,z,93);return k>=0?world(k):[1,2]}}
+ return {open,move,route,clear,height,footHeight,landing,spawn:(x,z)=>{if(open(x,z))return [x,z];let k=nearest(x,z,93);return k>=0?world(k):[1,2]}}
 }

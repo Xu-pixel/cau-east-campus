@@ -1,4 +1,5 @@
 import {skyRig} from '../daylight.mjs';
+import {galleryGlass} from '../galleryGlass.mjs';
 import {bakedLight} from '../bakedLight.mjs';
 import {makeLabels} from "../labels.mjs";
 import {useFields} from '../wear.mjs';
@@ -104,6 +105,8 @@ export async function init(canvas,qualityPreset,starter,lightChange){
  const {parts,emit}=campusMeshes(scene,primary),visibility=viewFilter(parts);
  const use=useFields();
  const data=build({emit:b=>{use.collect(b);emit(b)}});
+ const glassRail=galleryGlass(T,mat(S.objVert,S.railFrag,U));
+ for(const mesh of parts)if(mesh.userData.railing)mesh.material=glassRail;
  curbSnow(data,use.edges,use.inlets,emit);
  snowPack(data,emit);
  const irradiance=bakedLight(T,lightChange);
@@ -131,6 +134,8 @@ export async function init(canvas,qualityPreset,starter,lightChange){
  function pass(shader,target){gl.setRenderTarget(target);panel.material=shader;gl.render(screen,screenCam)}
  function active(o){
   if(o.userData.snow)return mode===6;
+  if(o.userData.peony)return presets[mode]?.[0]<2;
+  if(o.userData.vine)return presets[mode]?.[0]!==3;
   return o.userData.season!==(mode===3||mode===6||mode===8?-1:1)
  }
  let mode=-1,reset=true,ww,hh,scale=1;
@@ -215,7 +220,7 @@ export async function init(canvas,qualityPreset,starter,lightChange){
   gl.setRenderTarget(wideRT);gl.render(scene,wideCam);gl.setRenderTarget(null);
   scene.overrideMaterial=null;sky.visible=label.visible=true;aura.visible=night&&m!==5;
   set(U,{uShadow:sunRT.depthTexture,uWideShadow:wideRT.depthTexture,uPass:2,uRadiance:irradiance.volume});
-  for(let o of parts)o.visible=active(o)&&parseInt(o.name)>6;
+  for(let o of parts)o.visible=active(o)&&!o.userData.railing&&parseInt(o.name)>6;
   cubeCam.update(gl,scene);
   for(let o of parts)o.visible=active(o);set(U,{uPass:0,uCity:envMap.texture});
   reset=true

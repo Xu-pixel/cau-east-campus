@@ -33,6 +33,7 @@ export function campusMeshes(scene,material){
   const {name}=b,zone=parseInt(name),cover=name.includes('地被细节');
   const tree=zone===14||name.includes('冬季/乔木'),street=zone===15;
   const snow=name.includes('融雪');
+  const railing=name.endsWith(' · 环廊玻璃'),peony=name.endsWith(' · 牡丹花冠')||name.endsWith(' · 谷仓花瀑'),vine=name.endsWith(' · 水塔攀藤叶');
   const season=zone===23?1:(zone===14&&!name.includes('常绿_')&&!name.includes('枝干_')||zone===8&&(cover||name.includes('镜面水渠与石墩')))?-1:0;
   const attrs={position:new T.BufferAttribute(b.position,3),normal:new T.BufferAttribute(b.normal,3,true),
                tint:new T.BufferAttribute(b.color,4),uv:new T.BufferAttribute(b.uv,2,true)};
@@ -47,7 +48,7 @@ export function campusMeshes(scene,material){
    const m=new T.Mesh(g,material);
    m.name=name;m.castShadow=b.shadow;m.matrixAutoUpdate=false;
    const lod=b.lodCount?c.lod:null,far=b.farCount?c.far:null;
-   m.userData={season,zone,tree,cover,street,snow,land:zone===7||zone===29,
+   m.userData={season,zone,tree,cover,street,snow,railing,peony,vine,land:zone===7||zone===29,
      box:c.box,lod,far,full:g};
    scene.add(m);parts.push(m)
   }
@@ -111,7 +112,7 @@ export function viewFilter(parts){
    if(!visit)m.visible=false;
    if(!d.active||!frustum.intersectsBox(box))continue;
    if(reflection){
-    if(d.cover||(!facade&&d.land))continue;
+    if(d.cover||d.railing||(!facade&&d.land))continue;
     // Test the positive vertex of each cell against the actual mirror plane.
     // A crossing triangle stays in the batch and is clipped by the shader.
     if(clip){

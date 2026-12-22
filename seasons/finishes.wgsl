@@ -1,7 +1,8 @@
 // The colour channel carries diffuse luminance, GB a pair of slopes, A the
 // measured roughness. All four channels are linear data. Gradients in metres
 // are computed in radiance() before any fragment-dependent branch.
-let fired=k==6||k==89;
+let towerBrick=k==101;
+let fired=k==6||k==89||towerBrick;
 let polish=k==93||k==97||k==44;
 let coated=k==69||k==70||k==82||k==88||k==91;
 let hardware=k==3||k==10||k==18||k==33||k==40||k==79||k==94||k==96||k==98||
@@ -138,6 +139,20 @@ if(hasTatami&&(street||wall)&&m!=2.&&scanWeight>.001){
    gap=vec2f(select(.00255,.0038,limeBed)+.0037*max(0.,.66-raw.r)+.0006*(t1.g-.5));
    depth=select(.0038,.0051,limeBed);
    lip=vec2f(.0024+.0013*max(0.,.71-raw.r));
+   if(towerBrick){
+    // Whole bricks per course on the tapered 1952 water tower. Project
+    // gradients onto the tangent, so the angular seam has no wider mip.
+    let radial=p.xz-vec2f(-109.,270.);
+    let tangent=normalize(vec2f(-radial.y,radial.x));
+    let row=floor(p.y/.074);
+    let courseRadius=select(4.1-.076*row*.074,3.48,p.y>19.6);
+    let count=round(6.2831853*courseRadius/.252);
+    unit=vec2f(.252,.074);
+    at=vec2f((atan2(radial.y,radial.x)/6.2831853+.5)*count*unit.x,p.y)+.0019*(fine.gb-.5);
+    pixel.x=max(.0002,abs(dot(worldDx.xz,tangent))+abs(dot(worldDy.xz,tangent)));
+    gap=vec2f(.0048)+.0017*(raw.r-.5);
+    depth=.0061;
+   }
   }else if(ceramic){
    // Align with the 106 mm module and existing glaze under the windows.
    unit=vec2f(.106);at+=.5*unit;
@@ -207,7 +222,13 @@ if(hasTatami&&(street||wall)&&m!=2.&&scanWeight>.001){
   let shadowed=max(shade.x,shade.y);
   let bevel=max(shoulder.x,shoulder.y);
   if(fired){
-   let faceColor=albedo*vec3f(1.014,.937,.899)*(1.+weight*.329*unitTone+.184*(t0.g-.5));
+   var faceColor=albedo*vec3f(1.014,.937,.899)*(1.+weight*.329*unitTone+.184*(t0.g-.5));
+   if(towerBrick){
+    let fire=hash2(unitID+vec2f(17.,37.));
+    let colour=mix(vec3f(.42,.44,.61),vec3f(1.27,1.46,1.48),smoothstep(.04,.89,fire));
+    faceColor*=mix(vec3f(.91,.97,1.09),colour,weight);
+    faceColor+=vec3f(.008,.012,.014)*(.65+t1.r);
+   }
    let lime=select(vec3f(.415,.37,.313),vec3f(.569,.508,.456),limeBed)*(.95+.15*t1.r);
    let mortar=mix(select(.082,.114,limeBed),line,visibility);
    albedo=mix(faceColor,lime,select(.72,.86,limeBed)*max(.0,mortar-.57*sides*visibility));
