@@ -107,7 +107,7 @@ import {photoViews} from '../grade/photoViews.mjs';
 import {firstDoor,firstForecourt,firstGaze,firstViews} from '../grade/firstHallPlan.mjs';
 import {secondDoor,secondForecourt,secondGaze,secondViews,secondCourse} from '../grade/secondHallPlan.mjs';
 import {facultyViews,facultyTargets,facultyCourse,facultyGaze,facultyForecourts} from '../grade/facultyPlan.mjs';
-import {marketViews,marketTargets,marketCourse,marketGaze,marketForecourts} from '../grade/marketPlan.mjs';
+import {marketViews,marketTargets,marketCourse,marketGaze,marketForecourts,shopfrontTitle} from '../grade/marketPlan.mjs';
 import {gardenViews,gardenPose,gardenTargets,gardenGaze,gardenCourse,galleryPick,drawGarden} from '../grade/northGardenPlan.mjs';
 const atGym=i=>i===4||i===10||(i>=47&&i<=50);
 // South walk-ups use final site metres, after the legacy survey pass.
@@ -705,6 +705,7 @@ async function start(webgl,starter){
  let titleX=NaN,titleZ=NaN;
  function locationTitle(x,z,label){
   titleX=x;titleZ=z;
+  label||=shopfrontTitle(x,z);
   if(!label){
    let best=100**2;
    for(const [name,u,v,a,b] of data.layout.pins){

@@ -29,12 +29,16 @@ export function marketHeight(x,z){
 
 const corner=[198.06,354.55],college=[193.5,245.61],front=[204.76,354.6];
 const stationery=[210.18,358.86],lane=[211.86,370.6],fruit=[209.67,381.53];
-const westward=[207.9,390.17],dorm=[porch.x+1.31,386.74],door=[porch.x,residence.n-.83];
+const westward=[207.9,390.17],dorm=[porch.x+2.97,385.31],door=[porch.x,residence.n-.83];
 const podium=[163.18,sideDoor.z-4.42],steps=[sideDoor.x-2.57,sideDoor.z];
 const turn=[157.61,382.13],plaza=[115.16,364.74],bell=[107.77,360.56];
 const crossing=[168.542,354.264],seating=[151.845,353.618];
-const bookshop=[209.419,391.561],yard=[210.03,406.77];
+const bookshop=[209.419,391.561],yard=[208.42,403.62];
 const gable=[159.18,354.638],number=[164.36,339.135],court=[172.21,322.13],hallDoor=[186.93,waterAxis];
+// A walk along the street should finish where the entrance is in frame.
+// Keep the actual thresholds available for map trips and walking up the steps.
+const porchView=[porch.x,residence.n-10.32],hallView=[waterHall.l-13.78,waterAxis];
+const sideView=[sideDoor.x+4.83,sideDoor.z];
 export const marketPins=[
  ['商业街',[218.34,354.73],[212.51,354.53]],
  ['留学生公寓',[porch.x,401.5],door],
@@ -42,6 +46,11 @@ export const marketPins=[
  ['88号楼',[194.39,waterAxis],hallDoor],
  ['公主楼东侧',[151.92,sideDoor.z],steps]
 ];
+// At the bookshop the residence pin is nearer than the northern street
+// pin. Keep the street name until the walker actually enters the side lane.
+export function shopfrontTitle(x,z){
+ if(x>residence.r&&x<=stalls.l&&z>=stalls.n&&z<=stalls.s)return '商业街'
+}
 export const marketForecourts=[
  ['五四楼',[167.361,358.711,.19]],['88号楼',[174.51,waterAxis+.49,.253]],
  ['商业街',[...front,.049]],['留学生公寓',[...dorm,.221]],['公主楼东侧',[...podium,.144]]
@@ -72,17 +81,17 @@ const fromCollege=[[180,251.11],[168.28,252.33],[165.31,257.64],[165.31,281.28],
 const shops=[front,[208.42,355.2],stationery,[211.48,362.47],lane,fruit,[210.32,386.45],westward];
 const toSquare=[[197.31,390.65],[191.21,390.62],[181.55,390.61],[168.34,390.57],[161.26,393.7],turn];
 const toBell=[[148.67,380.35],[139.54,376.621],[137.79,371.84],[130.23,368.61],[120.87,368.64],plaza,bell];
-const toDoor=[[195.4,391.22],[porch.x,393.83],door];
+const toPorch=[[195.4,390.14],porchView];
 const pastGable=[gable,[166.423,354.42],[187.94,354.54],corner,front];
-const courtEntry=[court,[177.32,waterAxis],hallDoor];
+const courtEntry=[court,hallView];
 const toCourt=[number,[165.31,332.34],[166.06,324.82],...courtEntry];
 const endLane=[bookshop,[210.767,395.82],[210.021,401.966],yard];
 const paths=[
  [corner,...shops,...toSquare,...toBell],
  [college,...fromCollege,...shops,...toSquare,...toBell],
  shops.slice(0,3),shops.slice(2,5),[lane,fruit],shops.slice(5),
- [westward,...toDoor],[dorm,...toDoor.slice(1)],[podium,[sideDoor.x+.83,sideDoor.z],steps],
- [turn,...toBell],[plaza,bell],[...shops,...toDoor],
+ [westward,...toPorch],[dorm,porchView],[podium,sideView],
+ [turn,...toBell],[plaza,bell],[...shops,...toPorch],
  pastGable,toCourt,courtEntry,
  [bell,[116.37,358.19],[124.67,354.51],...pastGable],
  endLane,[crossing,[187.94,354.54],corner,...shops.slice(0,6),...endLane],
@@ -126,7 +135,7 @@ export function marketGaze(path,p){
   return [yaw+Math.atan2(Math.sin(delta),Math.cos(delta))*m,.058+(h-.058)*m]
  };
  const fade=(v,l,r,d=4)=>Math.max(0,Math.min(1,(v-l)/d,(r-v)/d));
- if(close(end,hallDoor)){
+ if(close(end,hallView)){
   if(x<callColumn.x&&z>351)return glance(callColumn.x,callColumn.z,.05,.47*fade(x,145,callColumn.x,4.5));
   if(z<330)return glance(waterHall.l,waterAxis,.16,Math.min(1,(330-z)/5));
   if(z<348&&x<169&&b<z){
@@ -137,8 +146,10 @@ export function marketGaze(path,p){
   // building 54, which would make this approach turn twice.
   return [yaw,.058]
  }
- if(close(end,door)&&x<192&&z>386)return glance(porch.x,residence.n,.255);
- if(close(end,steps))return glance(152.7,sideDoor.z,.206);
+ if(close(end,porchView)&&x<206&&z>385){
+  return glance(porch.x,residence.n-2.23,.208,Math.min(1,(206-x)/7))
+ }
+ if(close(end,sideView))return glance(152.7,sideDoor.z,.15);
  if(close(end,bell)&&x<133&&z<380&&z>354)return glance(107.77,368.7,.115,fade(x,101,133,5));
  if(z>306&&z<344&&x<170){
   if(b>z){
@@ -152,8 +163,11 @@ export function marketGaze(path,p){
   if(x<208)return glance(215.2,356.86,.069,fade(x,183,208))
  }
  if(x>207&&z>352&&z<388)return glance(215.2,z+(b>z?5.17:-5.17),.106,.91*fade(z,352,388));
- if(x>207&&z>389&&(close(end,yard)||close(end,bookshop)||close(end,crossing))){
-  return glance(215.2,z+(b>z?4.81:-4.81),.135,.83*fade(z,388,407,3.4))
+ if(x>207&&z>389){
+  // Follow the signs, then hold the final red fascia in view instead of
+  // ending face to face with the workshop vent. Reverse walks look north.
+  if(close(end,yard))return glance(stalls.l-1.706,Math.min(z+5.14,400.54),.174,Math.min(1,(z-388)/5));
+  if(close(end,bookshop)||close(end,crossing))return glance(215.2,z-4.81,.135,.83*fade(z,388,407,3.4))
  }
  if(z>385&&z<395){
   if(x>186&&x<206&&a<x)return glance(porch.x,residence.n,.235,.98*fade(x,186,206,6));

@@ -11,7 +11,7 @@ import {altitude} from '../grade/relief.mjs';
 import {firstHallPlan,firstDoor,firstForecourt,firstGaze,firstViews} from '../grade/firstHallPlan.mjs';
 import {secondHallPlan,secondDoor,secondForecourt,secondGaze,secondViews,secondCourse} from '../grade/secondHallPlan.mjs';
 import {facultyCourse,facultyGaze,facultyForecourts,facultyTargets,facultyViews,foodPorch,foodX,hallPorch,hallX,landingTop,linkX,monument,tractor} from '../grade/facultyPlan.mjs';
-import {marketViews,marketTargets,marketCourse,marketGaze,marketForecourts,stalls,workshop,service,residence,
+import {marketViews,marketTargets,marketCourse,marketGaze,marketForecourts,shopfrontTitle,stalls,workshop,service,residence,
  waterHall,waterWing,waterAxis,porch,sideDoor,curb} from '../grade/marketPlan.mjs';
 import {weepingPagoda} from '../grade/treeForms.mjs';
 import {SX,SZ} from '../grade/survey.mjs';
@@ -336,6 +336,41 @@ test('the market walk follows both bends and returns along the same street',()=>
  }
  assert.equal(marketCourse(nav,[165,290],entrance('商业街')),undefined);
  assert.equal(marketCourse({route:()=>[]},[marketViews[0][2][0],marketViews[0][2][2]],marketTargets[0]),undefined)
+});
+
+test('market walks end with shop signs, entrances and steps in view',()=>{
+ const framing=(label,u,h,v,w)=>{
+  const i=marketViews.findIndex(t=>t[0]===label);
+  const [x,z]=marketTargets[i],[a,,b,,,,fov]=marketViews[i][2];
+  assert.deepEqual(nav.spawn(x,z),[x,z],label);
+  const path=marketCourse(nav,[a,b],[x,z]);
+  // Sample just before the walker brakes at the final waypoint.
+  const [s,t]=path.at(-2)??[a,b],d=Math.hypot(x-s,z-t);
+  const p=[x+(s-x)*.05/d,z+(t-z)*.05/d];
+  const [yaw,pitch]=marketGaze([path.at(-1)],p);
+  const range=Math.hypot(u-p[0],v-p[1]);
+  const delta=yaw-Math.atan2(u-p[0],p[1]-v);
+  // Keep both ends of the sign inside the narrow walking view, plus
+  // a little space for the pan to settle. Check height in landscape.
+  const aspect=390/844,portrait=(fov+18*(1.49-aspect))*Math.PI/360;
+  const width=Math.atan(aspect*Math.tan(portrait)),half=28*Math.PI/180;
+  assert(range>5.6,label+' too close');
+  assert(Math.abs(Math.atan2(Math.sin(delta),Math.cos(delta)))+Math.atan2(w/2,range)<width*.96,label+' off centre');
+  assert(pitch+half>Math.atan2(h+.47-1.67,range)&&pitch-half<Math.atan2(-1.67,range),label+' cropped')
+ };
+ for(const name of ['从五四楼前看街口','书店与街尾小巷'])framing(name,stalls.l-1.706,3.664,400.54,3.876);
+ for(const name of ['球场转角往88号楼','88号楼蓝色竖牌','雪松旁的院门'])framing(name,waterHall.l-2.601,3.966,waterAxis,7.914);
+ for(const name of ['留学生公寓楼前','留学生公寓正门','生活区上空'])framing(name,porch.x,4.586,residence.n-2.227,5.615);
+ framing('公主楼东入口',sideDoor.x-3.17,4.393,sideDoor.z,6.44);
+ for(const [name,view] of [['88号楼','球场转角往88号楼'],['留学生公寓','留学生公寓楼前'],['公主楼东侧','公主楼东入口']]){
+  const stop=marketTargets[marketViews.findIndex(t=>t[0]===view)];
+  walk(stop,entrance(name))
+ }
+});
+
+test('the shopfront keeps its name up to the fruit shop turn and the last bay',()=>{
+ for(const z of [346,367,389,396,403.6])assert.equal(shopfrontTitle(210,z),'商业街');
+ for(const [x,z] of [[201,390],[209,341],[205,401],[208,409]])assert.equal(shopfrontTitle(x,z),undefined)
 });
 
 test('from the court seats the camera turns north and fits the full blue sign',()=>{
