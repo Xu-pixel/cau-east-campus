@@ -15,6 +15,7 @@ export const stalls={l:215.22,n:344.1,r:221.65,s:407.16};
 export const workshop={l:206.286,n:410.645,r:221.614,s:416.411};
 export const porch={x:(residence.l+residence.r)/2,z:residence.n-2.76,half:3.27,rise:.139,run:.347,count:3};
 export const sideDoor={x:SX(151)+3.58,z:SZ(366)+14.93,half:2.69,rise:.14,run:.33,count:5};
+export const callColumn={x:157.848,z:349.863};
 export const curb=.038;
 export const stairLevel=(p,d)=>curb+p.rise*Math.min(p.count,Math.floor(d/p.run)+1);
 export function marketHeight(x,z){
@@ -31,7 +32,7 @@ const stationery=[210.18,358.86],lane=[211.86,370.6],fruit=[209.67,381.53];
 const westward=[207.9,390.17],dorm=[porch.x+1.31,386.74],door=[porch.x,residence.n-.83];
 const podium=[163.18,sideDoor.z-4.42],steps=[sideDoor.x-2.57,sideDoor.z];
 const turn=[157.61,382.13],plaza=[115.16,364.74],bell=[107.77,360.56];
-const crossing=[168.542,354.264];
+const crossing=[168.542,354.264],seating=[151.845,353.618];
 const bookshop=[209.419,391.561],yard=[210.03,406.77];
 const gable=[159.18,354.638],number=[164.36,339.135],court=[172.21,322.13],hallDoor=[186.93,waterAxis];
 export const marketPins=[
@@ -64,7 +65,8 @@ export const marketViews=[
  ['雪松旁的院门',null,[...eye(court),188.72,4.99,waterAxis,64]],
  ['校钟往商业街',null,[...eye(bell),158.88,3.847,354.51,63]],
  ['书店与街尾小巷',null,[...eye(bookshop),215.08,2.54,398.73,67]],
- ['从五四楼前看街口',null,[...eye(crossing),214.9,2.945,354.98,59]]
+ ['从五四楼前看街口',null,[...eye(crossing),214.9,2.945,354.98,59]],
+ ['球场转角往88号楼',null,[...eye(seating),161.21,2.273,351.11,63]]
 ];
 const fromCollege=[[180,251.11],[168.28,252.33],[165.31,257.64],[165.31,281.28],[165.31,310.82],[165.31,345.21],[165.48,351.62],[167.47,354.21],[187.94,354.54],corner];
 const shops=[front,[208.42,355.2],stationery,[211.48,362.47],lane,fruit,[210.32,386.45],westward];
@@ -73,6 +75,7 @@ const toBell=[[148.67,380.35],[139.54,376.621],[137.79,371.84],[130.23,368.61],[
 const toDoor=[[195.4,391.22],[porch.x,393.83],door];
 const pastGable=[gable,[166.423,354.42],[187.94,354.54],corner,front];
 const courtEntry=[court,[177.32,waterAxis],hallDoor];
+const toCourt=[number,[165.31,332.34],[166.06,324.82],...courtEntry];
 const endLane=[bookshop,[210.767,395.82],[210.021,401.966],yard];
 const paths=[
  [corner,...shops,...toSquare,...toBell],
@@ -80,9 +83,10 @@ const paths=[
  shops.slice(0,3),shops.slice(2,5),[lane,fruit],shops.slice(5),
  [westward,...toDoor],[dorm,...toDoor.slice(1)],[podium,[sideDoor.x+.83,sideDoor.z],steps],
  [turn,...toBell],[plaza,bell],[...shops,...toDoor],
- pastGable,[number,[165.31,332.34],[166.06,324.82],...courtEntry],courtEntry,
+ pastGable,toCourt,courtEntry,
  [bell,[116.37,358.19],[124.67,354.51],...pastGable],
- endLane,[crossing,[187.94,354.54],corner,...shops.slice(0,6),...endLane]
+ endLane,[crossing,[187.94,354.54],corner,...shops.slice(0,6),...endLane],
+ [seating,[158.34,353.75],[162.46,353.19],[164.279,351.47],[164.74,347.11],...toCourt]
 ];
 export const marketTargets=paths.map(path=>path.at(-1));
 const close=(a,b,r=.12)=>Math.hypot(a[0]-b[0],a[1]-b[1])<r;
@@ -122,7 +126,17 @@ export function marketGaze(path,p){
   return [yaw+Math.atan2(Math.sin(delta),Math.cos(delta))*m,.058+(h-.058)*m]
  };
  const fade=(v,l,r,d=4)=>Math.max(0,Math.min(1,(v-l)/d,(r-v)/d));
- if(close(end,hallDoor)&&z<326.12)return glance(waterHall.l,waterAxis,.16);
+ if(close(end,hallDoor)){
+  if(x<callColumn.x&&z>351)return glance(callColumn.x,callColumn.z,.05,.47*fade(x,145,callColumn.x,4.5));
+  if(z<330)return glance(waterHall.l,waterAxis,.16,Math.min(1,(330-z)/5));
+  if(z<348&&x<169&&b<z){
+   const face=waterWing.n+1.62,d=Math.hypot(waterWing.l-x,face-z);
+   return glance(waterWing.l,face,Math.atan2(7.74,d),.94*fade(z,330,348,5.7))
+  }
+  // The court walk turns left here. The shop route glances right at
+  // building 54, which would make this approach turn twice.
+  return [yaw,.058]
+ }
  if(close(end,door)&&x<192&&z>386)return glance(porch.x,residence.n,.255);
  if(close(end,steps))return glance(152.7,sideDoor.z,.206);
  if(close(end,bell)&&x<133&&z<380&&z>354)return glance(107.77,368.7,.115,fade(x,101,133,5));

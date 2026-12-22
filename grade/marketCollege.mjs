@@ -85,16 +85,20 @@ function trainingWing(s,api){
  box(0xbab1a0,K.stone,x,15.634,z,w+.52,.305,d+.41);
  box(0x86786a,K.zinc,x,15.932,z,w-.281,.095,d-.236);
  box(0x775044,K.brick,x,-.132,z,w+.094,.673,d+.126);
+ // The gable is a lighter ochre than the long brick elevation. Double
+ // courses continue across the blue letters above the stair windows.
+ west.pane(0x99725d,K.brick,z,.541,.021,d,15.09);
  for(let j=0;j<5;j++){
   const y=j*3.119;
   for(const h of [.803,2.683]){
-   west.pane(trim,K.metal,z,y+h,.083,d,.067);
+   west.pane(trim,K.metal,z,y+h,.083,d,.066);
+   if(h<1)west.pane(trim,K.metal,z,y+h+.251,.083,d,.071);
    east.pane(trim,K.metal,z,y+h,.078,d,.067);
    south.pane(trim,K.metal,x,y+h,.077,w,.057)
   }
-  west.pane(0xe0d4bf,K.stone,n+3.532,y+1.545,.125,.699,.903);
-  west.pane(0x313738,j===2?K.lit:K.window,n+3.532,y+1.548,.156,.581,.693);
-  if(!j)for(let k=0;k<3;k++)west.pane(0x9f9685,K.metal,n+3.532,y+1.726+.16*k,.17,.573,.025);
+  west.pane(0xe0d4bf,K.stone,n+2.947,y+1.545,.125,.699,.903);
+  west.pane(0x313738,j===2?K.lit:K.window,n+2.947,y+1.548,.156,.581,.693);
+  if(!j)for(let k=0;k<3;k++)west.pane(0x9f9685,K.metal,n+2.947,y+1.726+.16*k,.17,.573,.025);
   for(const u of [z-1.996,z+1.883])east.window(u,y+.973,1.646,1.603,2,j,.072);
   for(let i=0;i<8;i++){
    const a=l+1.879+(w-3.79)*i/7;
@@ -108,13 +112,14 @@ function trainingWing(s,api){
  }
  const blue='#233866',u=n+1.62;
  for(const [i,t] of [...'水利与智能工程学院'].entries())
-  west.label(t,u,13.93-i*1.102,.182,.964,1.197,blue,'serif');
- s.sign('College of Water Resources and Intelligence Engineering',l-.18,9.538,u-.771,9.463,.351,'westDown',blue);
- west.slab(0xe9dfc9,K.panel,u,3.221,.122,1.62,.741,.084);
- west.pane(0x243449,K.frame,u-.311,3.249,.181,.998,.68);
- west.label('清华东路',u-.311,3.771,.197,.873,.299,'#f5f2d7');
- west.label('17号院',u-.311,3.43,.197,.733,.299,'#f5f2d7');
- west.label('88',u+.496,3.614,.193,.511,.635,'#262625');
+  west.label(t,u,14.46-i*.899,.182,.834,1.022,blue,'serif');
+ s.sign('College of Water Resources and Intelligence Engineering',l-.18,10.864,u-.743,7.963,.326,'westDown',blue);
+ // The address plate aligns with the second stair window.
+ west.slab(0xe9dfc9,K.panel,u,4.762,.122,1.516,.741,.084);
+ west.pane(0x243449,K.frame,u-.292,4.79,.181,.888,.68);
+ west.label('清华东路',u-.292,5.301,.197,.805,.299,'#f5f2d7');
+ west.label('17号院',u-.292,4.967,.197,.705,.299,'#f5f2d7');
+ west.label('88',u+.446,5.139,.193,.491,.635,'#4f2626');
  west.slab(0x4e5152,K.frame,b-.231,3.88,.193,.291,.115,.484);
  s.post(0xc7c4ac,K.metal,l-.404,3.737,b-.221,.131,.213,8);
  for(const t of [l+.68,r-.382])south.slab(0x856e5b,K.metal,t,.139,.188,.096,15.564,.116);

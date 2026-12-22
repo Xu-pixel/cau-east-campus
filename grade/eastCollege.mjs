@@ -97,7 +97,7 @@ function residentialWalk(s,api){
  flat(0xaba499,K.pave,165.334,.031,346.364,6.478,4.968);
  for(let i=-3;i<=3;i++)flat(0x837f73,K.plain,165.31,.039,346.37+i*.63,6.43,.032);
  for(const [x,z,w] of [[159.17,346.32,2.31],[162.22,346.19,2.07],[168.59,346.26,2.06],[171.81,346.27,2.55],[175.79,346.31,2.41]])planter(s,api,x,z,w);
- for(let i=0;i<10;i++)flat(0xe0dccc,K.plain,165.32,-.098,351.89+i*.603,6.43,.26);
+ // The crossing beyond the help column is unpainted in the winter walk.
  for(const z of [312.83,340.72])cover(s,165.446,z);
  for(const z of [310.64,322.41,337.34])drain(s,162.628,z);
  // A line of old plane trees on both sides of the walk. Keep the gates

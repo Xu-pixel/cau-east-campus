@@ -1,6 +1,6 @@
 import {junction} from './marketCollege.mjs';
 import {siteTools} from './siteTools.mjs';
-import {service,residence,stalls,workshop,curb} from './marketPlan.mjs';
+import {service,residence,stalls,workshop,curb,callColumn} from './marketPlan.mjs';
 import {shops} from './marketShops.mjs';
 import {studentHouse,podium} from './marketHousing.mjs';
 import {verge,lampPost,cover,drain,hedge} from './eastStreet.mjs';
@@ -12,6 +12,7 @@ export function market(api,layout){
  shops(s,api);
  studentHouse(s);
  podium(s);
+ callPoint(s);
  furniture(s,api)
 }
 
@@ -103,6 +104,30 @@ function stands(s,x,z,count,alongX=true){
   }
  }
  block(x,z,alongX?len:.492,alongX?.492:len,.169)
+}
+
+// The help column stands at the end of the yellow seats, north of the
+// lane. Keep it on the edge of the tree bed, outside the through path.
+function callPoint(s){
+ const {K,box,block,group,sign,glow}=s;
+ const {x,z}=callColumn,blue=0x203459,white=0xe6e3d6;
+ group('球场转角 · 蓝白求助柱');
+ box(0x41474a,K.metal,x,.045,z,.51,.102,.521);
+ box(blue,K.panel,x,.147,z,.344,2.59,.391);
+ box(white,K.panel,x,1.219,z,.355,1.171,.406);
+ box(blue,K.metal,x,1.287,z,.361,.047,.413);
+ box(0x1b232d,K.metal,x,2.714,z,.388,.058,.45);
+ // Small inset lamp under the cap and a recessed call panel on the side.
+ box(0x171921,K.frame,x-.18,2.457,z,.019,.176,.271);
+ box(0xff8466,K.glow,x-.197,2.491,z,.026,.106,.113);
+ box(0x444b51,K.metal,x,1.461,z+.214,.218,.636,.03);
+ box(0xb43425,K.plain,x,1.536,z+.238,.121,.128,.024);
+ for(let j=0;j<4;j++)box(0x222a2b,K.frame,x,1.833+.046*j,z+.233,.149,.014,.015);
+ for(const [i,t] of [...'紧急求助'].entries())sign(t,x-.193,2.242-.205*i,z,.17,.217,'w','#172848');
+ sign('SOS',x-.193,1.438,z,.241,.154,'w','#172848');
+ for(const [i,t] of [...'报警点'].entries())sign(t,x-.19,1.056-.217*i,z,.186,.234,'w','#fbf6e4');
+ block(x,z,.51,.521,.15);
+ glow(x-.496,z+.247,2.07,2.15,.207)
 }
 
 function furniture(s,api){

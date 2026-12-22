@@ -1195,6 +1195,14 @@ void main(){
   if(k==21&&abs(delta.z)<8.&&p.y<4.75)emit=vec3(.62,.849,1.)*.85;
   if(k==95)emit=lin*vec3(.774,.945,1.)*.58;
  }
+  // West gable of 88 is south of the street-light atlas. Light the
+  // masonry behind the blue vertical lettering, not the lettering itself.
+  if(evening&&!clay&&abs(p.x-173.018)<.123&&p.z>331.7&&p.z<340.62&&ng.x<-.75&&(k==6||k==10||k==1||k==67)){
+   float u=(p.z-333.94)*.207;
+   float v=(p.y-6.59)*.118;
+   float wash=.512/(1.+.473*u*u+.786*v*v);
+   c+=lin*vec3(1.,.94,.82)*wash;
+  }
   // ICB north lobby. The glazed drum is continuous over two levels.
   // Replace random office lights here with a single recessed space: one
   // projected back wall, a luminous ceiling and chairs inside the doors.

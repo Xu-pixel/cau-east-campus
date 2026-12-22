@@ -26,7 +26,7 @@ const nav=navigation(data);
 const entrance=name=>data.layout.pins.find(([label])=>label===name).slice(3,5);
 
 test('local landmark meshes have valid vertices and nonzero triangles',()=>{
- for(const token of ['主楼前石雕','主楼北门','一教塔楼','一教柱廊','二教西楼','二教门廊','两教之间的宣传栏','馆前体育群雕','国际学院','南站','操场东','圆弧门厅','三教西庭','东区报告厅南门','履带拖拉机','五四楼','88号楼','沿街店面','留学生公寓','公主楼东入口','街尾 · 暖灰矮楼']){
+ for(const token of ['主楼前石雕','主楼北门','一教塔楼','一教柱廊','二教西楼','二教门廊','两教之间的宣传栏','馆前体育群雕','国际学院','南站','操场东','圆弧门厅','三教西庭','东区报告厅南门','履带拖拉机','五四楼','88号楼','蓝白求助柱','沿街店面','留学生公寓','公主楼东入口','街尾 · 暖灰矮楼']){
   assert([...meshes.keys()].some(key=>key.includes(token)),token)
  }
  for(const [name,{position:p,normal,color,index}] of meshes){
@@ -338,12 +338,35 @@ test('the market walk follows both bends and returns along the same street',()=>
  assert.equal(marketCourse({route:()=>[]},[marketViews[0][2][0],marketViews[0][2][2]],marketTargets[0]),undefined)
 });
 
+test('from the court seats the camera turns north and fits the full blue sign',()=>{
+ const id=marketViews.findIndex(v=>v[0]==='球场转角往88号楼');
+ const [x,,z]=marketViews[id][2];
+ const path=marketCourse(nav,[x,z],marketTargets[id]);
+ const look=(u,v)=>{
+  const i=path.findIndex(([a,b])=>Math.hypot(a-u,b-v)<.05);
+  assert(i>=0,'missing approach waypoint');
+  return marketGaze(path.slice(i+1),path[i])
+ };
+ const [yaw]=look(158.34,353.75);
+ assert(Math.cos(yaw)>.05,'do not pan south before the left turn');
+ const [pan,pitch]=look(164.36,339.135);
+ const dx=waterWing.l-164.36,dz=339.135-waterWing.n-1.62;
+ assert(Math.abs(pan-Math.atan2(dx,dz))<.16);
+ const range=Math.hypot(dx,dz),half=28*Math.PI/180;
+ assert(pitch+half>Math.atan2(14.97-1.67,range));
+ assert(pitch-half<Math.atan2(4.76-1.67,range))
+});
+
 test('the street stays outside the shops, the dormitory and both wings of 88',()=>{
  for(const {l,r,n,s} of [stalls,workshop,service,residence,waterHall,waterWing]){
   assert(!nav.open((l+r)/2,(n+s)/2));
   assert(data.layout.buildings.some(([a,b,c,d])=>Math.hypot(a-l,b-n,c-r,d-s)<.002))
  }
  assert(nav.open(179.1,waterAxis),'west court');
+ assert(!nav.open(157.848,349.863),'help column');
+ assert(data.signs.some(t=>t.text==='SOS'&&t.dir==='w'&&Math.abs(t.z-349.863)<.01));
+ walk([155.52,350.464],[159.02,350.464],true); // tactile paving
+ walk([151.8,352.69],[163.13,352.69],true);
  for(const [x,z] of [[porch.x,porch.z+1.74],[sideDoor.x-2.13,sideDoor.z]]){
   const rise=x>170?porch:sideDoor;
   assert(Math.abs(nav.height(x,z)-altitude(x,z)-curb-rise.rise*rise.count)<.002)
