@@ -51,5 +51,5 @@ startLoader()
 if (url.searchParams.get('preview') === 'loader') {
   previewLoader()
 } else launch().catch(error => {
-  fail(error, navigator.onLine ? '校园资源加载失败，请重新加载。' : '网络已断开，请恢复连接后重试。')
+  fail(error, '校园资源加载失败，请重新加载。')
 })

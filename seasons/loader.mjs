@@ -102,8 +102,10 @@ export function fail(error,message){
   loader.classList.remove('leaving');
   loader.style.opacity=1;
   loader.hidden=false;
-  document.getElementById('status').textContent=message||error.message||'请开启浏览器图形加速后重试。';
-  school.hidden=true;
+  icon.hidden=bar.hidden=true;
+  document.getElementById('status').textContent=navigator.onLine
+    ? message||error.message||'请开启浏览器图形加速后重试。'
+    : '网络已断开，请恢复连接后重试。';
   document.getElementById('retry').hidden=false;
   const fallback=document.getElementById('fallback');
   if(fallback)fallback.hidden=false;

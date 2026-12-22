@@ -1,5 +1,3 @@
-import {generateCampus} from './geometry-builder.mjs';
-
 // Transfer each attribute once, even when multiple cells share it. Bound
 // each message so the page can attach the previous batch while we build.
 self.onmessage=async({data})=>{
@@ -27,6 +25,9 @@ self.onmessage=async({data})=>{
   self.postMessage({progress})
  }
  try{
+  // Blob builds await mesh downloads during module evaluation. Register the
+  // handler first or the initial message can arrive while imports are pending.
+  const {generateCampus}=await import('./geometry-builder.mjs');
   const result=await generateCampus(data,emit,advance);
   flush();
   const {planting,shoots}=result;

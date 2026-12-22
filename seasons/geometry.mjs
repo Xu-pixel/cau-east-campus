@@ -2,13 +2,18 @@ import {surfaceLookup} from '../grade/surfaceIndex.mjs';
 import {yieldToBrowser} from './yield.mjs';
 
 function run(worker,options,attach,advance){
+ let startup;
  return new Promise((resolve,reject)=>{
+  // Allow the 35 s mesh download deadline plus worker startup. Only guard
+  // the first response, never interrupt a large scene that's streaming.
+  startup=setTimeout(()=>reject(Error('校园建模线程启动超时')),45000);
   worker.onerror=event=>{
    event.preventDefault();
    reject(Error(event.message||'校园建模线程未能启动'))
   };
   worker.onmessageerror=()=>reject(Error('无法读取校园几何数据'));
   worker.onmessage=({data})=>{
+   clearTimeout(startup);
    try{
     if(data.error)reject(Error(data.error));
     else if(data.progress)advance(...data.progress);
@@ -19,7 +24,7 @@ function run(worker,options,attach,advance){
   };
   // Keep the bark preview's buffer on the page for its GPU upload.
   worker.postMessage(options)
- })
+ }).finally(()=>clearTimeout(startup))
 }
 
 export async function loadCampus(options,attach,advance=()=>{}){
