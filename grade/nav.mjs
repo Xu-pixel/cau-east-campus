@@ -1,5 +1,6 @@
 import {entranceRamp,rampLevel} from './hallPlan.mjs';
 import {courtLevel} from './streetProfile.mjs';
+import {facultyHeight} from './facultyPlan.mjs';
 import {secondLevel} from './secondHallPlan.mjs';
 import {courtLevelAt,galleryStep,galleryRoute,galleryLevel} from './northGardenPlan.mjs';
 import {icbHeight} from './icbAccess.mjs';
@@ -161,6 +162,8 @@ export function navigation(data){
  function height(x,z){
   const level=altitude(x,z),stepHeight=courtLevel(x,z);
   if(stepHeight!==undefined)return level+stepHeight;
+  const school=facultyHeight(x,z);
+  if(school!==undefined)return level+school;
   const court=courtLevelAt(x,z);
   if(court!==undefined)return level+court;
   const porch=secondLevel(x,z);

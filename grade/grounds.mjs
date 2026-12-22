@@ -6,6 +6,7 @@ import {plan3} from './residence.mjs';
 import {teaching} from './teaching.mjs';
 import {firstHallPlan,firstDoor} from './firstHallPlan.mjs';
 import {secondHallPlan as second,secondDoor} from './secondHallPlan.mjs';
+import {facultyPins} from './facultyPlan.mjs';
 export function grounds(api){
  const {group,face,flat,box,block,post,sign,tree,K,R}=api;
  const {city,stone,frame,plain,metal,grass,pave,road,glass,hedge}=K;
@@ -251,6 +252,7 @@ export function grounds(api){
   ['兴农园',-98,348,-111,332,2],['智农园',82,345,78,345,2],['一亩四园',-159,218,-139,218,2],['学源',-75,152,-76,156,2],
   ['月迹',DX(-109),DZ(270),DX(-108.64),DZ(280.85),2],['谷仓',DX(-109),DZ(229),DX(-103.47),DZ(246.12),2],['求真',-263,237,-263,236,2],['百年校钟',103,345,103,339,2]
  ])pin(...p);
+ for(const [name,[x,z],[u,v]] of facultyPins)pin(name,DX(x),DZ(z),DX(u),DZ(v),2);
  group('25 校园/校道、步道与滨河绿带',false);
  function strip(points,w,c,k,y,rounded=true){
   // Extrude in final site metres. Mesh output passes through the same grid as

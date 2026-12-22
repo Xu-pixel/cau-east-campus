@@ -1,4 +1,5 @@
-import {SX,ZAt} from './survey.mjs';
+import {SX,ZAt,DX} from './survey.mjs';
+import {northWingWest} from './facultyPlan.mjs';
 import * as T from 'three';
 
 // The source positions are in world space. Split only the index stream.
@@ -62,7 +63,7 @@ export function campusMeshes(scene,material){
 // the box when every ray goes through the same wall, never a doorway.
 const cores=[
  [-24,48,-130,-50,34.7],[-125.1,-66.15,-34.04,-13.95,26.8],
- [-111.6,-67.63,-111.03,-90.8,26.8],[-97.76,-79.83,-90.49,-34.29,27.3],
+ [DX(northWingWest)+.3,-67.63,-111.03,-90.8,26.8],[-97.76,-79.83,-90.49,-34.29,27.3],
  [-200.5,-92.3,16.88,28.6,22.21],
  [-82,-62.18,10.3,22.9,12.68],
  [-139.6,-119.1,28.95,48.77,11.31],

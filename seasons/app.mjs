@@ -105,6 +105,7 @@ stations.push(
 import {photoViews} from '../grade/photoViews.mjs';
 import {firstDoor,firstForecourt,firstGaze,firstViews} from '../grade/firstHallPlan.mjs';
 import {secondDoor,secondForecourt,secondGaze,secondViews,secondCourse} from '../grade/secondHallPlan.mjs';
+import {facultyViews,facultyTargets,facultyCourse,facultyGaze,facultyForecourts} from '../grade/facultyPlan.mjs';
 import {gardenViews,gardenPose,gardenTargets,gardenGaze,gardenCourse,galleryPick,drawGarden} from '../grade/northGardenPlan.mjs';
 const atGym=i=>i===4||i===10||(i>=47&&i<=50);
 // South walk-ups use final site metres, after the legacy survey pass.
@@ -147,6 +148,9 @@ const secondStart=stations.length;
 stations.push(...secondViews);
 const gardenStart=stations.length;
 stations.push(...gardenViews);
+const facultyStart=stations.length;
+stations.push(...facultyViews);
+const atFaculty=i=>i>=facultyStart&&i<facultyStart+facultyViews.length;
 const atGarden=i=>i>=gardenStart&&i<gardenStart+gardenViews.length;
 const atSecond=i=>i>=secondStart&&i<secondStart+secondViews.length;
 const northTrail=[[-112.1,-330.42],...[[ -118.2,-357.8],[-126.3,-382.2],[-155.8,-438],[-173.5,-482.8],[-193.1,-530.9]].map(metric)];
@@ -154,6 +158,7 @@ const stroll=new Map([
  ...firstViews.map((_,i)=>[firstStart+i,firstDoor]),
  ...secondViews.map((_,i)=>[secondStart+i,secondDoor]),
  ...gardenTargets.map((goal,i)=>[gardenStart+i,goal]),
+ ...facultyTargets.map((goal,i)=>[facultyStart+i,goal]),
  ...eastTargets.map((goal,i)=>[eastStart+i,goal]),
  ...westViews.map((_,i)=>[westStart+i,i===westViews.length-1||i===8?westTrail[0]:westTrail.at(-1)]),
  [70,[-54.95,411.1]],
@@ -196,6 +201,7 @@ const starts=new Map([
  ['yijiao',[firstStart,3,886,0,3]],
  ['erjiao',[secondStart,3,886,0,3]],
  ['garden',[gardenStart,0,593,0,0]],
+ ['food',[facultyStart,1,595,0,0]],
  ['snow',  [69,3,1077,3,6]],
  ['wind',  [66,2,505,0,4]],
  ['light', [0,2,383,0,4]],
@@ -463,6 +469,7 @@ async function start(webgl,starter){
   ['教学区等', [41,42,43,44,45,47,6,25,34,79,80,35,36,37,38,39,15]],
   ['一教与二教',[...firstViews.map((_,i)=>firstStart+i+1),...secondViews.map((_,i)=>secondStart+i+1)]],
   ['一教北花园',gardenViews.map((_,i)=>gardenStart+i+1)],
+  ['食品学院、三教与工院',facultyViews.map((_,i)=>facultyStart+i+1)],
   ['南区', [71,72,73,74,75,76,77,78,81,82,83,84,85]],
   ['西门沿线',westViews.map((_,i)=>westStart+i+1)],
   ['东南沿线',eastViews.map((_,i)=>eastStart+i+1)],
@@ -723,6 +730,7 @@ async function start(webgl,starter){
   if(atSecond(place))result=secondCourse(nav,p,[x,z]);
   const goal=deck?Object.assign([x,z],{deck}):[x,z];
   if(atGarden(place))result=gardenCourse(nav,p,goal);
+  if(atFaculty(place))result=facultyCourse(nav,p,goal);
   result??=nav.route(p,goal);
   while(result.length&&hypot(result[0][0]-p[0],result[0][1]-p[1])<.045)result.shift();
   if(!result.length){hint(hypot(x-p[0],z-p[1])<.45?'已到达':'这里无法到达，请选择附近的步道',2100);return}
@@ -793,7 +801,7 @@ async function start(webgl,starter){
    FOV=32.6+t*7.96;
    orbit(0,0)
   }
-  else if(atGarden(place)){distance=clamp(distance*Math.exp(v),32,172);orbit(0,0)}
+  else if(atGarden(place)||atFaculty(place)){distance=clamp(distance*Math.exp(v),32,atGarden(place)?172:355);orbit(0,0)}
   else if(place>=60){distance=clamp(distance*Math.exp(v),13.5,58);orbit(0,0)}
   else distance=clamp(distance*Math.exp(v),place===7?3.6:place===6?18:51,place===7?8.9:place===1?172:154);
   if(place===7&&!walk)orbit(0,0);
@@ -972,6 +980,7 @@ async function start(webgl,starter){
     else{
      const look=place>=eastStart&&place<photoStart?eastGaze(path,p):
       atGarden(place)?gardenGaze(path,p):
+      atFaculty(place)?facultyGaze(path,p):
       atSecond(place)?secondGaze(path,p):
       place>=firstStart&&place<firstStart+firstViews.length?firstGaze(path,p):null;
      const theta=(look?.[0]??atan2(dx,-dz))-yaw;
@@ -1028,7 +1037,7 @@ async function start(webgl,starter){
    cam.position.set(target.x-d*sin(yaw),target.y-distance*sin(pitch),target.z+d*cos(yaw));
    // Keep an orbit clear of nearby roofs.
    let x=cam.position.x,z=cam.position.z;
-   if(atGarden(place))cam.position.y=max(cam.position.y,26.5);
+   if(atGarden(place)||atFaculty(place))cam.position.y=max(cam.position.y,atGarden(place)?26.5:38);
    if(x>-34&&x<57&&z<-38&&z>-145)cam.position.y=max(cam.position.y,41);
    if(x>=73&&x<=172&&z<44&&z>-49){
     const rim=(v,a,b)=>clamp((v-a)/(b-a),0,1);
@@ -1082,11 +1091,12 @@ async function start(webgl,starter){
   ['第二教学楼',secondForecourt],
   ['月迹',[-97.8,290.35,.327]],['谷仓',[-103.47,246.12,.094]],
   ['主楼',[-214.69,397.78,.268]],
-  ['西门',[-480.98,122.1,.108]],['理学院',[-388.46,121.72,.179]],['食品学院',[-140.21,120.25,.141]],
+  ['西门',[-480.98,122.1,.108]],['理学院',[-388.46,121.72,.179]],
+  ...facultyForecourts,
   ['东南门',[-54.99,444.1,.057]],['一号公寓',[83.36,360.41,.292]],['百年校钟',[107.77,360.56,.055]],
   ['国际学院',[189.47,244.29,.292]],['体育馆南公交站',[-37.63,246.08,.041]],['图书馆',[0,1,.29]],['体育馆',[-37,185,.17]],['第三教学楼',[-135.89,-2.43,.21]],
   ['工学院',[-54,-64,.24]],['三号公寓',[73,5.5,.28]],
-  ['信电学院',[-155.9,-145.48,.246]],['曾宪梓报告厅',[-138.7,-82.2,.31]],
+  ['信电学院',[-155.9,-145.48,.246]],['曾宪梓报告厅',[-138.7,-71.1,.274]],
   ['水利实验室',[-84.59,-148.27,.121]]
  ]);
  function resizeMap(){

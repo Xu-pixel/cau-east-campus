@@ -10,6 +10,7 @@ import {icb,landingHeight} from '../grade/icbAccess.mjs';
 import {altitude} from '../grade/relief.mjs';
 import {firstHallPlan,firstDoor,firstForecourt,firstGaze,firstViews} from '../grade/firstHallPlan.mjs';
 import {secondHallPlan,secondDoor,secondForecourt,secondGaze,secondViews,secondCourse} from '../grade/secondHallPlan.mjs';
+import {facultyCourse,facultyGaze,facultyForecourts,facultyTargets,facultyViews,foodPorch,foodX,hallPorch,hallX,landingTop,linkX,monument,tractor} from '../grade/facultyPlan.mjs';
 import {weepingPagoda} from '../grade/treeForms.mjs';
 import {SX,SZ} from '../grade/survey.mjs';
 import {garden,gardenCourse,gardenPose,gardenViews,gardenTargets,stair,stairEntry,railWidth,ringPoint,galleryLevel,galleryPick} from '../grade/northGardenPlan.mjs';
@@ -17,13 +18,13 @@ import {garden,gardenCourse,gardenPose,gardenViews,gardenTargets,stair,stairEntr
 const meshes=new Map(),plazaBands=[],paving=[];
 const data=build({webLOD:true,filteredJoints:true,plazaBands,emit(part){
  if(part.name.startsWith('29 地形/')&&part.color.some((v,i)=>i%4===3&&v===5))paving.push(part);
- if(/主楼前石雕|主楼北门|一教|二教|馆前|南站|国际学院|操场东/.test(part.name))meshes.set(part.name,part)
+ if(/主楼前石雕|主楼北门|一教|二教|馆前|南站|国际学院|操场东|食品学院|圆弧门厅|食院与三教/.test(part.name))meshes.set(part.name,part)
 }});
 const nav=navigation(data);
 const entrance=name=>data.layout.pins.find(([label])=>label===name).slice(3,5);
 
 test('local landmark meshes have valid vertices and nonzero triangles',()=>{
- for(const token of ['主楼前石雕','主楼北门','一教塔楼','一教柱廊','二教西楼','二教门廊','两教之间的宣传栏','馆前体育群雕','国际学院','南站','操场东']){
+ for(const token of ['主楼前石雕','主楼北门','一教塔楼','一教柱廊','二教西楼','二教门廊','两教之间的宣传栏','馆前体育群雕','国际学院','南站','操场东','圆弧门厅','三教西庭','东区报告厅南门','履带拖拉机']){
   assert([...meshes.keys()].some(key=>key.includes(token)),token)
  }
  for(const [name,{position:p,normal,color,index}] of meshes){
@@ -56,6 +57,42 @@ function walk(a,b,direct=false){
  }
  assert(Math.hypot(p[0]-b[0],p[1]-b[1])<.04,'arrival at '+b)
 }
+
+test('food college, west teaching court and engineering court are connected on foot',()=>{
+ const near=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1])<.04;
+ for(const [i,[name,,[x,,z]]] of facultyViews.entries()){
+  const start=[x,z],goal=facultyTargets[i];
+  assert.deepEqual(nav.spawn(x,z),start,name);
+  const tour=facultyCourse(nav,start,goal);
+  if([0,3,6].includes(i))assert(tour?.length,name+' must follow the walk');
+  if(i===0){
+   const at=q=>tour.findIndex(p=>near(p,q));
+   assert(at(facultyTargets[3])>=0,'walk beneath the west colonnade');
+   assert(at(entrance('履带拖拉机'))>at(facultyTargets[3]),'continue to the engineering courtyard')
+  }
+  const path=tour??nav.route(start,goal);
+  assert(path.length&&near(path.at(-1),goal),name);
+  let p=start;
+  for(const [j,q] of path.entries()){
+   assert(facultyGaze(path.slice(j),p).every(Number.isFinite),name);
+   walk(p,q,true);
+   p=q
+  }
+ }
+ for(const [label,[x,z]] of facultyForecourts)assert.deepEqual(nav.landing(x,z),[x,z],label);
+ for(const place of ['食品学院','第三教学楼','三教西庭','工学院庭院','履带拖拉机','曾宪梓报告厅'])
+  walk(entrance('工学院庭院'),entrance(place));
+ assert(!nav.open(...monument)&&!nav.open(...tractor),'landmarks block the player');
+ assert(!nav.open(foodX-11.27,106.46),'freestanding letters are solid');
+ // The passage opens beside the raised planting strip beyond the north wing.
+ for(const x of [linkX-1,linkX,linkX+1])walk([x,-89],[x,-115],true);
+ for(const x of [linkX-2,linkX-1,linkX])walk([x,-115],[x,-121],true);
+ for(const [u,porch] of [[foodX,foodPorch],[hallX,hallPorch]]){
+  const top=[u,porch.start-porch.count*porch.run-.53];
+  walk([u,porch.start+.5],top,true);
+  assert(Math.abs(nav.height(...top)-altitude(...top)-landingTop(porch))<.002)
+ }
+});
 
 test('BLD-02 first hall approach, covered entry and the two independent school entrances',()=>{
  const {axis:x,north,south,west,east,lane}=firstHallPlan;
