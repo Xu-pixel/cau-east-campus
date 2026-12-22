@@ -16,10 +16,9 @@ export const sway=wgslFn(`fn sway(p:vec3f,k:f32,st:vec2f,wind:vec4f,eye:vec3f)->
  return p+air(p,wind)*compliance*(1.-smoothstep(39.,83.,d))*select(1.,.54,k==65.);
 }\n`+windSource);
 
-export function canopy(){
- const index=shootIndex();
+export function canopy(cells){
+ const index=shootIndex(cells);
  function attach(scene,wind,sunlight,hashSource,leafShadow){
-  index.seal();
   const root=attribute('socket','vec4'),across=attribute('across','vec3'),axis=attribute('shoot','vec3');
   const bark=attribute('dye','vec3');
   const mat=new T.NodeMaterial();
@@ -103,5 +102,5 @@ export function canopy(){
   }
   return {prepare,hide}
  }
- return {collect:index.collect,attach}
+ return {attach}
 }

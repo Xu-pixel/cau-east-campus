@@ -1,3 +1,4 @@
+import {packGrid,surfaceLookup} from './surfaceIndex.mjs';
 import {alignSouthRoad,rampX,rampZ} from './streetProfile.mjs';
 import {SX,ZAt} from './survey.mjs';
 import {altitude,planeGrid,sampleKey} from './relief.mjs';
@@ -29,11 +30,12 @@ function cell(axis,x){let j=0;while(j+2<axis.length&&x>axis[j+1])j++;return j}
 export function installGrade(){
  const extra=[],grid=new Map(),dropped=new Set();
  const key=(i,j)=>i+j*4096;
- let cnt=0;
+ const rows=[];
  function index(a,b,c,kind){
   const x=a[0],z=a[2],dx=b[0]-x,dz=b[2]-z,ux=c[0]-x,uz=c[2]-z;
   const det=dx*uz-dz*ux;if(abs(det)<1e-7)return;
-  const row=[x,z,a[1],uz/det,-ux/det,-dz/det,dx/det,b[1]-a[1],c[1]-a[1],kind];
+  const row=rows.length;
+  rows.push(x,z,a[1],uz/det,-ux/det,-dz/det,dx/det,b[1]-a[1],c[1]-a[1],kind);
   const r=floor(max(x,b[0],c[0])/6),s=floor(max(z,b[2],c[2])/6);
   for(let j=floor(min(z,b[2],c[2])/6);j<=s;j++)
    for(let i=floor(min(x,b[0],c[0])/6);i<=r;i++){
@@ -41,19 +43,7 @@ export function installGrade(){
     if(!grid.has(id))grid.set(id,[]);
     grid.get(id).push(row)
    }
-  cnt++
  }
- function query(x,z,surface){
-  const a=grid.get(key(floor(x/6),floor(z/6)));let y=-Infinity,k=-1;
-  if(a)for(let i=0;i<a.length;i++){
-   const t=a[i],u=x-t[0],v=z-t[1],m=u*t[3]+v*t[4],n=u*t[5]+v*t[6];
-   if(m>=-.000003&&n>=-.000003&&m+n<=1.000003){
-    const q=t[2]+m*t[7]+n*t[8];if(q>y){y=q;k=t[9]}
-   }
-  }
-  return surface?k:y
- }
- const sample=(x,z)=>query(x,z,false),material=(x,z)=>query(x,z,true);
  // Extract only broad, horizontal source panels. Small thresholds, covers and
  // vertical details remain in their own material groups.
  function reserve(name,c,k,a,b,d,e){
@@ -138,7 +128,7 @@ export function installGrade(){
     draw(c,k,p,walk&&k!==8)
    }
   }
-  return {sample,material,triangles:cnt,recut:dropped.size,missing:[...omitted].filter(id=>!dropped.has(id))}
+  return surfaceLookup({...packGrid(grid,rows),triangles:rows.length/10,recut:dropped.size,missing:[...omitted].filter(id=>!dropped.has(id))})
  }
  function lift(b){
   const p=b.position,name=b.name;

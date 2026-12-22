@@ -1,3 +1,4 @@
+import {startLoader,previewLoader,advance,fail} from './loader.mjs'
 import starterURL from './assets/starter.bin'
 import {download} from './download.mjs'
 
@@ -12,8 +13,9 @@ fallback.href = url.href
 if (webgl) fallback.remove()
 
 async function starter(){
-  const bytes = await download(starterURL,'high',35000,(received:number)=>{
-    status.textContent = '正在读取基础材质 · '+(received/1e6).toFixed(1)+' MB'
+  const bytes = await download(starterURL,'high',35000,(received:number,total:number)=>{
+    if(total>0)advance(5+Math.round(15*Math.min(1,received/total)))
+    status.textContent = '正在加载基础材质 · '+(received/1e6).toFixed(1)+' MB'
   })
   const header = new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength)
   if (header.getUint32(0)!==0x43415531) throw Error('首屏包无效')
@@ -25,6 +27,7 @@ async function starter(){
     offset+=size
   }
   if (offset!==bytes.length) throw Error('首屏包不完整')
+  advance(21)
   status.textContent = '正在加载三维引擎'
   return parts
 }
@@ -40,13 +43,13 @@ async function launch() {
     import('./app.mjs'), starter(),
     preloadRenderer()
   ])
-  status.textContent = webgl ? '正在初始化 WebGL' : '正在初始化 WebGPU'
+  advance(26)
+  status.textContent = '正在初始化渲染器'
   app.boot(webgl,preview)
 }
-launch().catch(error => {
-  console.error(error)
-  status.textContent = navigator.onLine ? '校园资源加载失败，请重新加载。' : '网络已断开，请恢复连接后重试。'
-  document.getElementById('progress')!.hidden = true
-  fallback.hidden = false
-  retry.hidden = false
+startLoader()
+if (url.searchParams.get('preview') === 'loader') {
+  previewLoader()
+} else launch().catch(error => {
+  fail(error, navigator.onLine ? '校园资源加载失败，请重新加载。' : '网络已断开，请恢复连接后重试。')
 })
