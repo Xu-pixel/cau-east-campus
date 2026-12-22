@@ -119,17 +119,9 @@ function cooler(s,x,y,z,pair=false){
  if(pair)y-=.589;
  box(0x766b5e,K.metal,x,y-.037,z+.189,.829,.081,.481);
  box(0xd9d3c4,K.metal,x,y,z+.238,.913,h,.421);
- for(let i=0;i<(pair?2:1);i++){
-  const u=x-.073,v=y+.316+i*.604;
-  const point=j=>[u+.239*Math.cos(j*Math.PI/7),v+.239*Math.sin(j*Math.PI/7),z+.457];
-  for(let j=0;j<14;j++)s.quad(0x554f45,K.frame,[u,v,z+.457],point(j),point(j+1));
-  for(let j=-4;j<=4;j++){
-   const h=j*.049;
-   plane(s,0xb4b0a2,K.metal,u,v+h-.01,z+.466,2*Math.sqrt(.058-h*h),.023)
-  }
-  plane(s,0xa9a497,K.metal,u,v-.05,z+.47,.105,.1)
- }
- plane(s,0x9f9c8b,K.metal,x+.305,y+.061,z+.453,.074,h-.127)
+ // The shared fan atlas keeps the grille legible once its bars are subpixel.
+ for(let i=0;i<(pair?2:1);i++)
+  plane(s,0xbab8b0,K.fan,x,y+.022+i*.614,z+.454,.881,.59)
 }
 
 // Staggered headers, one then two, along the narrow projecting brick piers.

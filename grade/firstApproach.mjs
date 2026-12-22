@@ -157,8 +157,13 @@ function sideEntry(s){
  for(let i=0;i<5;i++){
   if(i===1)continue;
   const u=end+pitch*(i+.5);
-  for(let j=-5;j<=5;j++)box(0x41464a,K.metal,outer+.233,.947,u+j*.151,.036,2.164,.025);
-  for(const y of [1.133,2.86])box(ink,K.metal,outer+.239,y,u,.051,.045,1.825);
+  // Flat painted bars avoid specular slivers when viewed almost edge-on.
+  for(let j=-4;j<=4;j++){
+   const x=outer+.213,v=u+j*.186;
+   s.quad(0x656967,K.plain,[x,1.067,v+.021],[x,1.067,v-.021],
+    [x,3.131,v-.021],[x,3.131,v+.021])
+  }
+  for(const y of [1.133,2.86])box(ink,K.metal,outer+.222,y,u,.025,.045,1.825);
   box(0xccc9bf,K.metal,outer+.39,.971,u+.324,.338,.582,.799);
   for(let k=0;k<6;k++)box(0x797a72,K.metal,outer+.567,1.042+k*.081,u+.317,.019,.042,.652);
   for(const y of [5.71,9.52,13.31])box(0x8c8379,K.frame,outer+.207,y,u,.041,.056,1.697)
@@ -226,7 +231,7 @@ function court(s,api){
   }
   block(x,z,.441,.441,.15)
  }
- for(const [dx,z,h,r] of [[-5.93,313.957,15.42,2.34],[6.21,313.944,14.98,2.42],
+ for(const [dx,z,h,r] of [[-7.12,313.957,15.42,2.34],[6.85,313.944,14.98,2.36],
    [-8.39,330.721,15.76,3.35],[5.38,340.271,15.5,3.02],[-37.07,332.16,12.156,3.77]]){
   tree(X+dx,z,h,r,6);pit(s,X+dx,z,.026)
  }
