@@ -48,7 +48,7 @@ if(!process.exitCode){
   }
  }
  await Promise.all([fetchAtlas(),fetchAtlas(),fetchAtlas()]);
- const pack=files.find(([path])=>path.endsWith('/surfaces.bin'))[1];
+ const pack=files.find(([path])=>path===join(root,targets.surfaces))[1];
  for(const [id,src] of unpackScans(pack)){
   const {width,height}=await new Bun.Image(src).metadata();
   if(width!==1024||height!==1024)throw Error('需要 1024² 材质 '+id);
