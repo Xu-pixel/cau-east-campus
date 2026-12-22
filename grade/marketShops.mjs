@@ -45,7 +45,9 @@ export function shops(s,api){
   f.slab(fascia,K.plain,u,3.149,1.556,w-.015,1.036,.182);
   if(i===1)f.slab(c,K.plain,u,3.157,1.648,w-1.73,1.023,.041);
   f.slab(0xb8ad9c,K.metal,u,4.183,1.55,w,.052,.246);
-  f.slab(0x51453b,K.metal,u,3.13,1.56,w,.045,.217);
+  // The supermarket has a second red panel. Project the frame past
+  // its face so the two surfaces never share a depth at the lower edge.
+  f.slab(0x51453b,K.metal,u,3.13,1.594,w,.045,.217);
   const width=Math.min(w-(i===1?2.08:.54),text.length*.969);
   if(text)f.label(text,u,3.664,1.706,width,.771,color,color===ink?'fascia':'carved');
   f.slab(ivory,K.frame,z+.025,2.963,.71,.136,.161,1.704);
@@ -72,7 +74,7 @@ export function shops(s,api){
   for(const y of [.143,2.45,2.936])f.slab(metal,K.metal,door,y,-.012,2*half,.06,.08);
   f.slab(0x615851,K.frame,door,.123,.365,2*half,.016,.641);
   if(i===1||i===3||i===6){
-   for(let j=0;j<3;j++)f.pane(0x736e61,K.metal,door,2.872-.073*j,.086,half*2,.047)
+   for(const h of [2.876,2.909])f.pane(0x736e61,K.metal,door,h,.086,half*2,.021)
   }
   const header=['眼镜','欢迎光临','晨光文具','欢迎光临','手机维修','日用百货','欢迎光临','图书文具','打印复印'][i];
   f.pane(i===0?0x8c837a:i===6?0x6d803b:0x94231e,K.plain,door,2.518,-.057,2*half,.4);
@@ -257,14 +259,15 @@ function goods(s,f,api){
   f.pane(0xf0dfac,K.frame,t,.538,1.144,.272,.152)
  }
  block(l-.756,387.02,.76,2.72,.44);
- // A low book display under the last bay, plus two black metal feet.
- for(const dz of [-.558,.558])box(black,K.metal,l-.693,.127,395.33+dz,.64,.98,.066);
+ // The book stand sits under the window, to the left of the doorway.
+ const shelf=393.93;
+ for(const dz of [-.558,.558])box(black,K.metal,l-.693,.127,shelf+dz,.64,.98,.066);
  for(let j=0;j<4;j++){
   const a=.629-.101*j;
-  f.slab(0xb7a273,K.wood,395.33,.254+.253*j,a,1.26,.051,.87);
-  f.pane(j%2?0x9f7b5f:0x697b89,K.book,395.33,.31+.253*j,a+.386,1.09,.187)
+  f.slab(0xb7a273,K.wood,shelf,.254+.253*j,a,1.26,.051,.87);
+  f.pane(j%2?0x9f7b5f:0x697b89,K.book,shelf,.31+.253*j,a+.386,1.09,.187)
  }
- block(l-.639,395.33,.977,1.255,.44)
+ block(l-.639,shelf,.977,1.255,.44)
 }
 
 function laneEnd(s){
