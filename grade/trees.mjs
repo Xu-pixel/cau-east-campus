@@ -265,19 +265,24 @@ function wood(batch,tone,K,form){
 // A single perennial skeleton, two seasonal sets of terminal sprays. Never
 // duplicate thousands of main limbs to change colours or remove the leaves.
 export function grove(api){
+ for(const _ of groveBatches(api)){}
+}
+export function* groveBatches(api){
  const cells=new Map();
  for(const t of api.plants){
   const form=treeForm(t),id=floor(form.x/44)+'_'+floor(form.z/44);
   if(!cells.has(id))cells.set(id,[]);
   cells.get(id).push(form)
  }
+ let completed=0;
  for(const [id,trees] of cells){
   const shadow=trees.some(t=>!t.background);
   const group=name=>winterBatch(api,name+id,shadow);
   const woodwork=group('14 树木/枝干_'),summer=group('14 树木/树阵 ');
   const winter=group('23 冬季/乔木 '),evergreen=group('14 树木/常绿_');
   for(const form of trees)grow(form,api,woodwork,form.conifer?evergreen:summer,winter);
-  for(const batch of [woodwork,summer,winter,evergreen])batch.close()
+  for(const batch of [woodwork,summer,winter,evergreen])batch.close();
+  yield ++completed/cells.size;
  }
 }
 

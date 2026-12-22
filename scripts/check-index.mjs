@@ -7,7 +7,7 @@ const git = (args, input) => execFileSync('git', args, {input, maxBuffer: 64*102
 const paths = git(['ls-files','--stage','-z']).toString().split('\0').filter(Boolean);
 const rows = paths.map(entry => {
   const [mode,hash,stage,path] = entry.match(/^(\d+) ([0-9a-f]+) (\d+)\t(.+)$/s).slice(1);
-  const ok = path === plan || /^(?:bun\.lock|\.gitignore|\.gitattributes|\.githooks\/pre-commit|scripts\/compare\.template\.html|seasons\/index\.html|scripts\/board\.template\.html|scripts\/field-review\.template\.html|.+\.(?:md|yml|mjs|ts|json|py|wgsl)|grade\/vendor\/THREE-LICENSE\.txt)$/.test(path);
+  const ok = path === plan || path === 'seasons/vortex-d1.svg' || /^(?:bun\.lock|\.gitignore|\.gitattributes|\.githooks\/pre-commit|scripts\/compare\.template\.html|seasons\/index\.html|scripts\/board\.template\.html|scripts\/field-review\.template\.html|.+\.(?:md|yml|mjs|ts|json|py|wgsl)|grade\/vendor\/THREE-LICENSE\.txt)$/.test(path);
   if (stage !== '0' || !['100644','100755'].includes(mode) || !ok || /[\r\n\t]/.test(path) ||
       /^(?:grade\/generated|grade-check|seasons\/assets|seasons-check|outputs|dist|artifacts|assets\/cache|node_modules)\//.test(path) ||
       /(?:credentials|secrets?|access[-_]?token).*\.json$/i.test(path)) {

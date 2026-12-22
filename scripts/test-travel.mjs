@@ -27,7 +27,7 @@ const source=readFileSync('seasons/app.mjs','utf8').replace('/* DEV */',`
 const {outputFiles:[bundle]}=await build({
  stdin:{contents:source+'\nboot()',resolveDir:resolve('seasons')},
  bundle:true,write:false,target:'es2022',format:'iife',keepNames:true,minify:true,
- loader:{'.bin':'binary','.hdr':'binary','.jpg':'binary','.wgsl':'text'}
+ loader:{'.bin':'binary','.hdr':'binary','.jpg':'binary','.wgsl':'text','.svg':'text'}
 });
 const html=readFileSync('seasons/index.html','utf8')
  .replace('<script type="module" src="/main.ts"></script>',()=>'<script>'+bundle.text.replace(/<\/script/gi,'<\\/script')+'</script>');

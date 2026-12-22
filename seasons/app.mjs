@@ -1,3 +1,4 @@
+import {advance,hideLoader,fail} from './loader.mjs';
 import {clock,months,weathers,presets,skyRig} from './daylight.mjs';
 import {commonTimes,nearestTime} from './lightSlots.mjs';
 import {frameAt,duration} from './itinerary.mjs';
@@ -195,7 +196,6 @@ const stroll=new Map([
 ]);
 const exitIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg>';
 const touch=matchMedia('(pointer:coarse)').matches;
-function fail(e){$('loader').style.opacity=1;$('loader').hidden=false;$('status').innerText=e.message||'请开启浏览器图形加速后重试。';$('progress').hidden=true;if($('fallback'))$('fallback').hidden=false;console.error(e)}
 // One entry point. Old deep links select the same presets as the in-page controls.
 const starts=new Map([
  ['yijiao',[firstStart,3,886,0,3]],
@@ -231,7 +231,7 @@ async function start(webgl,starter){
   if(state==='failed')hint('当前使用基础光照，可在相机面板重试');
   if(state==='ready'){changed=true;engine.discontinuity()}
  }
- const engine=await renderer.init(view,defaultQuality,starter,lightChange),{cam,data,T}=engine,nav=navigation(data);
+ const engine=await renderer.init(view,defaultQuality,starter,lightChange,advance),{cam,data,T}=engine,nav=navigation(data);
  const flight=flightController(data.bounds,engine.scene.children);
  const startLight=Number(search.get('light')??([48,49].includes(+location.hash.slice(1))?'1':[11,51].includes(+location.hash.slice(1))?'0':'4'));
  let calendar=[1,813,0],keeping=false,busy=false;
@@ -695,6 +695,19 @@ async function start(webgl,starter){
   optics.fov=atGym(place)?clamp(cam.fov,43,84):personalFov;controls[1]();
   rig.snap(yaw,pitch);clearRate();engine.discontinuity();updateButton();changed=true
  }
+ let titleX=NaN,titleZ=NaN;
+ function locationTitle(x,z,label){
+  titleX=x;titleZ=z;
+  if(!label){
+   let best=100**2;
+   for(const [name,u,v,a,b] of data.layout.pins){
+    const distance=min((x-u)**2+(z-v)**2,(x-a)**2+(z-b)**2);
+    if(distance<best){label=name;best=distance}
+   }
+  }
+  const title='中国农业大学 | '+(label||'东校区');
+  if(document.title!==title)document.title=title
+ }
  function jump(i,onFoot=false){
   if(!isPhoto(i)&&(location.hash.startsWith('#photo-')||location.hash==='#pavers'||location.hash==='#lamps'||location.hash==='#bridge'))history.replaceState(null,'',location.pathname+location.search);
   flight.stop();eyeShift=0;
@@ -707,6 +720,7 @@ async function start(webgl,starter){
   target.set(u,v,w);distance=hypot(u-x,v-y,w-z);
   const gardenPoint=atGarden(i)&&gardenPose(i-gardenStart);
   p=gardenPoint?.deck?gardenPoint:nav.spawn(x,z);groundY=nav.footHeight(p);
+  locationTitle(...p,photoViews[i-photoStart]?.label||stations[i][0]);
   path=[];rotated=guided=paused=false;progress=cruise=0;
   rig.snap(yaw,pitch);clearRate();engine.discontinuity();changed=true;updateButton();
  }
@@ -1208,6 +1222,7 @@ async function start(webgl,starter){
   resetKeys();cancelPath();
   if(!walk){walk=true;optics.fov=personalFov;controls[1]()}
   p=dest;place=-1;eyeShift=0;focusCourt=false;progress=0;
+  locationTitle(...p,pin?.[0]);
   const offset=hypot(p[0]-a,p[1]-c);
   const [u,v]=pin?pin.slice(1,3):[x,z];
   if((pin||offset>2)&&hypot(u-p[0],v-p[1])>.3)yaw=atan2(u-p[0],p[1]-v);
@@ -1360,6 +1375,7 @@ async function start(webgl,starter){
    // Match the overhead field check at 20 m AGL, looking south-west.
    jump(photoStart+19);
    p=[-157.78,-146.14];flight.start(p,20);place=-1;
+   locationTitle(...p,'信电学院连廊');
    yaw=atan2((bridge.west+bridge.east)*.5-p[0],p[1]-bridge.z);pitch=-.372;optics.fov=49;controls[1]();
    rig.snap(yaw,pitch);showAltitude();updateButton();
    if(!search.has('light'))webgl?lighting(6):lighting(-1,[3,1077,3]);
@@ -1380,9 +1396,10 @@ async function start(webgl,starter){
   if(webgl)lighting(glPreset);else lighting(-1,homeSky)
  }
  addEventListener('hashchange',()=>{if(!fromAlbum())jump(homeStation,true)});
- let lastAir=0,adaptUntil=0,film=null,shot=-1,warmTurns=null;
+ let lastAir=0,adaptUntil=0,film=null,shot=-1,warmTurns=null,revealing=true;
  function drawStory(seconds,dt,still=0){
   const {pose:[x,y,z,X,Y,Z,angle],light,ev,k}=frameAt(seconds,nav),cut=shot!==k||still>0;
+  if(cut)locationTitle(x,z);
   shot=k;
   Object.assign(engine.lens,optics,{lock:false,ev:ev+optics.ev,grain:optics.grain*.66});
   if(!keeping&&mode!==light)lighting(light);
@@ -1396,12 +1413,13 @@ async function start(webgl,starter){
   if(lockMouse())document.exitPointerLock();
   resetKeys();cancelPath();closePanels();hint('',0);focusView();
   keeping=$('follow').checked;
-  film={origin:null,light:mode,settings:calendar.slice(),exposure:engine.exposure,hidden:document.body.classList.contains('hide')};
+  film={origin:null,title:document.title,titleX,titleZ,light:mode,settings:calendar.slice(),exposure:engine.exposure,hidden:document.body.classList.contains('hide')};
   document.body.classList.add('hide');shot=-1
  }
  function endStory(){
   if(!film)return;
   document.body.classList.toggle('hide',film.hidden);
+  document.title=film.title;titleX=film.titleX;titleZ=film.titleZ;
   keeping=false;lighting(film.light,film.light<0?film.settings:undefined);engine.exposure=film.exposure;film=null;position();engine.discontinuity();
   changed=true;prev=performance.now();focusView()
  }
@@ -1425,26 +1443,37 @@ async function start(webgl,starter){
   }
   let count=Math.ceil(dt*90);
   for(let i=0;i<count;i++)update(dt/count);
+  if(walk&&(p[0]-titleX)**2+(p[1]-titleZ)**2>=36)locationTitle(...p);
   if(changed){settled=0;adaptUntil=now+2020}
   const animate=!webgl&&engine.inBreeze()&&now-lastAir>=1000/30-1;
   const accumulating=webgl?settled<32:engine.needsSamples;
   const active=changed||capture;
-  if(active||(!engine.refining&&(animate||accumulating||(!optics.lock&&now<adaptUntil)))){
+  if(active||(!revealing&&!engine.refining&&(animate||accumulating||(!optics.lock&&now<adaptUntil)))){
    const elapsed=lastAir?Math.max(0,now-lastAir)*.001:dt;lastAir=now;
    position();engine.render(dt,walk,changed,capture,elapsed);sampleRate(now,changed&&!capture);settled++;changed=false;
    if(capture)saveFrame();
   }
-  if(warmTurns&&!warmTurns(now,active,!!detailTask))warmTurns=null;
+  if(warmTurns&&!engine.uploading&&!warmTurns(now,active,!!detailTask))warmTurns=null;
   requestAnimationFrame(loop)
  }
- $('status').textContent='正在编译着色器与绘制首帧';
+ advance(89);
+ $('status').textContent='正在绘制校园场景';
  await next();await next();
- position();engine.render(.033,walk,true);await engine.ready?.();prev=performance.now();requestAnimationFrame(loop);
- $('loader').style.opacity=0;setTimeout(()=>{
-  $('loader').hidden=true;
+ // Draw the first still behind the loader. A light update or input during
+ // the GPU wait invalidates it. Otherwise leave the fade to the compositor.
+ position();engine.render(.033,walk,true);changed=false;
+ advance(95);
+ await engine.ready?.();
+ if(!webgl){
+  position();engine.render(.016,walk,changed);changed=false;
+  await engine.ready();
+ }
+ prev=performance.now();requestAnimationFrame(loop);
+ hideLoader(()=>{
+  revealing=false;
   if(starter)loadDetails();
   if(!webgl)engine.prepareTurns().then(task=>{warmTurns=task}).catch(error=>console.warn('无法预热视角',error))
- },440);
+ });
  view.addEventListener('gpucontextlost',e=>{e.preventDefault();fail(Error('图形设备已断开，恢复后请重新加载页面。'))});
  /* DEV */
 }

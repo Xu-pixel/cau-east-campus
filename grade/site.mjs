@@ -21,7 +21,7 @@ import {winterSite,plazaDetails} from './winterSite.mjs';
 import {engineering} from './engineering.mjs';
 import {garden} from './garden.mjs';
 import {insignia} from './insignia.template.mjs';
-import {grove} from './trees.mjs';
+import {groveBatches} from './trees.mjs';
 import {cityDetail} from './city.mjs';
 import {addProps} from './props.mjs';
 // 东区图书馆室外模型 · 米制。X 向东，Y 向上，Z 向南。
@@ -44,7 +44,30 @@ const zN=[0,0,1],zS=[0,0,-1],xP=[1,0,0],xM=[-1,0,0],top=[0,1,0],btm=[0,-1,0];
 import {fieldWalk} from './fieldWalk.mjs';
 import {altitude} from './relief.mjs';
 import {installGrade} from './terrain.mjs';
-export function build({emit=()=>{},undraped=false,filteredJoints=false,plazaBands=null}={}){
+// The worker and offline tools consume the same ordered batches. Only
+// the fallback for blocked workers yields between batches on the page.
+export function build(options,advance){
+ const steps=siteBatches(options);
+ let step;
+ do{
+  step=steps.next();
+  if(!step.done&&step.value)advance?.(...step.value)
+ }while(!step.done);
+ return step.value
+}
+export async function buildInteractive(options,advance,yieldToBrowser){
+ const steps=siteBatches(options);
+ let deadline=performance.now()+12;
+ for(;;){
+  const step=steps.next();
+  if(step.done)return step.value;
+  if(step.value)advance?.(...step.value);
+  if(!step.value?.[2]&&performance.now()<deadline)continue;
+  await yieldToBrowser();
+  deadline=performance.now()+12
+ }
+}
+function* siteBatches({emit=()=>{},undraped=false,filteredJoints=false,plazaBands=null}={}){
 // WebGPU integrates panel joints over a pixel. The WebGL path uses geometry.
 const terrain=undraped?null:installGrade(),output=emit;
 emit=b=>{b=fitMesh(b);output(terrain?terrain.lift(b):b)};
@@ -355,6 +378,7 @@ for(let i=0;i<27;i++){
  box(white,stone,x,h,B-2.62,1.82,.28,6.36);box(0x9aafb2,glass,x,h+.28,B-5.72,1.71,1.08,.08);
 }
 block(21.75,B-2.88,47.4,5.85,1.57);
+yield;
 group('07 广场/铺地底板与道路',false);
 // Keep the surface open where the ramp drops under the north elevation.
 rect(0x788653,grass,-1100,1100,-.17,-1100,-145.3);
@@ -461,6 +485,7 @@ function screen(x,z,len=8.5){
  snowSupports.push([x,z,.19,len,1.054,'screen']);
  block(x,z,.34,len,.67);halo(x,z,1.73,len+.7,.43)
 }
+yield;
 group('08 景观/中轴花箱与西街口');
 plazaDetails({box,flat,face,front,post,tube,hoop,block,halo,tone,group,R,rnd,map,K});
 for(let i=0;i<8;i++)planter(-42.16,-7+i*1.5,1.04,1.28,.46,true);
@@ -578,11 +603,13 @@ for(let [x,z,t] of [[-24.8,-12,'图书馆  ↑'],[15.9,7.06,'奥运体育馆  �
 }
 
 // The engineering school is a single connected building with an eastern courtyard.
+yield [40,240,'工学院与体育馆'];
 const engineeringFootprint=engineering({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R,rnd,K,info});
 for(let x of [-64,-74])for(let z of [-119,12,28,52])tree(x,z,R(7.9,12.1));
 for(let z of [-106.9,-98.9,-91.7,-37.3,-18.6])tree(-62.4,z,R(7.6,10.5),2.63,1);
 seed=312343;
 // Same venue footprint and walk context, revised façades and split roof.
+yield;
 arena({K,group,face,box,block,tone,tube,halo,sign,arenaBand});
 const GX=8,GZ=65.6;
 // Three speculative flagstaffs were in front of the left-hand lettering in the
@@ -599,17 +626,20 @@ for(let z of [GZ-3.1]){
 seed=2305147485;
 for(let j=0;j<12;j++){tree(GX-4.7,GZ+3.92+j*7.4,R(5.1,6.18),1.97);tree(GX+4.2+j*5.14,GZ-4.1,5.42,1.78)}
 
+yield;
 cityDetail({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R,rnd,K,info});
 const furniture=addProps({box,flat,block,group,K});
 // Preserve the planting stream independently of parking occupancy.
 const seedBeforeVideo=37126288;
 seed=seedBeforeVideo;
+yield;
 videoSite({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R,rnd,K,info,map,plants,...furniture});
 seed=seedBeforeVideo;
 // Ground luminaires stay in their original beds when a planting is removed.
 const emptyBeds=[];
 const sharedApi={snowSupports,vacantBed:()=>emptyBeds.push(plants.length),planting:v=>customPlanting=v,engineeringFootprint,box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R,rnd,K,info,map,plants,...furniture,lawn,bench,planter};
 seed=204915;
+yield;
 winterSite(sharedApi);
 seed=seedBeforeVideo;
 // Keep entrance collisions, lights, trees, shelters and the map on
@@ -623,27 +653,39 @@ function courtSpan(){
   }
  }
 }
+yield [44,240,'宿舍与教学楼'];
 const closeDorm=courtSpan();
 dorm(sharedApi);closeDorm();
+yield;
 eastCourt(sharedApi);
+yield;
 climbing(sharedApi);
 libraryPlanters(sharedApi);
 seed=172971;
+yield;
 streetDetail(sharedApi);
 seed=50712;
+yield [48,240,'校园道路与广场'];
 const layout=grounds(sharedApi);
+yield;
 westCorner(sharedApi,layout);
-garden({face,group,tone,K,map,plants,emit});
+yield [52,240,'草坪与灌木'];
+yield* garden({face,group,tone,K,map,plants,emit});
 kerb({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R,rnd,K,info,map,plants});
+yield;
 fieldWalk(sharedApi,layout);
 portal({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R,rnd,K,info,map,plants});
 // Append these trees last so existing plant slots, props and seeds stay fixed.
 const beforeSouth=seed;seed=20241016;
+yield [60,240,'南区建筑'];
 southCampus({...sharedApi,emit},layout);
+yield;
 mainHall({...sharedApi,emit});
 seed=12677;
+yield [64,240,'东西区步道'];
 westWalk(sharedApi,layout);
 seed=481723;
+yield;
 eastWalk(sharedApi,layout);
 firstHall(sharedApi,layout);
 firstApproach(sharedApi,layout);
@@ -664,11 +706,15 @@ for(let j=0;j<plants.length;j++){
  info.push([xx,y+.08,zz,.46]);
 }
 flush();
+yield [68,240,'地形与路面'];
 const surface=terrain?.finish(face,group);flush();
+yield [71,240,'校园树木'];
 const data=fitData({obstacles,ao,lights,signs,plants,info,map,snowSupports,bounds,layout});
 // Survey the planting points once. Fitting each branch vertex independently
 // stretches trunks into ellipses and shears crowns across the grid breaks.
-grove({plants:data.plants,emit:b=>output(terrain?terrain.lift(b):b),tone,K});
+for(const fraction of groveBatches({plants:data.plants,emit:b=>output(terrain?terrain.lift(b):b),tone,K})){
+ yield [71+Math.floor(fraction*7),160];
+}
 if(terrain){
  data.surface=surface;
  for(const t of data.signs)t.y+=altitude(t.x,t.z);

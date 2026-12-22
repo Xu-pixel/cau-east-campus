@@ -2,7 +2,7 @@ export {barkTexture} from './plantTextures.mjs';
 
 // The layers in this array have isolated mip chains. Each field is seamless and
 // deterministic, with no images or network requests needed at run time.
-export function makeSurfaceTexture(THREE){
+export function surfacePixels(){
   const w=512, N=w*w, data=new Uint8Array(N*4*2), field=new Float32Array(N);
   let seed=0x711ca;
   function rand(){
@@ -114,6 +114,10 @@ export function makeSurfaceTexture(THREE){
     }
   }
   normals(1,1.16,1.16);
+  return {data,width:w};
+}
+
+export function makeSurfaceTexture(THREE,{data,width:w}=surfacePixels()){
   const tex=new THREE.DataArrayTexture(data,w,w,2);
   tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
   tex.generateMipmaps=true;

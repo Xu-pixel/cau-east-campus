@@ -1,6 +1,6 @@
 import {winterBatch} from './winterBotany.mjs';
 // 绿化地被。独立随机序列让各个种植槽的造型不受建筑或树阵调整影响。
-export function garden({face,group,tone,K,map,plants,emit}) {
+export function* garden({face,group,tone,K,map,plants,emit}) {
   const {sin,cos,floor,ceil,max,min,PI}=Math, tau=PI*2;
   const patches=new Map(), hedges=map.filter(b=>b[4]===0);
   map.forEach((b,i)=>{
@@ -153,6 +153,7 @@ export function garden({face,group,tone,K,map,plants,emit}) {
     }
   }
   for(const [id,areas] of patches){
+    yield;
     group('08 景观/地被细节 '+id);
     for(const [b,i] of areas){
       seed=0x592af^Math.imul(i+1,1664525);
@@ -171,6 +172,7 @@ export function garden({face,group,tone,K,map,plants,emit}) {
   };
   const baseY=.177;
   for(const [id,areas] of patches){
+    yield;
     const batch=winterBatch({emit,tone,K},'23 冬季/地被细节 '+id);
     const {vertex,quad,card}=batch;
 

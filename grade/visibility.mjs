@@ -2,59 +2,30 @@ import {SX,ZAt,DX} from './survey.mjs';
 import {northWingWest} from './facultyPlan.mjs';
 import * as T from 'three';
 
-// The source positions are in world space. Split only the index stream.
-// A triangle crossing a cell boundary contributes to that cell's full bounds.
-function cells(b,box,step){
- const p=b.position,idx=b.index,origin=box.min;
- const nx=Math.ceil((box.max.x-origin.x)/step),nz=Math.ceil((box.max.z-origin.z)/step);
- if(!step||nx*nz<=1)return [{box,index:idx,lod:b.lodCount,far:b.farCount}];
- const buckets=new Map();
- for(let i=0;i<idx.length;i+=3){
-  const u=idx[i]*3,v=idx[i+1]*3,w=idx[i+2]*3;
-  const x=Math.floor(((p[u]+p[v]+p[w])/3-origin.x)/step);
-  const z=Math.floor(((p[u+2]+p[v+2]+p[w+2])/3-origin.z)/step);
-  const key=x+(nx+1)*z;
-  let c=buckets.get(key);
-  if(!c){c={box:new T.Box3(),index:[],lod:0,far:0};buckets.set(key,c)}
-  c.index.push(idx[i],idx[i+1],idx[i+2]);
-  if(i<b.lodCount)c.lod+=3;
-  if(i<b.farCount)c.far+=3;
-  const a=c.box.min,d=c.box.max;
-  a.x=Math.min(a.x,p[u],p[v],p[w]);d.x=Math.max(d.x,p[u],p[v],p[w]);
-  a.y=Math.min(a.y,p[u+1],p[v+1],p[w+1]);d.y=Math.max(d.y,p[u+1],p[v+1],p[w+1]);
-  a.z=Math.min(a.z,p[u+2],p[v+2],p[w+2]);d.z=Math.max(d.z,p[u+2],p[v+2],p[w+2])
- }
- for(const c of buckets.values())c.index=idx.constructor.from(c.index);
- return buckets.values()
-}
+import {partitionMesh} from './partition.mjs';
 
 export function campusMeshes(scene,material){
  const parts=[];
- function emit(b){
-  const {name}=b,zone=parseInt(name),cover=name.includes('地被细节');
-  const tree=zone===14||name.includes('冬季/乔木'),street=zone===15;
-  const snow=name.includes('融雪');
+ function attach(b){
+  const {name,zone,cover,tree,street,snow,season}=b;
   const railing=name.endsWith(' · 环廊玻璃'),peony=name.endsWith(' · 牡丹花冠')||name.endsWith(' · 谷仓花瀑'),vine=name.endsWith(' · 水塔攀藤叶');
-  const season=zone===23?1:(zone===14&&!name.includes('常绿_')&&!name.includes('枝干_')||zone===8&&(cover||name.includes('镜面水渠与石墩')))?-1:0;
   const attrs={position:new T.BufferAttribute(b.position,3),normal:new T.BufferAttribute(b.normal,3,true),
                tint:new T.BufferAttribute(b.color,4),uv:new T.BufferAttribute(b.uv,2,true)};
-  const bounds=new T.Box3().setFromBufferAttribute(attrs.position);
-  const size=b.index.length/3;
-  const step=zone===30?29:zone===25?108:zone===29?142:size<3500?0:cover?12:tree?21:snow||street?26:size>7200?35:0;
-  for(const c of cells(b,bounds,step)){
+  for(const c of b.cells){
+   const box=new T.Box3().copy(c.box);
    const g=new T.BufferGeometry();
    for(const key in attrs)g.setAttribute(key,attrs[key]);
    g.setIndex(new T.BufferAttribute(c.index,1));
-   g.boundingBox=c.box;g.boundingSphere=c.box.getBoundingSphere(new T.Sphere());
+   g.boundingBox=box;g.boundingSphere=box.getBoundingSphere(new T.Sphere());
    const m=new T.Mesh(g,material);
    m.name=name;m.castShadow=b.shadow;m.matrixAutoUpdate=false;
-   const lod=b.lodCount?c.lod:null,far=b.farCount?c.far:null;
+   const lod=b.hasLod?c.lod:null,far=b.hasFar?c.far:null;
    m.userData={season,zone,tree,cover,street,snow,railing,peony,vine,land:zone===7||zone===29,
-     box:c.box,lod,far,full:g};
+     box,lod,far,full:g};
    scene.add(m);parts.push(m)
   }
  }
- return {parts,emit}
+ return {parts,attach,emit:b=>attach(partitionMesh(b))}
 }
 
 // Rectangles strictly INSIDE opaque masses from site, dorm and engineering.

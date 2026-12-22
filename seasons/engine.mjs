@@ -3,23 +3,21 @@
 import * as T from 'three/webgpu';
 import * as N from 'three/tsl';
 import {HDRLoader} from 'three/addons/loaders/HDRLoader.js';
-import {snowPack} from './snowpack.mjs';
-import {curbSnow} from './drifts.mjs';
-import {displaceBark} from './bark.mjs';
 import {canopy,sway} from './canopy.mjs';
 import {undergrowth,boxwood} from './planting.mjs';
 import {presets,skyRig} from './daylight.mjs';
 import {fieldTexture} from './field.mjs';
 import {resources} from './resources.ts';
-import {pavingSource,closePavingGaps} from './paving.mjs';
-import {build,K} from '../grade/site.mjs';
+import {pavingSource} from './paving.mjs';
+import {loadCampus} from './geometry.mjs';
+import {yieldToBrowser} from './yield.mjs';
 import {campusMeshes,viewFilter} from '../grade/visibility.mjs';
 import {galleryGlass} from './galleryGlass.mjs';
 import {winterPlantTexture} from '../grade/winterBotany.mjs';
 import {leafTexture} from '../grade/trees.mjs';
 import {decodeInWorker} from './decode-worker.mjs';
 import {materialBank} from './materials.mjs';
-import {makeSurfaceTexture,barkTexture} from '../grade/surface.mjs';
+import {barkTexture} from '../grade/surface.mjs';
 import {occlusionMap,textSigns} from './maps.mjs';
 import {bakedLight,unpack} from './bakedLight.mjs';
 import horizon from './horizon.wgsl';
@@ -29,7 +27,6 @@ import cutout from './cutout.wgsl';
 import skySource from './atmosphere.wgsl';
 import finishes from './finishes.wgsl';
 import weathering from './wear.wgsl';
-import {useFields,fallenLeaves,roadInlets} from './wear.mjs';
 import {westShade} from './westShade.mjs';
 const lightingSource=radiance.replace('// @finishes',finishes).replace('// @wear',weathering).replace('// @lamps',lampSource).replace('// @horizon',horizon).replace('// @westShade',westShade(true));
 import {resolutionPlan} from './resolution.mjs';
@@ -54,13 +51,6 @@ function hdr({width,height,data}){
 function nodeMaterial(fragment){
  const m=new T.NodeMaterial();m.fragmentNode=fragment;m.side=T.DoubleSide;m.toneMapped=false;return m
 }
-function patchGeometry(b){
- const p=b.position;
- const n=new Float32Array(p.length);
- for(let i=0;i<n.length;i++)n[i]=b.normal[i]/127;
- const coords=Uint16Array.from(b.uv,x=>x*257);
- return {...b,normal:n,uv:coords}
-}
 const palettes=[
  // sun direction, RGB sunlight, diffuse skylight, environment, sunset mix, haze, exposure
  [[-.57,.79,.62],[2.54,2.32,2.02],[.47,.60,.81],2.04,0,.0034,.98],
@@ -78,7 +68,7 @@ export function recommendedQuality(){
  // opt-in to 4x MSAA, even in a small or standard-DPI window.
  return 'auto'
 }
-export async function init(canvas,quality=recommendedQuality(),starter,lightChange){
+export async function init(canvas,quality=recommendedQuality(),starter,lightChange,advance){
  if(!navigator.gpu)throw Error('这里没有可用的 WebGPU。请用开启图形加速的 Edge 或 Chrome 打开，或切换至 WebGL 流畅版。');
  const renderer=new T.WebGPURenderer({canvas,alpha:false,antialias:false,powerPreference:'high-performance',trackTimestamp:false});
  await renderer.init();
@@ -88,21 +78,32 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
  device.addEventListener('uncapturederror',e=>{error??=e.error;console.error(e.error.message)});
  renderer.onDeviceLost=()=>canvas.dispatchEvent(new Event('gpucontextlost'));
  const gpu='WebGPU · '+[device.adapterInfo?.vendor,device.adapterInfo?.architecture,'TSL'].filter(Boolean).join(' · ');
- await progress('正在建立地形与建筑');
+ advance?.(30);
  const scene=new T.Scene(),cam=new CampusCamera(56,1,.14,1290);
  renderer.setClearColor(0xffffff,1);renderer.outputColorSpace=T.SRGBColorSpace;
  const lens={lock:false,ev:0,grain:1},shared={px:uniform(new T.Vector2())};
  const sun=uniform(v()),key=uniform(v()),sky=uniform(v()),look=uniform(new T.Vector4()),season=uniform(0),climate=uniform(new T.Vector4()),exposure=uniform(1);
- await progress('正在准备校园材质');
+ await progress('正在加载校园材质');
  const [bank,skies]=await Promise.all([materialBank(T,starter,null,true),starter?starter.slice(17,19).map(previewSky):fullSkies()]);
+ advance?.(33);
+ await progress('正在加载树叶与地表纹理');
  const day=texture(hdr(skies[0])),dusk=texture(hdr(skies[1]));
  const surfaces=texture(bank.surfaces),cracks=texture(bank.cracks);
  const shrub=texture(boxwood());
- const leaf=texture(leafTexture(T)),winter=texture(winterPlantTexture(T));
+ await yieldToBrowser();
+ const leaf=texture(leafTexture(T));
+ await yieldToBrowser();
+ const winter=texture(winterPlantTexture(T));
  const markings=texture(fieldTexture(T));
- const surface=makeSurfaceTexture(T);
+ await yieldToBrowser();
+ const primary=new T.NodeMaterial();primary.side=T.DoubleSide;primary.toneMapped=false;
+ const {parts,attach}=campusMeshes(scene,primary),visibility=viewFilter(parts);
+ const patina=uniform(1),wind=uniform(new T.Vector4(0,.82,0,0));
+ advance?.(37,240,'图书馆与广场');
+ const {data,K,plazaBands,wear,surface,planting:roots,shoots:branchesByCell}=
+  await loadCampus({gpu:true,wood:bank.wood?.image},attach,advance);
  const tile=i=>{
-  const {data,width:w}=surface.image;
+  const {data,width:w}=surface;
   const a=new T.DataTexture(data.subarray(i*4*w*w,(i+1)*4*w*w),w,w);
   a.minFilter=T.LinearMipmapLinearFilter;a.magFilter=T.LinearFilter;a.generateMipmaps=true;
   a.wrapS=a.wrapT=T.RepeatWrapping;a.anisotropy=8;a.needsUpdate=true;return texture(a)
@@ -135,28 +136,19 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
   camera.coordinateSystem=T.WebGPUCoordinateSystem;
   return {span,rt,camera,matrix:uniform(new T.Matrix4()),tex:texture(rt.texture),center:v(1e4,0,1e4)}
  });
- const primary=new T.NodeMaterial();primary.side=T.DoubleSide;primary.toneMapped=false;
- const {parts,emit}=campusMeshes(scene,primary),visibility=viewFilter(parts);
- const use=useFields(),patina=uniform(1),planting=undergrowth(),crowns=canopy();
- const wind=uniform(new T.Vector4(0,.82,0,0));
- const plazaBands=[];
- const data=build({plazaBands,filteredJoints:true,emit:b=>{
-  displaceBark(b,K,bank.wood?.image);
-  closePavingGaps(b,plazaBands);
-  use.collect(b);crowns.collect(b);
-  if(planting.collect(b))emit(patchGeometry(b))
- }});
- use.inlets.push(...roadInlets(data,use.markings,b=>emit(patchGeometry(b))));
- curbSnow(data,use.edges,use.inlets,b=>emit(patchGeometry(b)));
- snowPack(data,b=>emit(patchGeometry(b)));
- fallenLeaves(data,use.edges,b=>emit(patchGeometry(b)));
+ const planting=undergrowth(roots),crowns=canopy(branchesByCell);
  for(const m of parts){
   const attrs=m.geometry.attributes;
   attrs.normal.normalized=false;attrs.tint.normalized=true;
  }
  const irradiance=bakedLight(T,lightChange);
- const occ=texture(occlusionMap(data,use));const {geometry,atlas}=textSigns(data);
- await progress('正在准备天空、玻璃与树木');
+ await yieldToBrowser();
+ advance?.(81,240,'环境光照与标牌');
+ const occ=texture(occlusionMap(data,wear));
+ await yieldToBrowser();
+ const {geometry,atlas}=textSigns(data);
+ advance?.(85);
+ await progress('正在加载天空与玻璃反射');
  const tint=attribute('tint','vec4'),id=tint.a.mul(255).round();
  // The alpha channel of the HDR buffer holds distance. Use stratified
  // coverage at cutout edges instead of writing sample coverage into alpha.
@@ -449,23 +441,51 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
   }
  }
  resize();
- label.textContent='正在计算日照与电影色彩';
+ label.textContent='正在计算日照与阴影';
  async function prepareTurns(){
   const {turnWarmup}=await import('./turnWarmup.mjs');
   return turnWarmup({T,renderer,scene,cam,mirror,reflected,surfaces,visibility,reflectCamera,surfacesInView,
    makeTarget,get samples(){return target.samples}})
  }
+ // Limit each deferred upload to 8 MiB. Three owns the allocation and
+ // mipmaps. Only the new, unbound RGBA8 banks and half-float sky are staged.
+ async function stageMap(map){
+  await new Promise(requestAnimationFrame);
+  const {width,height,depth=1,data}=map.image;
+  const budget=8*1024*1024;
+  if(data.byteLength<=budget||map.flipY||map.format!==T.RGBAFormat||
+     !(map.type===T.UnsignedByteType||map.type===T.HalfFloatType)){
+   renderer.initTexture(map);
+   return
+  }
+  map.source.dataReady=false;
+  try{renderer.initTexture(map)}finally{map.source.dataReady=true}
+  const texture=renderer.backend.get(map).texture;
+  const bytesPerRow=width*4*data.BYTES_PER_ELEMENT;
+  const rows=Math.max(1,Math.floor(budget/bytesPerRow));
+  const layers=Math.max(1,Math.floor(rows/height));
+  // Group whole array layers, or split a single large HDR into row bands.
+  for(let z=0;z<depth;z+=layers)for(let y=0;y<height;y+=rows){
+   await new Promise(requestAnimationFrame);
+   const h=Math.min(rows,height-y),count=Math.min(layers,depth-z);
+   const offset=(z*height+y)*width*4;
+   device.queue.writeTexture({texture,origin:[0,y,z]},data.subarray(offset,offset+width*h*count*4),
+    {bytesPerRow,rowsPerImage:h},[width,h,count])
+  }
+  renderer.backend.generateMipmaps(map)
+ }
+ let uploading=false;
  async function enhance(notify){
   const [textures,skies]=await Promise.all([materialBank(T,null,notify,true),fullSkies()]);
   const next=[textures.surfaces,textures.cracks,...skies.map(hdr)];
   const nodes=[surfaces,cracks,day,dusk];
   if(textures.wood){next.push(textures.wood);nodes.push(bark)}
-  // Stage uploads before switching all bindings together. Let the main
-  // loop draw with the starter while the GPU generates each mip chain.
-  for(const map of next){
-   renderer.initTexture(map);
+  // Keep rendering the preview until every mip chain is complete.
+  uploading=true;
+  try{
+   for(const map of next)await stageMap(map);
    await device.queue.onSubmittedWorkDone()
-  }
+  }finally{uploading=false}
   // Three lazily clones bindings for objects that enter the frustum later.
   // Disposing the small original textures would clear those sampler references.
   for(const [i,node] of nodes.entries())node.value=next[i]
@@ -475,6 +495,7 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
  }
  return {data,renderer,gpu,T,cam,scene,lens,shared,render,resize,setMode,enhance,irradiance,prepareTurns,
   sceneSize,
+  get uploading(){return uploading},
   get refining(){return refining!==null},
   get needsSamples(){return post.needsSamples()},
   inBreeze,setWind(v){wind.value.y=Math.min(1.6,Math.max(0,v));cut=true},

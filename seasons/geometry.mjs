@@ -1,0 +1,55 @@
+import {surfaceLookup} from '../grade/surfaceIndex.mjs';
+import {yieldToBrowser} from './yield.mjs';
+
+function run(worker,options,attach,advance){
+ let startup;
+ return new Promise((resolve,reject)=>{
+  // Allow the 35 s mesh download deadline plus worker startup. Only guard
+  // the first response, never interrupt a large scene that's streaming.
+  startup=setTimeout(()=>reject(Error('校园建模线程启动超时')),45000);
+  worker.onerror=event=>{
+   event.preventDefault();
+   reject(Error(event.message||'校园建模线程未能启动'))
+  };
+  worker.onmessageerror=()=>reject(Error('无法读取校园几何数据'));
+  worker.onmessage=({data})=>{
+   clearTimeout(startup);
+   try{
+    if(data.error)reject(Error(data.error));
+    else if(data.progress)advance(...data.progress);
+    else if(data.meshes)for(const mesh of data.meshes)attach(mesh);
+    else if(data.result)resolve(data.result);
+    else reject(Error('无效的建模消息'))
+   }catch(error){reject(error)}
+  };
+  // Keep the bark preview's buffer on the page for its GPU upload.
+  worker.postMessage(options)
+ }).finally(()=>clearTimeout(startup))
+}
+
+export async function loadCampus(options,attach,advance=()=>{}){
+ let result,worker,started=false;
+ if(typeof Worker==='function'&&import.meta.url){
+  try{
+   worker=new Worker(new URL('./geometry-worker.mjs',import.meta.url),{type:'module'});
+   result=await run(worker,options,mesh=>{started=true;attach(mesh)},advance)
+  }catch(error){
+   // Never replay a partial stream into a live scene.
+   if(started)throw error;
+   console.warn('后台建模不可用，改为分批生成',error)
+  }finally{worker?.terminate()}
+ }
+ if(!result){
+  const {generateCampus}=await import('./geometry-builder.mjs');
+  result=await generateCampus(options,attach,advance,yieldToBrowser)
+ }
+ result.data.surface=surfaceLookup(result.data.surface);
+ return result
+}
+
+export function applyWear(pixels,wear){
+ if(pixels.length!==wear.length)throw Error('路面遮罩尺寸不符');
+ for(let i=2;i<pixels.length;i+=4){
+  pixels[i]=wear[i];pixels[i+1]=wear[i+1]
+ }
+}

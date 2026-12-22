@@ -48,6 +48,9 @@ function campus(): Plugin {
 
 export default defineConfig(({mode})=>({
   root, publicDir:false, assetsInclude:['**/*.hdr','**/*.bin'], plugins:[mode==='blob' && publicRuntime(),campus()],
+  // Workers have a separate plugin graph. Resolve the same pinned road and
+  // shield meshes there, including their top-level async loads in Blob mode.
+  worker:{format:'es',plugins:()=>mode==='blob'?[publicRuntime()]:[]},
   server:{fs:{allow:[repo]}},
   resolve:{dedupe:['three']},
   esbuild:{keepNames:true},
