@@ -132,8 +132,14 @@ fn develop(uv:vec2f,src:texture_2d<f32>,history:texture_2d<f32>,lin:sampler,px:v
   var weight=params.y;
   let valid=prev.w>0.&&all(at>=vec2f(0.))&&all(at<=vec2f(1.));
   if(moving){
-   weight=min(weight,.97-.43*smoothstep(3.,44.,speed));
-   weight*=1.-smoothstep(.012,.083,diff);
+   let fast=smoothstep(3.,44.,speed);
+   weight=min(weight,.97-.43*fast);
+   // At a colonnade, jitter can alternate between a pillar and a wall
+   // several metres behind it even in a pure pan. Use their projected
+   // separation in pixels to reject history as actual parallax develops.
+   let separation=length(delta)*focal*diff/max(.47,joined.w);
+   let reject=max(fast,smoothstep(.06,.6,separation));
+   weight*=1.-smoothstep(.012,.083,diff)*mix(.22,1.,reject);
   }else{
    // Wind is local. Keep stationary distant walls and paving accumulating.
    let change=abs(joined.rgb-color);
