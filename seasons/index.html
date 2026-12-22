@@ -135,21 +135,113 @@ small{display:block;text-align:center;font-size:12px;color:var(--dim)}
 dl{margin:12px 0 0}
 dl div{display:flex;justify-content:space-between;align-items:center;border-top:var(--line);min-height:40px;gap:5px}
 dd{margin:0;text-align:right;font-size:13px;color:var(--dim)}
-#loader{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;background:radial-gradient(ellipse at 50% 70%,#253a3b 0%,#101b22 78%);transition:opacity .42s}
-#loader>svg{width:68px;height:46px;color:#c8e8d7;margin-bottom:5px}
-#loader>strong{font:500 25px "Songti SC","STSong",serif;letter-spacing:.18em}
-#loader>small{font-size:12px;color:#c0cecd;letter-spacing:.06em}
-#retry{color:#d3e9f8;text-underline-offset:5px}
-#retry[hidden]{display:none}
-#loader:has(#progress:not([hidden])) #retry:not([hidden]){animation:delayLink 10s step-end}
+/* Two leaves meet at the fold. The seal belongs to the left leaf. */
+#loader{
+ --green:#00873c;--gold:#a2622a;--foil:#efcf91;
+ --edge:clamp(12px,3.4vmin,46px);
+ --seal:min(35vw,19.8vh,290px);
+ --axis:40%;
+ position:fixed;inset:0;z-index:10;isolation:isolate;overflow:hidden;color:#fffaf0;
+}
+#loader svg{display:block;fill:none;stroke:none;width:100%;height:100%;overflow:visible}
+#loader .stamps{position:absolute;width:0;height:0}
+.cover{
+ position:absolute;inset:0 50% 0 0;transform-origin:left center;
+ background:
+  radial-gradient(ellipse at 100% 38%,#0b48263b 0%,#00352266 53%,#00251bd1 110%),
+  linear-gradient(124deg,#003a2a55,transparent 60%,#091d1929),var(--green);
+ box-shadow:inset -9px 0 14px -13px #001c0f,0 0 18px #06190d7d;
+}
+.cover.right{
+ left:50%;right:0;transform-origin:right center;
+ background:
+  radial-gradient(ellipse at 0 38%,#09482747 0%,#00341f77 53%,#002319d9 110%),
+  linear-gradient(124deg,transparent 10%,#002c243d 90%),var(--green);
+ box-shadow:inset 11px 0 16px -12px #00170b,0 0 18px #071b1463;
+}
+.cover.left{z-index:1}
+.cover::before,.cover::after{content:"";position:absolute;pointer-events:none}
+.cover::before{
+ inset:var(--edge) 0 var(--edge) var(--edge);border:1px solid #ebc37c99;border-right:0;
+ background:linear-gradient(#efd09e59 0 0) 6px 6px/calc(100% - 6px) 1px,
+ linear-gradient(#efd09e59 0 0) 6px calc(100% - 6px)/calc(100% - 6px) 1px,
+ linear-gradient(#efd09e59 0 0) 6px 6px/1px calc(100% - 12px);background-repeat:no-repeat
+}
+.cover.right::before{left:0;right:var(--edge);transform:scaleX(-1)}
+.cover::after{
+ inset:0 0 0 auto;width:6px;background:linear-gradient(90deg,#fff8cc1c,transparent 65%,#06231182);
+ border-right:1px solid #0b2c1c96;box-shadow:1px 0 #eac07736
+}
+.cover.right::after{left:0;right:auto;transform:scaleX(-1);opacity:.6}
+#loader .stock{position:absolute;inset:0;overflow:hidden;opacity:.23;mix-blend-mode:soft-light}
+#loader .etching,#loader .fields{
+ position:absolute;bottom:calc(var(--edge) + 7px);left:calc(var(--edge) + 7px);
+ width:calc(100% - var(--edge) - 7px);height:60%;color:var(--foil);overflow:hidden
+}
+#loader .right :is(.etching,.fields){left:auto;right:calc(var(--edge) + 7px);transform:scaleX(-1)}
+#loader .fields{opacity:.22}
+#loader .etching{width:min(46vw,91vh)}
+#loader .corner{
+ position:absolute;top:var(--edge);left:var(--edge);width:clamp(44px,9vmin,120px);height:auto;
+ color:#ecc178
+}
+#loader .right .corner{left:auto;right:var(--edge);transform:scaleX(-1)}
+#loader .seal{
+ position:absolute;top:var(--axis);left:100%;transform:translate(-50%,-50%);
+ width:var(--seal);height:auto;z-index:1;
+ filter:drop-shadow(0 2px 1px #391d06a8) drop-shadow(2px 8px 10px #001a1280)
+}
+.inscription,.arrival{
+ position:absolute;z-index:2;left:0;right:0;text-align:center;
+ display:grid;justify-items:center;align-content:start
+}
+.inscription{top:calc(var(--axis) + var(--seal) * .625 + clamp(12px,3.2vh,40px));gap:clamp(12px,2.8vh,38px)}
+#loader .signature{width:min(65vw,42vh,610px);height:auto;filter:drop-shadow(0 2px 2px #07281770)}
+.motto{
+ display:flex;align-items:center;gap:1em;color:var(--foil);
+ font:500 clamp(16px,min(4.9vw,2.85vh),38px)/1.3 "STKaiti","KaiTi","Kaiti SC","Songti SC","SimSun",serif;
+ letter-spacing:.42em;text-indent:.42em;text-shadow:0 1px 2px #082d1b
+}
+.motto::before,.motto::after{content:"";width:2.45em;height:1px;background:linear-gradient(90deg,transparent,currentColor)}
+.motto::after{transform:scaleX(-1)}
+.arrival{top:82%;gap:10px;font-size:clamp(12px,1.52vh,18px);letter-spacing:.11em;color:#fff7dc}
+#status{line-height:1.6;max-width:82vw;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#progress{width:clamp(130px,24vh,250px);height:2px;background:#fbdb9438;overflow:hidden}
+#progress div{width:70%;height:100%;background:linear-gradient(90deg,transparent,#ffdf9b,#fffad9,#ffdf9b,transparent);animation:gleam 1.85s ease-in-out infinite}
+@keyframes gleam{from{transform:translateX(-100%)}to{transform:translateX(145%)}}
+#retry,#fallback{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;color:#fff7dc;text-underline-offset:5px}
+#loader:has(#progress:not([hidden])) #retry{animation:delayLink 10s step-end;color:#fff7dcc4}
 @keyframes delayLink{from{visibility:hidden}to{visibility:visible}}
+#loader:has(#progress[hidden]) .arrival{top:76%;max-height:calc(24% - var(--edge));overflow:auto;gap:0}
+#loader:has(#progress[hidden]) #status{white-space:pre-line}
+@media(max-aspect-ratio:3/4){
+ #loader .etching{width:74vw}
+ #loader .fields{height:31%}
+ .arrival{top:78%}
+}
+@media(max-height:540px){
+ #loader{--axis:35%;--seal:20vh}
+ .inscription{gap:1.8vh}.motto{font-size:clamp(13px,3.5vh,16px)}
+ .arrival{top:74%;gap:4px}
+ #loader:has(#progress[hidden]) .arrival{top:64%;max-height:calc(36% - var(--edge))}
+ #loader:has(#progress[hidden]) .motto{display:none}
+}
+#hud:has(~ #loader:not([hidden])){visibility:hidden;opacity:0}
+@media(prefers-reduced-motion:no-preference){
+ .opening .arrival{pointer-events:none}
+ #hud:has(~ #loader[hidden]){transition:opacity .32s ease-out}
+ .cover .light{position:absolute;inset:0;opacity:0;background:linear-gradient(90deg,#07160966,transparent 58%,#ffebac34)}
+ .right .light{transform:scaleX(-1)}
+ .opening .light{opacity:1;transition:opacity .8s .18s ease-in}
+ .opening .cover{animation:unfold 1.18s cubic-bezier(.48,.045,.35,.98) .16s both}
+ .opening .cover.right{animation-name:unfoldRight}
+ .opening .inscription,.opening .arrival{animation:liftInk .2s ease-out both}
+ @keyframes unfold{to{transform:translateX(calc(-91% - var(--seal)/2 - 24px)) perspective(max(1200px,180vw)) rotateY(-44deg)}}
+ @keyframes unfoldRight{to{transform:translateX(calc(91% + var(--seal)/2 + 24px)) perspective(max(1200px,180vw)) rotateY(44deg)}}
+ @keyframes liftInk{to{opacity:0;transform:translateY(-5px)}}
+}
 #assetStatus{font-size:12px;color:#c7dcd3;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:0 2px 6px}
 #assetStatus button{font-size:12px;min-height:26px;padding:3px 9px}
-#status{font-size:14px;letter-spacing:.09em;line-height:1.6;text-align:center;max-width:80vw}
-#fallback{pointer-events:auto;text-underline-offset:5px;color:#d3e9f8;font-size:14px}
-#progress{width:198px;height:2px;background:#ffffff25;overflow:hidden}
-#progress div{width:50%;height:100%;background:#c6efdb;animation:slide 1.4s ease-in-out infinite alternate}
-@keyframes slide{from{transform:translateX(-90%)}to{transform:translateX(190%)}}
 @media(hover:hover){
  #tools button:hover{background-color:rgba(37,39,49,.73);border-color:#ffffff80}
  .panel button:hover,.panel #location:hover{background:#ffffff26}
@@ -404,14 +496,88 @@ dd{margin:0;text-align:right;font-size:13px;color:var(--dim)}
   <div><dt>退出 · 停止漫步 · 返回全景</dt><dd><kbd>Esc</kbd></dd></div>
  </dl>
 </dialog>
-<div id="loader">
- <svg width="68" height="46" viewBox="0 0 68 46" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 42h64M6 38V14L34 3l28 11v24M13 38V18l21-8 21 8v20M21 38V23l13-5 13 5v15m-20 0V27h14v11M34 3v7"/></svg>
- <strong>东校区漫游</strong>
- <div id="progress"><div></div></div>
- <div id="status" role="status">正在连接校园场景</div>
- <small>进入后即可漫游，高清材质将在后台加载</small>
- <a id="retry" href="">重新加载</a>
- <a id="fallback" href="/?renderer=webgl" hidden>打开 WebGL 流畅版</a>
+<div id="loader" role="group" aria-label="东校区漫游">
+ <svg class="stamps" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+   <filter id="paperGrain" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency=".78" numOctaves="3" stitchTiles="stitch"/>
+   </filter>
+   <pattern id="paper" width="150" height="150" patternUnits="userSpaceOnUse">
+    <rect width="150" height="150" filter="url(#paperGrain)"/>
+   </pattern>
+   <linearGradient id="gilt" x2=".9" y2="1">
+    <stop stop-color="#fff4b7"/><stop offset=".22" stop-color="#bc853f"/>
+    <stop offset=".42" stop-color="#fff0bc"/><stop offset=".72" stop-color="#d59c4e"/>
+    <stop offset=".87" stop-color="#ffe7a6"/><stop offset="1" stop-color="var(--gold)"/>
+   </linearGradient>
+   <g id="fret" stroke="currentColor" stroke-width="1" stroke-linejoin="miter">
+    <path d="M0 50h16V32H32V16H50V0M7 59h16V39H39V23H59V7"/>
+    <path d="M17 12l5 5-5 5-5-5zM39 39l7 7" fill="currentColor"/>
+    <path d="M44 44Q57 47 62 62Q47 57 44 44ZM50 40Q60 36 71 45Q60 47 50 40ZM40 50Q36 60 45 71Q47 60 40 50Z"/>
+   </g>
+   <g id="kernel" stroke-linejoin="round">
+    <path d="M0 0Q-15-4-16-25Q-2-20 0 0ZM-1-2Q-10-11-16-25L-31-61"/>
+    <path d="M-14-23L-23-53" opacity=".55"/>
+   </g>
+   <g id="spikelet">
+    <use href="#kernel"/>
+    <use href="#kernel" transform="translate(0 -6) scale(-1 1)"/>
+   </g>
+   <g id="ear">
+    <use href="#spikelet"/><use href="#spikelet" y="-15"/><use href="#spikelet" y="-30"/>
+    <use href="#spikelet" y="-45"/><use href="#spikelet" transform="translate(0 -60) scale(.9)"/>
+    <use href="#spikelet" transform="translate(0 -74) scale(.76)"/>
+    <path d="M0-87Q-9-99 0-120Q8-104 0-87V-157"/>
+   </g>
+   <g id="stalk">
+    <path d="M0 0Q-35-189 55-319M-4 0Q-38-189 55-319M-8-124Q-62-256-153-270Q-41-269-8-124ZM-9-96Q5-210 114-234Q21-199-9-96Z"/>
+    <path d="M-11-138Q-49-247-144-268M-6-110Q18-205 108-232" opacity=".55"/>
+    <use href="#ear" transform="translate(54 -318) rotate(34)"/>
+   </g>
+   <path id="furrow" d="M-5 285C195 300 303 465 761 465"/>
+   <g id="terrace">
+    <use href="#furrow"/><use href="#furrow" y="8"/><use href="#furrow" y="16"/><use href="#furrow" y="24"/>
+    <use href="#furrow" y="32"/><use href="#furrow" y="40"/><use href="#furrow" y="48"/>
+   </g>
+   <g id="ridges" stroke="currentColor" stroke-width="1.3">
+     <use href="#terrace"/><use href="#terrace" y="56"/><use href="#terrace" y="112"/><use href="#terrace" y="168"/>
+   </g>
+   <g id="harvest" stroke="currentColor" stroke-width="1.36" opacity=".59">
+     <use href="#stalk" transform="translate(85 510) rotate(-12) scale(1.08)"/>
+     <use href="#stalk" transform="translate(106 515) rotate(11) scale(.88)"/>
+     <use href="#stalk" transform="translate(117 500) rotate(34) scale(.77)"/>
+   </g>
+  </defs>
+ </svg>
+ <div class="cover right" aria-hidden="true">
+  <svg class="stock"><rect width="100%" height="100%" fill="url(#paper)"/></svg>
+  <svg class="fields" viewBox="0 0 760 490" preserveAspectRatio="none"><use href="#ridges"/></svg>
+  <svg class="etching" viewBox="0 0 760 490" preserveAspectRatio="xMinYMax meet"><use href="#harvest"/></svg>
+  <svg class="corner" viewBox="0 0 84 84"><use href="#fret"/></svg>
+  <div class="light"></div>
+ </div>
+ <div class="cover left" aria-hidden="true">
+  <svg class="stock"><rect width="100%" height="100%" fill="url(#paper)"/></svg>
+  <svg class="fields" viewBox="0 0 760 490" preserveAspectRatio="none"><use href="#ridges"/></svg>
+  <svg class="etching" viewBox="0 0 760 490" preserveAspectRatio="xMinYMax meet"><use href="#harvest"/></svg>
+  <svg class="corner" viewBox="0 0 84 84"><use href="#fret"/></svg>
+  <div class="light"></div>
+  <svg class="seal" viewBox="-370 -370 8740 10740">
+   <defs><path id="die"/></defs>
+   <use href="#die" fill="#fffdf6" stroke="url(#gilt)" stroke-width="630"/>
+   <use href="#die" fill="#fffdf6" stroke="white" stroke-width="100"/>
+   <path id="crest" fill="var(--green)"/>
+  </svg>
+ </div>
+ <div class="inscription">
+  <svg class="signature" viewBox="0 0 10000 2307" role="img" aria-label="中国农业大学"><path id="university" fill="#fff"/></svg>
+  <div class="motto">解民生之多艰</div>
+ </div>
+ <div class="arrival">
+  <div id="progress" aria-hidden="true"><div></div></div>
+  <div id="status" role="status">正在连接校园场景</div>
+  <div><a id="retry" href="">重新加载</a><a id="fallback" href="/?renderer=webgl" hidden>打开 WebGL 流畅版</a></div>
+ </div>
 </div>
 <script type="module" src="/main.ts"></script>
 </body>

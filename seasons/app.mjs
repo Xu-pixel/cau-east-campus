@@ -174,7 +174,15 @@ const stroll=new Map([
 ]);
 const exitIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg>';
 const touch=matchMedia('(pointer:coarse)').matches;
-function fail(e){$('loader').style.opacity=1;$('loader').hidden=false;$('status').innerText=e.message||'请开启浏览器图形加速后重试。';$('progress').hidden=true;if($('fallback'))$('fallback').hidden=false;console.error(e)}
+function fail(e){
+ const loader=$('loader');
+ loader.classList.remove('opening');
+ loader.hidden=false;
+ $('status').innerText=e.message||'请开启浏览器图形加速后重试。';
+ $('progress').hidden=true;
+ if($('fallback'))$('fallback').hidden=false;
+ console.error(e)
+}
 // One entry point. Old deep links select the same presets as the in-page controls.
 const starts=new Map([
  ['snow',  [69,3,1077,3,6]],
@@ -1383,15 +1391,19 @@ async function start(webgl,starter){
   if(warmTurns&&!warmTurns(now,active,!!detailTask))warmTurns=null;
   requestAnimationFrame(loop)
  }
- $('status').textContent='正在编译着色器与绘制首帧';
+ $('status').textContent='正在绘制东校区';
  await next();await next();
  position();engine.render(.033,walk,true);await engine.ready?.();prev=performance.now();requestAnimationFrame(loop);
- $('loader').style.opacity=0;setTimeout(()=>{
-  $('loader').hidden=true;
-  if(starter)loadDetails();
-  if(!webgl)engine.prepareTurns().then(task=>{warmTurns=task}).catch(error=>console.warn('无法预热视角',error))
- },440);
  view.addEventListener('gpucontextlost',e=>{e.preventDefault();fail(Error('图形设备已断开，恢复后请重新加载页面。'))});
+ // Only the folding leaves determine when the scene is interactive. Reduced motion has no wait.
+ const loader=$('loader');
+ loader.classList.add('opening');
+ const folds=[...loader.querySelectorAll('.cover')].flatMap(leaf=>leaf.getAnimations());
+ await Promise.allSettled(folds.map(animation=>animation.finished));
+ if(!loader.classList.contains('opening'))return; // Device loss restores the cover and retry links.
+ loader.hidden=true;
+ if(starter)loadDetails();
+ if(!webgl)engine.prepareTurns().then(task=>{warmTurns=task}).catch(error=>console.warn('无法预热视角',error))
  /* DEV */
 }
 export function boot(webgl=false,starter){requestAnimationFrame(()=>{start(webgl,starter).catch(fail)})}

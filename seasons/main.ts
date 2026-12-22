@@ -1,5 +1,10 @@
 import starterURL from './assets/starter.bin'
 import {download} from './download.mjs'
+import {shield,shieldOutline,wordmark} from './cauMarks.mjs'
+
+document.getElementById('die')!.setAttribute('d',shieldOutline)
+document.getElementById('crest')!.setAttribute('d',shield)
+document.getElementById('university')!.setAttribute('d',wordmark)
 
 const status = document.querySelector<HTMLElement>('#status')!
 const url = new URL(location.href)
