@@ -12,7 +12,11 @@
 
 合入 main 后，Actions 按固定文件名校验全部 JPEG 的摘要和尺寸，回读核对公开副本，生成首屏包与独立树皮预览。机器人在构建通过后将已核验的整组清单写入 `assets/runtime.json`。在此之前正式站沿用旧索引。私有 `material/` 和 `ref/` 下的文件不参与发布。
 
-表面包为 [CAUM](../scripts/asset-lib.mjs)，五组表面各含颜色、切线法线和粗糙度，共 15 张 1024² JPEG。
+## 素材来源
+
+[日间天空](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky)和[晚霞](https://polyhaven.com/a/qwantani_sunset_puresky)来自 Poly Haven。[树皮素材来源](rendering.md#webgpu-树皮)另列。
+
+基础表面包为 [CAUM](../scripts/asset-lib.mjs)，五组表面各含颜色、切线法线和粗糙度，共 15 张 1024² JPEG。
 
 | 表面 | CC0 来源 | 生成方式 |
 | --- | --- | --- |
@@ -66,6 +70,6 @@ gh workflow run blob.yml --ref main -f operation=archive
 gh workflow run blob.yml --ref main -f operation=publish
 ```
 
-- `audit` 只读核对两库中的六个运行输入。
+- `audit` 只读核对私有库与公开库中的 6 个基础文件和 17 张已发布的 Tatami 图集。
 - `archive` 处理待登记项。涉及运行输入时自动发布。重复执行复用同名同内容文件，冲突时停止。
 - `publish` 从私有库回读已登记的运行输入，重新烘焙，按内容摘要上传缺少的文件，核验公开副本并测试构建。成功后机器人提交索引，触发 Vercel 部署。若校验或提交失败，检查日志并重跑，原索引仍然可用。
