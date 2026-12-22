@@ -245,8 +245,9 @@ dd{margin:0;text-align:right;font-size:13px;color:var(--dim)}
  .opening .cover{animation:unfold 1.18s cubic-bezier(.48,.045,.35,.98) .16s both}
  .opening .cover.right{animation-name:unfoldRight}
  .opening .inscription,.opening .arrival{animation:liftInk .2s ease-out both}
- @keyframes unfold{to{transform:translateX(calc(-91% - var(--seal)/2 - 24px)) perspective(max(1200px,180vw)) rotateY(-44deg)}}
- @keyframes unfoldRight{to{transform:translateX(calc(91% + var(--seal)/2 + 24px)) perspective(max(1200px,180vw)) rotateY(44deg)}}
+ /* Leave room for the projecting seal at the end of the rotation. */
+ @keyframes unfold{to{transform:translateX(calc(-104% - var(--seal)/2 - 24px)) perspective(max(1200px,180vw)) rotateY(-44deg)}}
+ @keyframes unfoldRight{to{transform:translateX(calc(104% + var(--seal)/2 + 24px)) perspective(max(1200px,180vw)) rotateY(44deg)}}
  @keyframes liftInk{to{opacity:0;transform:translateY(-5px)}}
 }
 #assetStatus{font-size:12px;color:#c7dcd3;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:0 2px 6px}
