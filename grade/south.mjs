@@ -356,7 +356,8 @@ function apartment(s,api){
   for(let j=0;j<3;j++)windows('x',S,l+1.3,r-1.3,.91+j*3.74,2.2,12,1)
  }
  for(const [x,d] of [[L,-1],[R,1]]){
-  for(let j=0;j<3;j++)windows('z',x,N+.93,S-.95,.89+j*3.68,2.25,10,d);
+  // Narrow east slots and the recessed entrance are fitted in marketHousing.mjs.
+  if(d<0)for(let j=0;j<3;j++)windows('z',x,N+.93,S-.95,.89+j*3.68,2.25,10,d);
   box(0xe5e1d7,K.stone,x-d*8.02,.12,N-.19,4.15,H-.12,.43);
   for(let j=0;j<3;j++)windows('x',N-.41,x-d*8.02-1.6,x-d*8.02+1.6,.68+j*3.72,2.15,2,-1)
  }

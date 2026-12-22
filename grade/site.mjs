@@ -9,6 +9,7 @@ import {firstApproach} from './firstApproach.mjs';
 import {secondHall} from './secondHall.mjs';
 import {secondApproach} from './secondApproach.mjs';
 import {facultyCourts} from './facultyCourts.mjs';
+import {market} from './market.mjs';
 import {northGarden} from './northGarden.mjs';
 import {westWalk} from './westWalk.mjs';
 import {eastWalk} from './eastWalk.mjs';
@@ -694,6 +695,9 @@ secondHall(sharedApi,layout);
 secondApproach(sharedApi,layout);
 northGarden(sharedApi,layout);
 facultyCourts(sharedApi,layout);
+yield;
+seed=68721;
+market(sharedApi,layout);
 seed=beforeSouth;
 group('09 小品/埋地照树灯');
 for(let j=0;j<plants.length;j++){

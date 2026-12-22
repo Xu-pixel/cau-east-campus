@@ -7,6 +7,7 @@ import {teaching} from './teaching.mjs';
 import {firstHallPlan,firstDoor} from './firstHallPlan.mjs';
 import {secondHallPlan as second,secondDoor} from './secondHallPlan.mjs';
 import {facultyPins} from './facultyPlan.mjs';
+import {marketPins,stalls,workshop,waterWing,waterHall} from './marketPlan.mjs';
 export function grounds(api){
  const {group,face,flat,box,block,post,sign,tree,K,R}=api;
  const {city,stone,frame,plain,metal,grass,pave,road,glass,hedge}=K;
@@ -83,8 +84,8 @@ export function grounds(api){
  walk(5,[-216,285],[-216,311]);walk(5,[-235,285],[-235,311]);
  walk(8,[-216,343],[-216,433]);rd(5,[-279,360],[-279,299],[-148,299]);
  rd(7,[0,239],[0,408]);rd(6,[0,330],[198,330]);rd(6,[70,239],[70,330]);
- rd(6,[164,239],[164,395],[200,395]);rd(5,[164,267],[195,267],[195,329]);
- walk(4,[0,315],[-8,315]);walk(4,[164,373],[211,373],[210,302],[195,297]);
+ rd(6,[164,239],[164,395],[200,395]);rd(5,[164,267],[195,267],[195,DZ(waterHall.n-1.2)]);
+ walk(4,[0,315],[-8,315]);walk(4,[164,373],[211,373],[210,302],[DX(waterHall.r+1.15),297]);
  walk(4,[4,360],[93,360],[153,360],[164,360]);
  // 西北家属区。支路围合住宅组团，东南角留出幼儿园及南北步道。
  rd(5,[-387,-170],[-374,-55],[-387,-45],[-387,108]);rd(5,[-334,-173],[-331,-139],[-322,-63],[-327,-45],[-327,107]);
@@ -184,8 +185,12 @@ export function grounds(api){
  // 一号公寓保留测绘占地及碰撞，双塔与平台在 south.mjs 中单独建造。
  mark(14,366,151,390,3,true);mark(14,390,52,400,3,true);mark(117,390,151,400,3,true);
  group('25 校园/南区与东区楼体');
- mark(172,281,191,316,0,true); // The five-storey gable is built in eastCollege.mjs.
- mass(172,344,204,360,3,0);mass(173,379,204,391,3,3);
+ // The two arms of 88号楼 meet east of the open court beside the ball fields.
+ for(const {l,n,r,s} of [waterHall,waterWing])mark(DX(l),DZ(n),DX(r),DZ(s),0,true);
+ // The service wing and residence keep their outlines. The new shops
+ // sit behind the east pavement, facing west across the lane.
+ mark(172,344,204,360,0,true);mark(173,379,204,391,3,true);
+ for(const {l,n,r,s} of [stalls,workshop])mark(DX(l),DZ(n),DX(r),DZ(s),2,true);
  mark(176,251,238,263,0,true); // North entrance in international.mjs
  mass(228,92,252,115,4,2);mass(226,141,277,155,5,0,'八号楼');
  mass(230,177,284,192,14,3);mass(247,192,283,230,14,3,'学生二号公寓');
@@ -252,7 +257,7 @@ export function grounds(api){
   ['兴农园',-98,348,-111,332,2],['智农园',82,345,78,345,2],['一亩四园',-159,218,-139,218,2],['学源',-75,152,-76,156,2],
   ['月迹',DX(-109),DZ(270),DX(-108.64),DZ(280.85),2],['谷仓',DX(-109),DZ(229),DX(-103.47),DZ(246.12),2],['求真',-263,237,-263,236,2],['百年校钟',103,345,103,339,2]
  ])pin(...p);
- for(const [name,[x,z],[u,v]] of facultyPins)pin(name,DX(x),DZ(z),DX(u),DZ(v),2);
+ for(const [name,[x,z],[u,v]] of [...facultyPins,...marketPins])pin(name,DX(x),DZ(z),DX(u),DZ(v),2);
  group('25 校园/校道、步道与滨河绿带',false);
  function strip(points,w,c,k,y,rounded=true){
   // Extrude in final site metres. Mesh output passes through the same grid as
