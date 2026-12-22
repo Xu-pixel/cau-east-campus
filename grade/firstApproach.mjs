@@ -1,8 +1,9 @@
 // BLD-02 · From the east return of 马锦明大楼 to 一教, in site metres.
 // Fixed furniture and parking bays only, matching the rest of the campus.
-import {SX,SZ,DX,DZ} from './survey.mjs';
+import {SX,SZ} from './survey.mjs';
 import {siteTools} from './siteTools.mjs';
-import {lamp,stripe} from './lanes.mjs';
+import {stripe} from './lanes.mjs';
+import {shrubs,wheelRack,pit,bannerLamp} from './teachingDetails.mjs';
 import {firstHallPlan} from './firstHallPlan.mjs';
 
 const {axis:X,south:F,west:W,east:E,lane}=firstHallPlan;
@@ -51,37 +52,6 @@ function apron(s){
  flat(0xad9d89,K.stone,X,.048,F+4.852,8.94,.714)
 }
 
-// Low evergreen shoots above the stone rim. The spiral and paired leaves use
-// a local phase, so the avenue and the rest of the campus keep their seeds.
-function shrubs({quad,rod,K},x,z,phase){
- const colors=[0x526039,0x738040,0x64703c,0x939053,0x516640];
- for(let i=0;i<48;i++){
-  const a=i*2.39996+phase,r=Math.sqrt((i+.5)/48),h=.193+.32*(1-r*r)+.106*Math.sin(6.3*a);
-  const p=t=>[x+Math.cos(a)*r*(.47+.262*t),.693+h*t,z+Math.sin(a)*r*(.47+.262*t)];
-  rod(0x785637,K.wood,p(0),p(1),.013,.005,4);
-  for(let j=0;j<9;j++){
-   const q=p(.153+.105*j),b=a+j*2.39,c=Math.cos(b),d=Math.sin(b);
-   const point=(u,v,y)=>[q[0]+c*u-d*v,q[1]+y,q[2]+d*u+c*v];
-   const v=.027+.011*Math.sin(a-j),t=.052+.033*Math.cos(3*b);
-   quad(colors[(i*3+j)%5],K.plain,q,point(.061,v,.058),point(.136,0,t),point(.072,-v,.033))
-  }
- }
-}
-
-function wheelRack(s,x,z,count){
- const {box,rod,K,block}=s,len=count*.604;
- for(const d of both)box(ink,K.metal,x,.039,z+d*.19,len+.132,.056,.055);
- for(let i=0;i<count;i++){
-  const u=x+(i-(count-1)*.5)*.604;
-  for(const d of both){
-   rod(0x989f9d,K.metal,[u+d*.088,.07,z-.19],[u+d*.088,.397,z+.045],.022,.022,5);
-   rod(0x899190,K.metal,[u+d*.088,.397,z+.045],[u+d*.088,.07,z+.19],.021,.021,5)
-  }
-  box(0xa5aaa9,K.metal,u,.377,z+.041,.202,.038,.051)
- }
- block(x,z,len+.07,.47,.198)
-}
-
 function stands(s){
  const {box,flat,sign,block,K}=s;
  for(const d of both){
@@ -112,7 +82,7 @@ function stands(s){
 }
 
 function avenue(s,api){
- const {tree,box,sign,K}=s;
+ const {tree}=s;
  // Platanus trunks are whitewashed by treeForm. Keep the axis open even at
  // summer crown radius. The near trees flank the viewer, not the doorway.
  for(const d of both){
@@ -123,27 +93,8 @@ function avenue(s,api){
   }
   for(const offset of [15.62,36.2]){
    const x=X+offset*d,z=lane-5.129;
-   lamp(s,x,z,0,1.362,6.15);
-   api.info.push([DX(x),6.124,DZ(z+1.36),1.045]);
-   for(const y of [2.675,4.965])box(0xa5a7a4,K.metal,x,y,z,1.638,.043,.061);
-   for(const b of both){
-    const a=x+b*.422;
-    box(0xa8362f,K.fabric,a,2.709,z,.654,2.24,.034);
-    box(0xdb9d72,K.plain,a,2.866,z+.023,.646,.043,.012);
-    box(0xe5b484,K.plain,a,4.713,z+.024,.643,.027,.012);
-    for(const [i,ch] of [...(b===1?'育天下之英才':'解民生之多艰')].entries())
-     sign(ch,a,4.43-i*.258,z+.043,.211,.214,'s','#f8e6cb','serif')
-   }
+   bannerLamp(s,api,x,z)
   }
- }
-}
-
-function pit(s,x,z,y){
- const {box,flat,K}=s;
- flat(0x5a5143,K.plain,x,y+.012,z,1.22,1.27);
- for(const d of both){
-  box(grey,K.stone,x,y,z+d*.641,1.346,.042,.078);
-  box(grey,K.stone,x+d*.633,y,z,.072,.042,1.211)
  }
 }
 

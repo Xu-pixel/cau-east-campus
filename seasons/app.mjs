@@ -104,6 +104,7 @@ stations.push(
 );
 import {photoViews} from '../grade/photoViews.mjs';
 import {firstDoor,firstForecourt,firstGaze,firstViews} from '../grade/firstHallPlan.mjs';
+import {secondDoor,secondForecourt,secondGaze,secondViews,secondCourse} from '../grade/secondHallPlan.mjs';
 const atGym=i=>i===4||i===10||(i>=47&&i<=50);
 // South walk-ups use final site metres, after the legacy survey pass.
 stations.push(
@@ -141,9 +142,13 @@ for(const {number,label,pose} of photoViews)stations.push([padPhoto(number)+' '+
 const firstStart=stations.length;
 const isPhoto=i=>i>=photoStart&&i<firstStart;
 stations.push(...firstViews);
+const secondStart=stations.length;
+stations.push(...secondViews);
+const atSecond=i=>i>=secondStart&&i<secondStart+secondViews.length;
 const northTrail=[[-112.1,-330.42],...[[ -118.2,-357.8],[-126.3,-382.2],[-155.8,-438],[-173.5,-482.8],[-193.1,-530.9]].map(metric)];
 const stroll=new Map([
  ...firstViews.map((_,i)=>[firstStart+i,firstDoor]),
+ ...secondViews.map((_,i)=>[secondStart+i,secondDoor]),
  ...eastTargets.map((goal,i)=>[eastStart+i,goal]),
  ...westViews.map((_,i)=>[westStart+i,i===westViews.length-1||i===8?westTrail[0]:westTrail.at(-1)]),
  [70,[-54.95,411.1]],
@@ -184,6 +189,7 @@ function fail(e){$('loader').style.opacity=1;$('loader').hidden=false;$('status'
 // One entry point. Old deep links select the same presets as the in-page controls.
 const starts=new Map([
  ['yijiao',[firstStart,3,886,0,3]],
+ ['erjiao',[secondStart,3,886,0,3]],
  ['snow',  [69,3,1077,3,6]],
  ['wind',  [66,2,505,0,4]],
  ['light', [0,2,383,0,4]],
@@ -445,7 +451,8 @@ async function start(webgl,starter){
   ['公寓与路', [61,62,63,64,65,52,53,54,9,17,12,40,55,56,57,18]],
   ['图书馆', [70,67,68,69,58,59,60,3,8,7,1,2,16,4,19,20,21,22,13,14,23,24,26,28,29,32,33]],
   ['体育馆', [5,87,86,91,92,48,49,11,50,51,46,66,30,27,88,89,90,10,31]],
-  ['教学区等', [41,42,43,44,45,47,6,25,34,...firstViews.map((_,i)=>firstStart+i+1),79,80,35,36,37,38,39,15]],
+  ['教学区等', [41,42,43,44,45,47,6,25,34,79,80,35,36,37,38,39,15]],
+  ['一教与二教',[...firstViews.map((_,i)=>firstStart+i+1),...secondViews.map((_,i)=>secondStart+i+1)]],
   ['南区', [71,72,73,74,75,76,77,78,81,82,83,84,85]],
   ['西门沿线',westViews.map((_,i)=>westStart+i+1)],
   ['东南沿线',eastViews.map((_,i)=>eastStart+i+1)],
@@ -698,6 +705,7 @@ async function start(webgl,starter){
   }
   if(place>=westStart&&place<westStart+westViews.length)result=westCourse(nav,p,[x,z]);
   if(place>=eastStart&&place<photoStart)result=eastCourse(nav,place-eastStart,p,[x,z]);
+  if(atSecond(place))result=secondCourse(nav,p,[x,z]);
   result??=nav.route(p,[x,z]);
   while(result.length&&hypot(result[0][0]-p[0],result[0][1]-p[1])<.045)result.shift();
   if(!result.length){hint(hypot(x-p[0],z-p[1])<.45?'已到达':'这里无法到达，请选择附近的步道',2100);return}
@@ -943,6 +951,7 @@ async function start(webgl,starter){
     else if(guided)[yaw,pitch]=trailView(progress/Math.hypot(traverse[2]-traverse[0],traverse[3]-traverse[1]));
     else{
      const look=place>=eastStart&&place<photoStart?eastGaze(path,p):
+      atSecond(place)?secondGaze(path,p):
       place>=firstStart&&place<firstStart+firstViews.length?firstGaze(path,p):null;
      const theta=(look?.[0]??atan2(dx,-dz))-yaw;
      // Limit turns on guided approaches. Manual look-around takes precedence.
@@ -1048,6 +1057,7 @@ async function start(webgl,starter){
  // destination from its forecourt, with space to take off above the trees.
  const forecourts=new Map([
   ['第一教学楼',firstForecourt],
+  ['第二教学楼',secondForecourt],
   ['主楼',[-214.69,397.78,.268]],
   ['西门',[-480.98,122.1,.108]],['理学院',[-388.46,121.72,.179]],['食品学院',[-140.21,120.25,.141]],
   ['东南门',[-54.99,444.1,.057]],['一号公寓',[83.36,360.41,.292]],['百年校钟',[107.77,360.56,.055]],

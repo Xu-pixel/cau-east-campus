@@ -35,7 +35,7 @@ export function mainHall(api){
  }
 }
 const cream=0xd8cbb7,edge=0xede2cc,ochre=0xac967d,brown=0x7f705e,bronze=0x443a31;
-function facade({K,box,block,part}){
+function facade({K,box,block,part,face}){
  const {stone,metal,frame,lit,glass,glow,plaster}=K;
  const left=SX(-258)-axis,right=SX(-168)-axis,back=SZ(318)-front;
  const height=15.96;
@@ -61,6 +61,27 @@ function facade({K,box,block,part}){
   for(const s of [-1,1]){
    box(cream,stone,x,h+.03,z+s*(d*.5-.085),w,.46,.19);
    box(0xb7ab96,stone,x+s*(w*.5-.085),h+.03,z,.18,.45,d)
+  }
+ }
+ // Details visible on the way to the west teaching hall share the main
+ // building's level datum. The pavement slopes appreciably at this corner.
+ function westBay(x,y,z,dx,dz,i,j){
+  const at=(u,v,t)=>[x+dz*u+dx*t,y+v,z-dx*u+dz*t];
+  function panel(c,k,u,v,w,h,t){
+   const a=u-w/2,b=u+w/2;
+   face(c,k,at(a,v,t),at(b,v,t),at(b,v+h,t),at(a,v+h,t))
+  }
+  panel(0x574f42,frame,0,.074,.06,2.151,.214);
+  panel(0x574f42,frame,0,1.53,1.79,.063,.221);
+  if(!j){
+   for(let n=-4;n<=4;n++)panel(0x616260,K.plain,n*.187,.046,.039,2.191,.299);
+   for(const v of [.228,1.94])panel(0x555754,K.plain,0,v,1.838,.046,.314)
+  }
+  if(j===2&&i%3!==1||i%3===1&&(j===1||j===3)){
+   const [u,v,t]=at(.386,-.839,.375);
+   box(0x7a7367,frame,u,v-.061,t,dx?.486:.954,.075,dx?.954:.486);
+   box(0xd4cebf,metal,u,v,t,dx?.416:.873,.609,dx?.873:.416);
+   panel(0xb2b3ad,K.fan,.386,-.819,.809,.568,.595)
   }
  }
  mass(left-.14,right+.14,back,0,height,0xb6a990);
@@ -89,6 +110,15 @@ function facade({K,box,block,part}){
   const x=(outer+inset)/2,w=Math.abs(outer-inset);
   const n=SZ(311)-front,f=SZ(347)-front;
   mass(Math.min(outer,inset),Math.max(outer,inset),n,f,height+.16,0xbdb097);
+  if(side<0){
+   box(0xaea89c,stone,outer-.086,-.27,(n+f)/2,.217,1.09,f-n);
+   box(0xcac6ba,stone,outer-.119,.781,(n+f)/2,.249,.103,f-n+.076);
+   for(const i of [.049,5,10.958]){
+    const z=n+(f-n)*i/11;
+    box(0x7c776a,frame,outer-.164,.612,z,.164,14.811,.153);
+    block(outer-.166,z,.199,.179)
+   }
+  }
   const endCount=side<0?4:3;
   for(let i=0;i<endCount;i++){
    const u=x+w*((i+.5)/endCount-.5);
@@ -107,7 +137,8 @@ function facade({K,box,block,part}){
      const y=1.1+j*3.8;
      box(0x433930,frame,u,y,z,.15,2.3,1.87);
      box(0x506b7a,(i+j*2)%8===2?lit:glass,u+.095*s,y+.075,z,.05,2.15,1.71);
-     box(cream,stone,u,y-.09,z,.37,.135,2.03)
+     box(cream,stone,u,y-.09,z,.37,.135,2.03);
+     if(side<0&&(s<0||z<back-.9))westBay(u,y,z,s,0,i,j)
     }
    }
   }
@@ -120,7 +151,8 @@ function facade({K,box,block,part}){
     const y=1.09+j*3.76;
     box(bronze,frame,x,y,n-.056,1.91,2.32,.15);
     box(0x46616c,(i+3*j)%9===4?lit:glass,x,y+.08,n-.147,1.74,2.15,.048);
-    box(cream,stone,x,y-.12,n-.15,2.15,.136,.33)
+    box(cream,stone,x,y-.12,n-.15,2.15,.136,.33);
+    if(x<0)westBay(x,y,n,0,-1,i,j)
    }
   }
  }

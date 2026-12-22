@@ -5,20 +5,22 @@ import assert from 'node:assert/strict';
 import {build} from '../grade/site.mjs';
 import {closePavingGaps,plazaRuns} from '../seasons/paving.mjs';
 import {navigation} from '../grade/nav.mjs';
+import {labelSlots} from '../seasons/labels.mjs';
 import {icb,landingHeight} from '../grade/icbAccess.mjs';
 import {altitude} from '../grade/relief.mjs';
 import {firstHallPlan,firstDoor,firstForecourt,firstGaze,firstViews} from '../grade/firstHallPlan.mjs';
+import {secondHallPlan,secondDoor,secondForecourt,secondGaze,secondViews,secondCourse} from '../grade/secondHallPlan.mjs';
 
 const meshes=new Map(),plazaBands=[],paving=[];
 const data=build({webLOD:true,filteredJoints:true,plazaBands,emit(part){
  if(part.name.startsWith('29 地形/')&&part.color.some((v,i)=>i%4===3&&v===5))paving.push(part);
- if(/主楼前石雕|一教|馆前|南站|国际学院|操场东/.test(part.name))meshes.set(part.name,part)
+ if(/主楼前石雕|一教|二教|馆前|南站|国际学院|操场东/.test(part.name))meshes.set(part.name,part)
 }});
 const nav=navigation(data);
 const entrance=name=>data.layout.pins.find(([label])=>label===name).slice(3,5);
 
 test('local landmark meshes have valid vertices and nonzero triangles',()=>{
- for(const token of ['主楼前石雕','一教塔楼','一教柱廊','馆前体育群雕','国际学院','南站','操场东']){
+ for(const token of ['主楼前石雕','一教塔楼','一教柱廊','二教西楼','二教门廊','馆前体育群雕','国际学院','南站','操场东']){
   assert([...meshes.keys()].some(key=>key.includes(token)),token)
  }
  for(const [name,{position:p,normal,color,index}] of meshes){
@@ -86,6 +88,70 @@ test('BLD-02 first hall approach, covered entry and the two independent school e
  walk(behindMain,a);walk(behindMain,b);walk(a,b);
  walk(entrance('主楼'),a);
  walk([west,lane],[east,lane],true)
+});
+
+test('the teaching avenues share only identical sign rasters within one atlas',()=>{
+ const slots=labelSlots(data.signs);
+ assert.equal(slots.length,data.signs.length);
+ assert(slots.every(s=>s.col+s.dw<=4096&&s.row+s.dh<=4096));
+ const flag={text:'育',color:'#f8e6cb',style:'serif',w:.211};
+ const [a,b,...variants]=labelSlots([flag,{...flag,dir:'n',x:13},
+  {...flag,color:'#452e22'},{...flag,style:''},{...flag,w:3.4}]);
+ assert.equal(a,b);
+ assert.equal(new Set([a,...variants]).size,4)
+});
+
+test('BLD-02 west hall has a clear entrance and two paved approaches from the main hall',()=>{
+ const {axis:x,north,west,east,south,wing,shoulder,lane,backLane}=secondHallPlan;
+ const b=entrance('第二教学楼'),a=entrance('第一教学楼');
+ const footprint=rect=>data.layout.buildings.some(p=>rect.every((v,i)=>Math.abs(v-p[i])<.002));
+ assert(footprint([west,north,east,wing])&&footprint([x-shoulder,wing,x+shoulder,south]));
+ assert(east<firstHallPlan.west&&wing<south);
+ assert(Math.hypot(b[0]-secondDoor[0],b[1]-secondDoor[1])<.002);
+ assert(data.signs.some(t=>t.text==='第二教学楼'&&t.dir==='s'&&Math.abs(t.x-x)<.002));
+ const court=secondForecourt.slice(0,2);
+ assert.deepEqual(nav.landing(...court),court);
+ assert(b[1]>south+5&&b[1]<lane-4.15);
+ for(const [label,,v] of secondViews){
+  const p=[v[0],v[2]];
+  assert.deepEqual(nav.spawn(...p),p,label);
+  const course=secondCourse(nav,p,b)??nav.route(p,b);
+  assert(course.length,label);
+  let u=p;
+  for(const q of course){
+   walk(u,q,true);
+   const n=Math.ceil(Math.hypot(q[0]-u[0],q[1]-u[1])/.17);
+   for(let i=0;i<=n;i++){
+    const k=i/n,mat=data.surface.material(u[0]*(1-k)+q[0]*k,u[1]*(1-k)+q[1]*k);
+    assert(mat>=0&&mat!==8,label+' leaves paving at '+i)
+   }
+   u=q
+  }
+  assert(Math.hypot(u[0]-b[0],u[1]-b[1])<.002);
+  const [yaw,pitch]=secondGaze(course,p);
+  assert(Number.isFinite(yaw)&&pitch>0&&pitch<.26);
+  assert.equal(secondGaze([p],b),null);
+  walk(b,p)
+ }
+ const turn=[x,backLane],behind=[x+45.25,backLane];
+ assert.deepEqual(secondCourse(nav,behind,b),[turn,b]);
+ assert.equal(secondCourse(nav,b,behind),undefined);
+ assert.equal(secondGaze([a],b),null);
+ assert(Math.abs(secondGaze([turn,b],behind)[0]+Math.PI/2)<.001);
+ assert(Math.abs(secondGaze([b],turn)[0])<.001);
+ walk([-223.31,backLane],turn,true);walk(turn,b,true);
+ walk([x,367],b,true);walk([west,lane],[firstHallPlan.east,lane],true);
+ walk(entrance('主楼'),b);walk(b,a);
+ // Reach all three door leaves on foot. No walking through a pier, a pot
+ // or the facade, including when approaching the portico from the side.
+ walk(b,[x,south+1.92],true);
+ walk([x-6.12,south+1.92],[x+6.12,south+1.92],true);
+ for(const d of [-1,1]){
+  walk([x+d*2.572,south+5.77],[x+d*2.572,south+1.18],true);
+  assert(!nav.open(x+d*1.286,south+3.339));
+  assert(!nav.open(x+d*5.11,south+3.628))
+ }
+ assert(!nav.clear(b,[x,south-.05]));
 });
 
 test('pending dining locations leave the ICB approach unmarked and passable',()=>{

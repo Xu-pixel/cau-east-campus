@@ -6,6 +6,8 @@ import {grounds} from './grounds.mjs';
 import {mainHall} from './mainHall.mjs';
 import {firstHall} from './firstHall.mjs';
 import {firstApproach} from './firstApproach.mjs';
+import {secondHall} from './secondHall.mjs';
+import {secondApproach} from './secondApproach.mjs';
 import {westWalk} from './westWalk.mjs';
 import {eastWalk} from './eastWalk.mjs';
 import {southCampus} from './south.mjs';
@@ -643,6 +645,9 @@ seed=481723;
 eastWalk(sharedApi,layout);
 firstHall(sharedApi,layout);
 firstApproach(sharedApi,layout);
+seed=195312;
+secondHall(sharedApi,layout);
+secondApproach(sharedApi,layout);
 seed=beforeSouth;
 group('09 小品/埋地照树灯');
 for(let j=0;j<plants.length;j++){

@@ -3,11 +3,12 @@
 // 北面与端墙未拍全，按原测绘边界和可见的层高、窗距补齐。
 import {siteTools} from './siteTools.mjs';
 import {firstHallPlan} from './firstHallPlan.mjs';
+import {star,plane,windowBay,cooler} from './teachingDetails.mjs';
 
 const {axis:X,south:F,west:W,east:E,north:N}=firstHallPlan;
 const bay=2.44,tower=6.10,shoulder=10.18,step=3.97;
-const brick=0xb57f54,honey=0xbf8d60,umber=0x82563c,lintel=0x8c6348;
-const stone=0xc7b498,edge=0xe2d2b5,base=0xaaa9a3,bronze=0x493f34,dark=0x302d29;
+const brick=0xb57f54,honey=0xbf8d60,lintel=0x8c6348;
+const stone=0xc7b498,edge=0xe2d2b5,base=0xaaa9a3,bronze=0x493f34;
 
 export function firstHall(api,plan){
  const s=siteTools(api,plan,'一教'),{box,block,K}=s;
@@ -77,51 +78,6 @@ export function firstHall(api,plan){
  returns(s);
  group('柱廊');
  portico(s);
-}
-
-// The star is a shallow, folded metal relief. Alternating facets catch the sun.
-function star({K,quad},x,y,z,r){
- const p=Array.from({length:10},(_,i)=>{
-  const a=Math.PI*(.5+i/5),t=i%2?r*.403:r;
-  return [x+Math.cos(a)*t,y+Math.sin(a)*t,z+(i%2?.024:.086)]
- });
- for(let i=0;i<10;i++){
-  const a=p[i],b=p[(i+1)%10];
-  quad(i%2?0xc1241c:0xe23b25,K.plain,[x,y,z+.189],a,b);
-  quad(0x812821,K.metal,b,a,[a[0],a[1],z-.023],[b[0],b[1],z-.023])
- }
-}
-
-function plane(s,c,k,x,y,z,w,h){
- const l=x-w/2,r=x+w/2;
- s.quad(c,k,[l,y,z],[r,y,z],[r,y+h,z],[l,y+h,z])
-}
-
-function windowBay(s,x,y,z,w,h,seed){
- const {K,box}=s;
- // Windows sit back from the pilasters. Use flat glazing and just the visible
- // sash edges, so the tall repeated bays do not become rows of full boxes.
- const tint=[0x3d5153,0x465758,0x45575a,0x465554,0x526769,0x38474a][seed%6];
- box(bronze,K.frame,x,y-.038,z+.026,w+.099,h+.112,.115);
- plane(s,seed%11===5?0x92a69f:tint,seed%11===5?K.lit:K.window,x,y,z+.091,w,h);
- const offset=seed%3===1?.206:.165;
- for(const d of [-1,1]){
-  const x1=x+d*w*offset;
-  plane(s,dark,K.frame,x1,y,z+.108,.045,h);
-  plane(s,bronze,K.frame,x+d*w*.331,y+h*(seed%4===1?.425:.611),z+.112,w*.342,.046)
- }
- if(h>3)plane(s,bronze,K.frame,x,y+h*.392,z+.119,w,.078);
- box(0x88755d,K.stone,x,y-.074,z+.091,w+.17,.079,.207)
-}
-
-function cooler(s,x,y,z,pair=false){
- const {K,box}=s,h=pair?1.25:.632;
- if(pair)y-=.589;
- box(0x766b5e,K.metal,x,y-.037,z+.189,.829,.081,.481);
- box(0xd9d3c4,K.metal,x,y,z+.238,.913,h,.421);
- // The shared fan atlas keeps the grille legible once its bars are subpixel.
- for(let i=0;i<(pair?2:1);i++)
-  plane(s,0xbab8b0,K.fan,x,y+.022+i*.614,z+.454,.881,.59)
 }
 
 // Staggered headers, one then two, along the narrow projecting brick piers.
