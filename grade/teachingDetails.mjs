@@ -91,17 +91,19 @@ export function pit(s,x,z,y){
  }
 }
 
-export function bannerLamp(s,api,x,z){
+export function bannerLamp(s,api,x,z,west=false){
  const {box,sign,K}=s;
- lamp(s,x,z,0,1.362,6.15);
- api.info.push([DX(x),6.124,DZ(z+1.36),1.045]);
- for(const y of [2.675,4.965])box(0xa5a7a4,K.metal,x,y,z,1.638,.043,.061);
+ const X=(u,v)=>west?x-v:x+u,Z=(u,v)=>west?z+u:z+v;
+ const rail=(c,k,u,y,v,w,h,d)=>box(c,k,X(u,v),y,Z(u,v),west?d:w,h,west?w:d);
+ lamp(s,x,z,west?-1.362:0,west?0:1.362,6.15);
+ api.info.push([DX(X(0,1.36)),6.124,DZ(Z(0,1.36)),1.045]);
+ for(const y of [2.675,4.965])rail(0xa5a7a4,K.metal,0,y,0,1.638,.043,.061);
  for(const b of both){
-  const a=x+b*.422;
-  box(0xa8362f,K.fabric,a,2.709,z,.654,2.24,.034);
-  box(0xdb9d72,K.plain,a,2.866,z+.023,.646,.043,.012);
-  box(0xe5b484,K.plain,a,4.713,z+.024,.643,.027,.012);
+  const a=b*.422;
+  rail(0xa8362f,K.fabric,a,2.709,0,.654,2.24,.034);
+  rail(0xdb9d72,K.plain,a,2.866,.023,.646,.043,.012);
+  rail(0xe5b484,K.plain,a,4.713,.024,.643,.027,.012);
   for(const [i,ch] of [...(b===1?'育天下之英才':'解民生之多艰')].entries())
-   sign(ch,a,4.43-i*.258,z+.043,.211,.214,'s','#f8e6cb','serif')
+   sign(ch,X(a,.043),4.43-i*.258,Z(a,.043),.211,.214,west?'w':'s','#f8e6cb','serif')
  }
 }

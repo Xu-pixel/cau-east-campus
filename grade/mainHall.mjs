@@ -35,7 +35,7 @@ export function mainHall(api){
  }
 }
 const cream=0xd8cbb7,edge=0xede2cc,ochre=0xac967d,brown=0x7f705e,bronze=0x443a31;
-function facade({K,box,block,part,face}){
+function facade({K,box,block,part,face,api}){
  const {stone,metal,frame,lit,glass,glow,plaster}=K;
  const left=SX(-258)-axis,right=SX(-168)-axis,back=SZ(318)-front;
  const height=15.96;
@@ -143,19 +143,7 @@ function facade({K,box,block,part,face}){
    }
   }
  }
- for(const [l,r,n] of [[left,right,back],[SX(-272)-axis,left,SZ(311)-front],[right,SX(-154)-axis,SZ(311)-front]]){
-  const count=Math.round((r-l)/3.2);
-  for(let i=0;i<count;i++){
-   const x=l+(r-l)*(i+.5)/count;
-   for(let j=0;j<4;j++){
-    const y=1.09+j*3.76;
-    box(bronze,frame,x,y,n-.056,1.91,2.32,.15);
-    box(0x46616c,(i+3*j)%9===4?lit:glass,x,y+.08,n-.147,1.74,2.15,.048);
-    box(cream,stone,x,y-.12,n-.15,2.15,.136,.33);
-    if(x<0)westBay(x,y,n,0,-1,i,j)
-   }
-  }
- }
+ northEntrance({K,box,block,part,face,api},left,right,back);
  part('中厅');
  mass(-8.25,8.25,-12.2,1.15,20.1,cream);
  block(0,.58,16.51,1.21);
@@ -178,6 +166,78 @@ function facade({K,box,block,part,face}){
  for(let i=-1;i<=1;i++)box(edge,stone,i*3.12,16.0,1.995,2.65,.39,.081);
  box(0xffe2ad,glow,0,15.72,2.136,10.4,.084,.07);
  box(0xffe7ab,glow,0,19.9,1.69,9.97,.084,.07)
+}
+
+// The teaching street faces the smaller north entrance. A shallow porch,
+// a closely spaced central window stack and a high name panel identify it.
+function northEntrance({K,box,block,part,face,api},left,right,back){
+ const {stone,frame,glass,lit,metal,plaster}=K;
+ const n=back-.938,w=8.19,flank=SZ(311)-front;
+ part('北门与花带侧立面',back);
+ function bay(x,y,z,width,index,ac){
+  box(bronze,frame,x,y,z-.067,width+.113,1.946,.155);
+  box(0x43545a,index%13===6?lit:glass,x,y+.062,z-.153,width,1.816,.042);
+  box(bronze,metal,x,y+.031,z-.182,.061,1.88,.046);
+  box(bronze,metal,x,y+1.483,z-.184,width,.053,.046);
+  box(cream,stone,x,y-.09,z-.162,width+.271,.099,.367);
+  if(!ac)return;
+  const u=x+.416,v=y-.829,f=z-.592;
+  box(0x81776b,frame,u,v-.052,z-.344,.912,.066,.527);
+  box(0xd4cdbb,metal,u,v,z-.356,.851,.58,.432);
+  face(0xb8b5ab,K.fan,[u+.395,v,f],[u-.395,v,f],[u-.395,v+.558,f],[u+.395,v+.558,f])
+ }
+ for(const [l,r,z] of [[left,-w,back],[w,right,back],[SX(-272)-axis,left,flank],[right,SX(-154)-axis,flank]]){
+  const count=Math.round((r-l)/3.394),pitch=(r-l)/count;
+  box(0x867f72,stone,(l+r)/2,-.487,z-.081,r-l,1.119,.237);
+  for(let i=0;i<count;i++){
+   const x=l+pitch*(i+.5);
+   if(z===back)box(0xc9baa6,plaster,x-pitch*.5,.634,z-.091,.245,14.784,.251);
+   for(let j=0;j<5;j++){
+    const id=5*i+3*j;
+    bay(x,.858+j*3.059,z,1.467,id,j>0&&id%4!==2)
+   }
+  }
+ }
+ box(0xc2b49d,plaster,0,-.56,(n-12.12)*.5,w*2,19.986,-12.12-n);
+ box(ochre,stone,0,19.297,n-.123,2*w+.26,.28,.446);
+ box(edge,stone,0,19.566,(n-12.12)*.5-.213,w*2+.66,.21,-11.678-n);
+ box(0xc2b6a3,stone,0,19.771,n+.018,w*2,.369,.21);
+ box(0x898072,stone,0,-.287,n-.092,w*2,.891,.234);
+ block(0,back-.503,w*2,1.223);
+ for(const d of [-1,1]){
+  box(ochre,stone,d*(w-.217),.591,n-.156,.393,18.797,.36);
+  box(cream,plaster,d*4.315,.612,n-.128,.308,18.693,.32);
+  for(let j=0;j<5;j++)bay(6.204*d,1.015+j*3.4,n,1.445,j+6+d,j>0&&j<4)
+ }
+ for(let i=-1;i<=1;i++){
+  const x=i*2.711;
+  for(let j=0;j<4;j++)bay(x,4.13+j*3.363,n,i?1.209:1.856,3*j+i,false);
+  box(0x423b31,frame,x,-.096,n-.127,2.389,2.98,.239);
+  for(const d of [-1,1]){
+   box(0x344142,K.window,x+.561*d,.079,n-.262,1.039,2.299,.078);
+   box(0xb1a494,metal,x+.106*d,.87,n-.36,.038,.528,.057)
+  }
+  box(0x71776f,glass,x,2.497,n-.266,2.188,.337,.061)
+ }
+ block(0,n-.21,7.961,.414);
+ // Projecting canopy and the short return walls at the top-floor balcony.
+ for(const d of [-1,1]){
+  const x=d*4.017;
+  box(cream,plaster,x,-.296,n-2.432,.743,3.334,.683);
+  block(x,n-2.432,.761,.736);
+  box(cream,stone,x,13.467,n-.612,.215,.78,1.309)
+ }
+ box(0xaa9984,stone,0,2.964,n-1.578,9.367,.549,3.199);
+ box(edge,stone,0,3.473,n-1.579,9.473,.16,3.252);
+ box(ochre,stone,0,13.317,n-.667,8.836,.291,1.409);
+ box(edge,stone,0,13.567,n-.723,8.878,.164,1.516);
+ box(cream,plaster,0,13.713,n-1.257,8.294,.651,.218);
+ box(edge,stone,0,14.332,n-1.273,8.452,.117,.289);
+ for(let i=-3;i<=3;i++)box(ochre,stone,i*1.143,13.785,n-1.381,.078,.546,.07);
+ for(const [i,c] of [...'马锦明大楼'].entries()){
+  const x=axis+(2-i)*1.419;
+  api.sign(c,DX(x),17.383,DZ(front+n-.034),DX(x+.5)-DX(x-.5),.93,'n','#352b21','serif')
+ }
 }
 function portico({K,box,block,api}){
  const {frame,glass,lit,stone,metal,glow}=K;

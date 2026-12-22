@@ -81,14 +81,16 @@ function pier(s,x,z,h,w,full=true){
 function tower(s){
  const {K,box}=s;
  for(let i=-2;i<=2;i++)for(let j=Math.abs(i)===2?0:1;j<4;j++){
-  const x=X+i*bay;
-  windowBay(s,x,1.01+j*storey,F,1.526,j===3?3.037:2.51,21+i+j*5)
+  const x=X+i*bay,y=1.01+j*storey;
+  windowBay(s,x,y,F,1.526,j===3?3.037:2.51,21+i+j*5);
+  if(j<3)grille(s,x,y,F,1.526,2.51);
+  if(j===2||j===3&&i%2===0)cooler(s,x+(i%2?.285:-.292),y-.804,F)
  }
  // Five tall windows framed by pale, uninterrupted ribs above the porch.
  for(let i=-3;i<3;i++){
   const x=X+(i+.5)*bay;
   box(0x8d735a,K.brick,x,.74,F+.12,.598,15.561,.32);
-  box(0xc2b7a1,K.plaster,x,.748,F+.303,.426,15.29,.154);
+  box(0xb3a88e,K.plaster,x,.748,F+.303,.426,15.29,.154);
   box(0xa69375,K.stone,x,15.873,F+.272,.523,.241,.436);
   box(cream,K.stone,x,16.073,F+.285,.683,.22,.578)
  }
@@ -97,6 +99,7 @@ function tower(s){
   for(let j=0;j<4;j++){
    const y=.982+j*storey;
    windowBay(s,x,y,F,1.764,2.471,19+d+j);
+   if(j<2)grille(s,x,y,F,1.764,2.471);
    if(j===1||j===3)cooler(s,x-d*.418,y-.819,F)
   }
   pier(s,X+d*(core+.428),F,15.93,.934);
@@ -111,6 +114,14 @@ function tower(s){
  box(0xd9c9ac,K.stone,X,17.26,F+.025,7.815,1.346,.47);
  box(cream,K.stone,X,18.589,F+.037,8.037,.121,.636);
  star(s,X,17.961,F+.272,.659)
+}
+
+// The upper windows above the porch and the ground floor have pale iron
+// guards in front of the dark sashes. Keep the grilles coplanar.
+function grille(s,x,y,z,w,h){
+ const line=(u,v,a,b)=>plane(s,0x8e8e85,s.K.plain,x+u,y+v,z+.169,a,b);
+ for(let i=-4;i<=4;i++)line(i*w/9,.016,.032,h-.032);
+ for(const v of [.11,.716,h-.692,h-.146])line(0,v,w,.037)
 }
 
 // Repeated rectilinear fretwork. The strokes are flat, with depth only on
@@ -157,6 +168,7 @@ function wing(s,d){
   for(let j=0;j<3;j++){
    const y=.959+j*storey,bal=deck&&j>0;
    windowBay(s,x,y-(bal?.65:0),Z,Math.abs(pitch)-1.137,bal?3.107:2.457,14+3*i+j+d);
+   if(!j)grille(s,x,y,Z,Math.abs(pitch)-1.137,2.457);
    if(bal)balcony(s,x,y-.937);
    else if(j>0&&(i*5+2*j+d+2)%4!==0)cooler(s,x+d*.342,y-.812,Z)
   }
@@ -205,11 +217,10 @@ function rear(s){
 }
 
 function portico(s){
- const {K,box,block,flat,sign,post,glow}=s;
- const line=F+3.339,pitch=2.572,wood=0x705344;
+ const {K,box,block,sign,post,glow}=s;
+ const line=F+3.339,pitch=2.572,wood=0x592b21;
  box(0xa49b86,K.stone,X,-.192,F+.237,8.597,3.98,.584);
  block(X,F+.27,8.597,.54);
- flat(0xc5b9a5,K.stone,X,.066,F+2.099,8.768,3.888);
  // The roof steps out over four square pillars. The plinth and capital
  // extend only a little beyond their shafts to keep the openings clear.
  box(stone,K.stone,X,3.622,F+1.969,8.954,.426,3.957);
@@ -220,8 +231,8 @@ function portico(s){
  box(0x6e6b60,K.frame,X,4.727,F+1.77,8.063,.057,3.405);
  for(const i of [-1.5,-.5,.5,1.5]){
   const x=X+pitch*i;
-  box(0xd5ccba,K.plaster,x,.045,line,.621,3.591,.666);
-  box(stone,K.stone,x,-.092,line,.681,.373,.724);
+  box(0xcac1ad,K.plaster,x,.472,line,.621,3.164,.666);
+  box(0x453d36,K.stone,x,.367,line,.681,.287,.724);
   box(cap,K.stone,x,3.408,line,.773,.227,.798);
   box(stone,K.stone,x,3.363,line+.324,.256,.311,.255);
   box(0xb8aa92,K.plaster,x,-.07,F+.541,.708,3.724,.321);
@@ -231,14 +242,15 @@ function portico(s){
  }
  for(const i of [-1,0,1]){
   const x=X+i*pitch;
-  box(wood,K.wood,x,.059,F+.604,1.841,3.167,.193);
-  box(0x273739,K.glass,x,2.521,F+.712,1.622,.581,.054);
+  box(0x3f2921,K.frame,x,.341,F+.604,1.841,2.917,.193);
+  box(0x283032,K.window,x,2.716,F+.712,1.622,.417,.054);
   for(const d of both){
    const u=x+d*.423;
-   box(0x253638,K.glass,u,.239,F+.729,.744,2.118,.049);
-   box(wood,K.wood,u,.867,F+.769,.757,.103,.036);
-   box(0xbcaa83,K.metal,x+d*.121,.846,F+.858,.044,.737,.063);
-   for(const y of [.894,1.526])box(0x9d937a,K.metal,x+d*.121,y,F+.789,.05,.045,.118)
+   box(wood,K.wood,u,.423,F+.729,.809,2.198,.052);
+   box(0x44231b,K.wood,u,.594,F+.764,.626,.719,.031);
+   box(0x242a28,K.window,u,1.464,F+.764,.626,1.03,.035);
+   box(0xb19a6d,K.metal,x+d*.121,1.143,F+.868,.038,.662,.047);
+   for(const y of [1.174,1.764])box(0x907e60,K.metal,x+d*.121,y,F+.8,.043,.041,.115)
   }
   // A recessed lintel carries the fretwork. With a large depth gap to the
   // glass, the gaps in the relief would sparkle from the opposite pavement.
@@ -253,9 +265,9 @@ function portico(s){
  sign('第二教学楼',X,3.279,line+.323,1.552,.375,'s','#332119','serif');
  for(const d of both){
   const x=X+pitch*1.5*d;
-  box(0x806a45,K.frame,x,1.524,line+.349,.514,.319,.058);
-  box(0xd3b67e,K.metal,x,1.54,line+.385,.478,.278,.026);
-  for(let i=0;i<3;i++)plane(s,0x735e3d,K.plain,x,1.619+i*.054,line+.408,i===2?.251:.356,.018);
+  box(0x806a45,K.frame,x,1.917,line+.349,.514,.319,.058);
+  box(0xd3b67e,K.metal,x,1.933,line+.385,.478,.278,.026);
+  for(let i=0;i<3;i++)plane(s,0x735e3d,K.plain,x,2.012+i*.054,line+.408,i===2?.251:.356,.018);
   box(0x8f897c,K.metal,X+d*.743,4.313,F+3.568,.126,.434,.177)
  }
  glow(X,F+3.404,8.87,6.62,.591)

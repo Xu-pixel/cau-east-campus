@@ -1,5 +1,6 @@
-// Planting records use final site metres here. Style 2 is a distant planting,
-// not a species. The surveyed row and its pruning take priority over a default.
+// Planting records use final site metres here. Style 2 is a distant planting.
+// Style 7 is a low grafted, weeping form of the pagoda tree.
+export const weepingPagoda=7;
 export const habits={
  pagoda:{bark:[0x564b3f,0x504339,0x62574b],foliage:[0x688046,0x78904b,0x608048],thickness:.0155,tile:0},
  ginkgo:{bark:[0x786c58,0x6f6457,0x837563],foliage:[0x859b46,0x90aa54,0x7f994b],thickness:.0117,tile:1},
@@ -33,7 +34,8 @@ export function treeForm([x,z,h,r,style=0]){
  const conifer=style===4||style===5;
  const plane=style===6||x>72&&x<77&&z<42&&z> -140||
   x>155&&x<175&&z>260&&z<345;
- const species=style===5?'pine':style===4?'cedar':style===1||gate?'ginkgo':
+ const weeping=style===weepingPagoda;
+ const species=weeping?'pagoda':style===5?'pine':style===4?'cedar':style===1||gate?'ginkgo':
   plane?'plane':veteran||engineer||style===3?'tulip':'pagoda';
  const habit=habits[species];
  const ginkgo=species==='ginkgo';
@@ -54,11 +56,11 @@ export function treeForm([x,z,h,r,style=0]){
   wrapped?rand(1.89,2.3):garden&&!ginkgo?rand(1.81,2.34):
   Math.max(1.96,Math.min(3.64,height*rand(.218,.322)));
  const white=old||opposite||teaching||gate||engineer||plane||z>112&&z<131||x< -44&&z< -101;
- const wash=conifer||wrapped||young||plaza?0:white||rand()<.69?rand(.94,1.145):0;
+ const wash=conifer||wrapped||young||plaza||weeping?0:white||rand()<.69?rand(.94,1.145):0;
  const phase=rand(0,2*Math.PI);
  const aspect=rand(.74,.99),gap=rand(0,Math.PI*2),loss=rand(.08,.38);
  const profile=a=>1-(1-aspect)*Math.sin(a-phase)**2-loss*Math.max(0,Math.cos(a-gap))**5;
  const choose=a=>a[Math.floor(rand(0,a.length))];
  return {seed,x,z,height,reach,thickness,fork,phase,profile,wash,wrapped,old,veteran,near,background,young,
-  species,conifer,tile:habit.tile,bark:choose(habit.bark),tint:choose(habit.foliage)}
+  weeping,species,conifer,tile:habit.tile,bark:choose(habit.bark),tint:choose(habit.foliage)}
 }

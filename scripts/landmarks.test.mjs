@@ -10,17 +10,19 @@ import {icb,landingHeight} from '../grade/icbAccess.mjs';
 import {altitude} from '../grade/relief.mjs';
 import {firstHallPlan,firstDoor,firstForecourt,firstGaze,firstViews} from '../grade/firstHallPlan.mjs';
 import {secondHallPlan,secondDoor,secondForecourt,secondGaze,secondViews,secondCourse} from '../grade/secondHallPlan.mjs';
+import {weepingPagoda} from '../grade/treeForms.mjs';
+import {SX,SZ} from '../grade/survey.mjs';
 
 const meshes=new Map(),plazaBands=[],paving=[];
 const data=build({webLOD:true,filteredJoints:true,plazaBands,emit(part){
  if(part.name.startsWith('29 地形/')&&part.color.some((v,i)=>i%4===3&&v===5))paving.push(part);
- if(/主楼前石雕|一教|二教|馆前|南站|国际学院|操场东/.test(part.name))meshes.set(part.name,part)
+ if(/主楼前石雕|主楼北门|一教|二教|馆前|南站|国际学院|操场东/.test(part.name))meshes.set(part.name,part)
 }});
 const nav=navigation(data);
 const entrance=name=>data.layout.pins.find(([label])=>label===name).slice(3,5);
 
 test('local landmark meshes have valid vertices and nonzero triangles',()=>{
- for(const token of ['主楼前石雕','一教塔楼','一教柱廊','二教西楼','二教门廊','馆前体育群雕','国际学院','南站','操场东']){
+ for(const token of ['主楼前石雕','主楼北门','一教塔楼','一教柱廊','二教西楼','二教门廊','两教之间的宣传栏','馆前体育群雕','国际学院','南站','操场东']){
   assert([...meshes.keys()].some(key=>key.includes(token)),token)
  }
  for(const [name,{position:p,normal,color,index}] of meshes){
@@ -142,7 +144,7 @@ test('BLD-02 west hall has a clear entrance and two paved approaches from the ma
  walk([-223.31,backLane],turn,true);walk(turn,b,true);
  walk([x,367],b,true);walk([west,lane],[firstHallPlan.east,lane],true);
  walk(entrance('主楼'),b);walk(b,a);
- // Reach all three door leaves on foot. No walking through a pier, a pot
+ // Reach all three door leaves on foot. No walking through a pier, a bed
  // or the facade, including when approaching the portico from the side.
  walk(b,[x,south+1.92],true);
  walk([x-6.12,south+1.92],[x+6.12,south+1.92],true);
@@ -152,6 +154,35 @@ test('BLD-02 west hall has a clear entrance and two paved approaches from the ma
   assert(!nav.open(x+d*5.11,south+3.628))
  }
  assert(!nav.clear(b,[x,south-.05]));
+});
+
+test('west hall tree rings, stone drums and both stair returns preserve walking clearances',()=>{
+ const {axis:x,south:z,lane}=secondHallPlan;
+ const pair=data.plants.filter(([u,v,,,kind])=>kind===weepingPagoda&&Math.abs(u-x)<7&&Math.abs(v-lane)<4);
+ assert.equal(pair.length,2);
+ for(const [u,v] of pair)assert(!nav.open(u,v));
+ for(const d of [-1,1]){
+  assert(!nav.open(x+9.727,lane+1.127*d));
+  walk([x+d*6.25,z+2.36],[x,z+2.36],true);
+  walk([x,z+6.49],[x+d*7.11,z+6.49],true);
+  walk([x+d*6.25,z+6.49],[x+d*6.25,lane],true)
+ }
+ assert(nav.height(x,z+2)-altitude(x,z+2)>.4);
+ walk([x+21,lane],[x-21,lane],true)
+});
+
+test('north door and bulletin corridor remain connected without covering the road',()=>{
+ const {lane}=secondHallPlan,x=SX(-216),at=SZ(318);
+ const letters=data.signs.filter(t=>t.dir==='n'&&Math.abs(t.z-at)<1.3&&Math.abs(t.x-x)<4);
+ assert.equal(letters.sort((a,b)=>b.x-a.x).map(t=>t.text).join(''),'马锦明大楼');
+ walk([x,lane],[x,at-2.47],true);
+ assert(!nav.open(x,at-1.15));
+ walk([-285.1,314.39],[-224.25,314.39],true);
+ assert(!nav.open(-251,317));
+ for(const u of [-222.8,-218.36,-213.99])walk([u,304.42],[u,276.16],true);
+ for(let z=279;z<lane;z+=.29)assert.equal(data.surface.material(-218.36,z),14);
+ for(const u of [-227.447,-211.402])assert(!nav.open(u,288.5));
+ assert(!nav.open(-235,298.805))
 });
 
 test('pending dining locations leave the ICB approach unmarked and passable',()=>{

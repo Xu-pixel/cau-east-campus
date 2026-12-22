@@ -336,6 +336,35 @@ function grow(form,{tone,K},woodwork,foliage,winter){
   winter.card(brush,root,mul(dir,size),mul(w,size*aspect*bud(.74,1.21)),tone(0xc6bfba,bud(.78,1.08)),
    unit([cos(a),bud(.27,.82),sin(a)]),lod,bud()<.5)
  }
+ // Low pollarded crown. The arching scaffold persists under the seasonal
+ // sprays, including the curved tips visible when the leaves have fallen.
+ if(form.weeping){
+  const head=axis(.628*h);
+  stem([axis(-.22),axis(.49),axis(1.08),axis(.582*h),head],
+   [d*2.2,d*1.82,d*1.44,d*1.26,d*1.7],10,bark,kind,false,true,true);
+  for(let i=0;i<9;i++){
+   const a=phase+2*PI*i/9+r(-.17,.17),w=reach*r(.77,.99);
+   const elbow=lift(head,a-.21,w*.28,h*r(.105,.178));
+   const crown=lift(elbow,a+.17,w*.32,h*r(.018,.087));
+   stem([head,elbow,crown],[d*.93,d*.7,d*.38],6,bark,kind);
+   leaves(elbow,a,leaf(.29,.95),w*.62,w*.72);
+   for(let j=-1;j<2;j++){
+    const az=a+.66*j+r(-.18,.18);
+    const arch=lift(crown,az,w*r(.224,.418),h*r(-.101,-.031));
+    const tip=lift(arch,az+.21,w*.064,-h*r(.125,.246));
+    const end=lift(tip,az-.09,-w*.084,-h*r(.041,.146));
+    stem([crown,arch,tip,end],[d*.33,d*.211,d*.095,.004],4,bark);
+    buds(tip,az,-1.32,.425);
+    for(let k=0;k<5;k++){
+     const point=k<3?along(crown,arch,.39*k):along(arch,tip,(k-3)*.77);
+     const dir=az+leaf(-1.18,1.18),size=w*leaf(.396,.67);
+     leaves(point,dir,leaf(-1.72,-.71)+max(0,3-k)*.38,size,size*.9,k===1);
+     leaves(point,dir+.92,leaf(-1.6,-1.08),size*.92,size*.76,true,.93)
+    }
+   }
+  }
+  return
+ }
  // Even skyline plantings keep visible wood up to the outer sprays. A
  // distant tree is also reachable on foot on the western campus.
  if(background){
