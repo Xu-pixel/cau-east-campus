@@ -4,6 +4,8 @@ import {SX,SZ,DX,localZ,fitMesh,fitData} from './survey.mjs';
 import {arena} from './venue.mjs';
 import {grounds} from './grounds.mjs';
 import {mainHall} from './mainHall.mjs';
+import {firstHall} from './firstHall.mjs';
+import {firstApproach} from './firstApproach.mjs';
 import {westWalk} from './westWalk.mjs';
 import {eastWalk} from './eastWalk.mjs';
 import {southCampus} from './south.mjs';
@@ -639,6 +641,8 @@ seed=12677;
 westWalk(sharedApi,layout);
 seed=481723;
 eastWalk(sharedApi,layout);
+firstHall(sharedApi,layout);
+firstApproach(sharedApi,layout);
 seed=beforeSouth;
 group('09 小品/埋地照树灯');
 for(let j=0;j<plants.length;j++){

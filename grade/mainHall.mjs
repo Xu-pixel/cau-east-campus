@@ -102,6 +102,8 @@ function facade({K,box,block,part}){
     const z=n+(i+.5)*(f-n)/11;
     if(s!==side&&z>=back-.9&&z<.91)continue;
     for(let j=0;j<4;j++){
+     // FirstApproach replaces this one ground-floor bay with the side door.
+     if(side===1&&s===1&&i===1&&j===0)continue;
      const y=1.1+j*3.8;
      box(0x433930,frame,u,y,z,.15,2.3,1.87);
      box(0x506b7a,(i+j*2)%8===2?lit:glass,u+.095*s,y+.075,z,.05,2.15,1.71);

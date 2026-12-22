@@ -7,17 +7,18 @@ import {closePavingGaps,plazaRuns} from '../seasons/paving.mjs';
 import {navigation} from '../grade/nav.mjs';
 import {icb,landingHeight} from '../grade/icbAccess.mjs';
 import {altitude} from '../grade/relief.mjs';
+import {firstHallPlan,firstDoor,firstForecourt,firstGaze,firstViews} from '../grade/firstHallPlan.mjs';
 
 const meshes=new Map(),plazaBands=[],paving=[];
 const data=build({webLOD:true,filteredJoints:true,plazaBands,emit(part){
  if(part.name.startsWith('29 地形/')&&part.color.some((v,i)=>i%4===3&&v===5))paving.push(part);
- if(/主楼前石雕|馆前|南站|国际学院|操场东/.test(part.name))meshes.set(part.name,part)
+ if(/主楼前石雕|一教|馆前|南站|国际学院|操场东/.test(part.name))meshes.set(part.name,part)
 }});
 const nav=navigation(data);
 const entrance=name=>data.layout.pins.find(([label])=>label===name).slice(3,5);
 
 test('local landmark meshes have valid vertices and nonzero triangles',()=>{
- for(const token of ['主楼前石雕','馆前体育群雕','国际学院','南站','操场东']){
+ for(const token of ['主楼前石雕','一教塔楼','一教柱廊','馆前体育群雕','国际学院','南站','操场东']){
   assert([...meshes.keys()].some(key=>key.includes(token)),token)
  }
  for(const [name,{position:p,normal,color,index}] of meshes){
@@ -50,6 +51,42 @@ function walk(a,b,direct=false){
  }
  assert(Math.hypot(p[0]-b[0],p[1]-b[1])<.04,'arrival at '+b)
 }
+
+test('BLD-02 first hall approach, covered entry and the two independent school entrances',()=>{
+ const {axis:x,north,south,west,east,lane}=firstHallPlan;
+ const a=entrance('第一教学楼'),b=entrance('第二教学楼');
+ assert(data.layout.buildings.some(([l,n,r,f])=>Math.hypot(l-west,n-north,r-east,f-south)<.002));
+ assert(Math.hypot(a[0]-firstDoor[0],a[1]-firstDoor[1])<.002);
+ assert(b[0]<west&&nav.open(...b));
+ const court=firstForecourt.slice(0,2);
+ assert.deepEqual(nav.landing(...court),court);
+ for(const [, ,pose] of firstViews){
+  const p=[pose[0],pose[2]];
+  assert.deepEqual(nav.spawn(...p),p);
+  const path=nav.route(p,a),[yaw,pitch]=firstGaze(path,p);
+  assert(Math.abs(p[0]+Math.tan(yaw)*(p[1]-south-1.42)-x)<.05,'centre entry stays in view');
+  assert(pitch>0&&pitch<.25);
+  assert.equal(firstGaze([p],a),null,'return trip follows the path');
+  walk(p,a)
+ }
+ assert.equal(firstGaze([b],a),null);
+ assert(Math.abs(firstGaze([a],a)[0])<.001);
+ // Between the drums from the main hall. Cross the road and walk beneath the canopy.
+ walk([x,355.8],a,true);walk(a,[x,355.8],true);
+ assert(a[1]>south+5.5&&a[1]<lane-4.164,'stop between the pillars and curb');
+ walk(a,[x,south+2.28],true);
+ const flank=[x-5.03,south+2.28];
+ walk(flank,[x+5.03,south+2.28],true);
+ assert(!nav.clear(a,[x,south-1]));
+ for(const d of [-1,1]){
+  assert(!nav.open(x+d*1.2675,south+3.836),'column');
+  assert(!nav.open(x+d*5.846,south+4.235),'planter')
+ }
+ const behindMain=[-223.31,322.74];
+ walk(behindMain,a);walk(behindMain,b);walk(a,b);
+ walk(entrance('主楼'),a);
+ walk([west,lane],[east,lane],true)
+});
 
 test('pending dining locations leave the ICB approach unmarked and passable',()=>{
  const dining=/风味餐厅|公寓四食堂/;

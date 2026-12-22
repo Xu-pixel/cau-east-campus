@@ -4,6 +4,7 @@
 import {metric,SX,SZ,DX,DZ,localZ,ZAt,localPoint} from './survey.mjs';
 import {plan3} from './residence.mjs';
 import {teaching} from './teaching.mjs';
+import {firstHallPlan,firstDoor} from './firstHallPlan.mjs';
 export function grounds(api){
  const {group,face,flat,box,block,post,sign,tree,K,R}=api;
  const {city,stone,frame,plain,metal,grass,pave,road,glass,hedge}=K;
@@ -165,7 +166,9 @@ export function grounds(api){
  teaching(api,plan);
  group('25 校园/简化建筑与屋檐');
  mass(-179,116,-96,124,3,3);mass(-186,137,-175,172,3);mass(-105,137,-94,172,3);mass(-174,180,-106,188,3,3);
- mass(-202,257,-105,276,3,0,'第一教学楼');mass(-316,257,-220,276,3,0,'第二教学楼');
+ const {west,east,north,south,axis}=firstHallPlan;
+ mark(DX(west),DZ(north),DX(east),DZ(south),0,true);
+ mass(-316,257,-220,276,3,0,'第二教学楼');
  // BLD-01 retains all three map footprints. See mainHall.mjs for the facade.
  mark(-269,318,-163,341,0,true);mark(-272,311,-258,347,0,true);mark(-168,311,-154,347,0,true);
  mass(-266,143,-245,187,4);mass(-288,147,-266,161,4);mass(-245,139,-220,154,4);
@@ -234,7 +237,8 @@ export function grounds(api){
   ['东操场',152,140,151,141],['三号公寓',107,-3.02,81,-3.02],['工学院',-90,-62,-69.6,-62.2],
   ['第三教学楼',-132,18,-128.6,8.25],['食品学院',-132,59,-128.54,72.37,1],['水院',-98,-180,-100,-196,1],
   ['水利实验室',-113,-156,-95,-148,2],['信电学院',-158,-137.9,-141,-137.9,1],['训练中心',-175,-22,-175,0,2],
-  ['主楼',-216,331,-216,351.56],['礼农园',-216,385,-216,385,2],['第一教学楼',-148,268,-136,285,1],['第二教学楼',-265,268,-265,285,1],
+  ['主楼',-216,331,-216,351.56],['礼农园',-216,385,-216,385,2],
+  ['第一教学楼',DX(axis),DZ((north+south)/2),DX(firstDoor[0]),DZ(firstDoor[1]),1],['第二教学楼',-265,268,-265,285,1],
   ['经管院',-141,155,-139,156,1],['老图书馆',-260,175,-250,192],['理学院',-367,135,DX(-391.54),DZ(130.14),1],
   ['金工楼',-390,267,-390,285,1],['一号公寓',aptAxis,380,aptAxis,359,1],['二号公寓',263,201,258,237,1],
   ['八号楼',244,149,245,168,1],['国际学院',DX(206.62),DZ(268.26),DX(206.62),DZ(262.03),2],['人发学院',-23,317,-50.5,315,2],

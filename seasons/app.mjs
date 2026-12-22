@@ -103,6 +103,7 @@ stations.push(
  ['雪径东望',[5.609,1.699,18.9501,15.609,0.5572,20.0729,54.6645],[5.609,1.67,18.95,15.609,.53,20.073,54.66]]
 );
 import {photoViews} from '../grade/photoViews.mjs';
+import {firstDoor,firstForecourt,firstGaze,firstViews} from '../grade/firstHallPlan.mjs';
 const atGym=i=>i===4||i===10||(i>=47&&i<=50);
 // South walk-ups use final site metres, after the legacy survey pass.
 stations.push(
@@ -136,8 +137,13 @@ stations.push(...eastViews);
 const photoStart=stations.length;
 const padPhoto=n=>String(n).padStart(2,'0');
 for(const {number,label,pose} of photoViews)stations.push([padPhoto(number)+' '+label,null,pose]);
+// Append after the album so existing numeric bookmarks keep their original views.
+const firstStart=stations.length;
+const isPhoto=i=>i>=photoStart&&i<firstStart;
+stations.push(...firstViews);
 const northTrail=[[-112.1,-330.42],...[[ -118.2,-357.8],[-126.3,-382.2],[-155.8,-438],[-173.5,-482.8],[-193.1,-530.9]].map(metric)];
 const stroll=new Map([
+ ...firstViews.map((_,i)=>[firstStart+i,firstDoor]),
  ...eastTargets.map((goal,i)=>[eastStart+i,goal]),
  ...westViews.map((_,i)=>[westStart+i,i===westViews.length-1||i===8?westTrail[0]:westTrail.at(-1)]),
  [70,[-54.95,411.1]],
@@ -177,6 +183,7 @@ const touch=matchMedia('(pointer:coarse)').matches;
 function fail(e){$('loader').style.opacity=1;$('loader').hidden=false;$('status').innerText=e.message||'请开启浏览器图形加速后重试。';$('progress').hidden=true;if($('fallback'))$('fallback').hidden=false;console.error(e)}
 // One entry point. Old deep links select the same presets as the in-page controls.
 const starts=new Map([
+ ['yijiao',[firstStart,3,886,0,3]],
  ['snow',  [69,3,1077,3,6]],
  ['wind',  [66,2,505,0,4]],
  ['light', [0,2,383,0,4]],
@@ -431,14 +438,14 @@ async function start(webgl,starter){
   let btn=document.createElement('button');btn.dataset.place=String(i+1);btn.textContent=name;btn.title=name+(i<10?'  '+(i+1)%10:'');
   const view=photoViews[i-photoStart];
   if(view?.clip)btn.title=view.clip+' · '+view.time+' 秒 · '+view.label;
-  btn.onclick=()=>i>=photoStart?selectPhoto(i-photoStart):jump(i);
+  btn.onclick=()=>view?selectPhoto(i-photoStart):jump(i);
   $('places').insertBefore(btn,$('location'));return btn
  });
  const groups=[
   ['公寓与路', [61,62,63,64,65,52,53,54,9,17,12,40,55,56,57,18]],
   ['图书馆', [70,67,68,69,58,59,60,3,8,7,1,2,16,4,19,20,21,22,13,14,23,24,26,28,29,32,33]],
   ['体育馆', [5,87,86,91,92,48,49,11,50,51,46,66,30,27,88,89,90,10,31]],
-  ['教学区等', [41,42,43,44,45,47,6,25,34,79,80,35,36,37,38,39,15]],
+  ['教学区等', [41,42,43,44,45,47,6,25,34,...firstViews.map((_,i)=>firstStart+i+1),79,80,35,36,37,38,39,15]],
   ['南区', [71,72,73,74,75,76,77,78,81,82,83,84,85]],
   ['西门沿线',westViews.map((_,i)=>westStart+i+1)],
   ['东南沿线',eastViews.map((_,i)=>eastStart+i+1)],
@@ -661,7 +668,7 @@ async function start(webgl,starter){
   rig.snap(yaw,pitch);clearRate();engine.discontinuity();updateButton();changed=true
  }
  function jump(i,onFoot=false){
-  if(i<photoStart&&(location.hash.startsWith('#photo-')||location.hash==='#pavers'||location.hash==='#lamps'||location.hash==='#bridge'))history.replaceState(null,'',location.pathname+location.search);
+  if(!isPhoto(i)&&(location.hash.startsWith('#photo-')||location.hash==='#pavers'||location.hash==='#lamps'||location.hash==='#bridge'))history.replaceState(null,'',location.pathname+location.search);
   flight.stop();eyeShift=0;
   resetKeys();place=max(0,i);i=place;walk=onFoot||!stations[i][1];
   if(lockMouse()&&!walk)document.exitPointerLock();
@@ -841,7 +848,7 @@ async function start(webgl,starter){
   }
   if(k==='Escape'&&!$('calendar').hidden){closePanels();focusView();return}
   if(k==='Escape'&&!$('mapBox').hidden){mapToggle(false);return}
-  if(place>=photoStart&&(k==='BracketLeft'||k==='BracketRight')){
+  if(isPhoto(place)&&(k==='BracketLeft'||k==='BracketRight')){
    e.preventDefault();if(!e.repeat)stepPhoto(k==='BracketRight'?1:-1);return
   }
   if(k==='KeyM'){e.preventDefault();if(!e.repeat){document.body.classList.remove('hide');mapToggle()}return}
@@ -935,9 +942,10 @@ async function start(webgl,starter){
     }
     else if(guided)[yaw,pitch]=trailView(progress/Math.hypot(traverse[2]-traverse[0],traverse[3]-traverse[1]));
     else{
-     const look=place>=eastStart&&place<photoStart?eastGaze(path,p):null;
+     const look=place>=eastStart&&place<photoStart?eastGaze(path,p):
+      place>=firstStart&&place<firstStart+firstViews.length?firstGaze(path,p):null;
      const theta=(look?.[0]??atan2(dx,-dz))-yaw;
-     // Bound the pan on the tight turn by the college. Leave free walking alone.
+     // Limit turns on guided approaches. Manual look-around takes precedence.
      const delta=atan2(sin(theta),cos(theta))*(1-Math.exp(-dt*(look?3.7:4.8)));
      const rate=dt*(1.18+.54*max(0,cruise-1.82));
      yaw+=look?clamp(delta,-rate,rate):delta;
@@ -1039,6 +1047,7 @@ async function start(webgl,starter){
  // A walking route ends at the door. A landmark teleport should show the
  // destination from its forecourt, with space to take off above the trees.
  const forecourts=new Map([
+  ['第一教学楼',firstForecourt],
   ['主楼',[-214.69,397.78,.268]],
   ['西门',[-480.98,122.1,.108]],['理学院',[-388.46,121.72,.179]],['食品学院',[-140.21,120.25,.141]],
   ['东南门',[-54.99,444.1,.057]],['一号公寓',[83.36,360.41,.292]],['百年校钟',[107.77,360.56,.055]],
@@ -1315,14 +1324,14 @@ async function start(webgl,starter){
   if(photoViews[photo-1]){selectPhoto(photo-1);return true}
   const id=Number(location.hash.slice(1));
   if(!Number.isInteger(id)||id<1||id>stations.length)return false;
-  if(id>photoStart)selectPhoto(id-photoStart-1);else jump(id-1);
+  if(isPhoto(id-1))selectPhoto(id-photoStart-1);else jump(id-1);
   return true
  }
  // Explicit photo links keep their exact orbit framing.
  if(!fromAlbum())jump(homeStation,true);
  lookHint();
  if(search.has('light'))lighting(Number.isInteger(startLight)&&startLight>=0&&startLight<modes.length?startLight:0);
- else if(place<photoStart&&location.hash!=='#bridge'&&location.hash!=='#lamps'&&location.hash!=='#pavers'){
+ else if(!isPhoto(place)&&location.hash!=='#bridge'&&location.hash!=='#lamps'&&location.hash!=='#pavers'){
   if(webgl)lighting(glPreset);else lighting(-1,homeSky)
  }
  addEventListener('hashchange',()=>{if(!fromAlbum())jump(homeStation,true)});

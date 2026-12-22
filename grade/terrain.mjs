@@ -1,5 +1,6 @@
 import {alignSouthRoad,rampX,rampZ} from './streetProfile.mjs';
 import {SX,ZAt} from './survey.mjs';
+import {firstHallPlan} from './firstHallPlan.mjs';
 import {altitude,planeGrid,sampleKey} from './relief.mjs';
 import {omitted,chunks} from './generated/roadMesh.mjs';
 const {min,max,abs,floor,fround}=Math;
@@ -132,6 +133,9 @@ export function installGrade(){
     if((name==='车道边线'||name==='黄色缘石')&&p.every(([x,,z])=>x>73.2&&x<76.62&&z>51.8&&z<56.4))continue;
     if(name==='中心虚线'&&p.every(([x,,z])=>x> -216&&x< -60&&Math.abs(z)<1))continue;
     if(name==='中心虚线'&&p.every(([x,,z])=>x> -157&&x< -65&&Math.abs(z+148.55)<1))continue;
+    // Unmarked approach and junction at the south entrance of 一教.
+    if(name==='中心虚线'&&p.every(([x,,z])=>abs(x-firstHallPlan.axis)<.6&&z>307&&z<354))continue;
+    if(name==='中心虚线'&&p.every(([x,,z])=>x> -217&&x< -113&&abs(z-firstHallPlan.lane)<.6))continue;
     for(const v of p)v[2]=alignSouthRoad(v[0],v[2]);
     // The west lane uses curb paint and short white dashes only beyond the lodge.
     if(name==='中心虚线'&&p.every(([x,,z])=>x< -71&&x> -506&&abs(z-122.1)<.92))continue;
