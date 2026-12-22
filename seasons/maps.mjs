@@ -1,8 +1,9 @@
+import {applyWear} from './geometry.mjs';
 import {makeLabels} from "./labels.mjs";
 import * as T from 'three/webgpu';
 const {sin,cos,PI,max,min,round,floor}=Math;
 function canvas(w,h){let c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d',{willReadFrequently:true})}
-export function occlusionMap(data,use){
+export function occlusionMap(data,wear){
  const w=1792,h=2048,g=canvas(w,h),fx=w/448,fy=h/552;
  // Project a family of nested penumbrae to a ground-space atlas, then add the luminaires.
  g.fillStyle='red';g.fillRect(0,0,w,h);
@@ -47,7 +48,7 @@ export function occlusionMap(data,use){
  g.restore();
  const pixels=g.getImageData(0,0,w,h).data;
  g.canvas.width=g.canvas.height=1;
- use.bake(data,pixels,w,h);
+ applyWear(pixels,wear);
  const t=new T.DataTexture(new Uint8Array(pixels.buffer),w,h);
  t.flipY=false;t.premultiplyAlpha=false;t.generateMipmaps=true;
  t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.needsUpdate=true;

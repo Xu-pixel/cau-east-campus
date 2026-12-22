@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#181a20">
-<title>东校区 · 四季光影 | WebGPU</title>
+<title>中国农业大学 | 东校区</title>
 <style>
 :root{
  color-scheme:dark;
@@ -205,10 +205,18 @@ dd{margin:0;text-align:right;font-size:13px;color:var(--dim)}
 .motto::before,.motto::after{content:"";width:2.45em;height:1px;background:linear-gradient(90deg,transparent,currentColor)}
 .motto::after{transform:scaleX(-1)}
 .arrival{top:82%;gap:10px;font-size:clamp(12px,1.52vh,18px);letter-spacing:.11em;color:#fff7dc}
-#status{line-height:1.6;max-width:82vw;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
-#progress{width:clamp(130px,24vh,250px);height:2px;background:#fbdb9438;overflow:hidden}
-#progress div{width:70%;height:100%;background:linear-gradient(90deg,transparent,#ffdf9b,#fffad9,#ffdf9b,transparent);animation:gleam 1.85s ease-in-out infinite}
-@keyframes gleam{from{transform:translateX(-100%)}to{transform:translateX(145%)}}
+#school{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;
+ align-items:center;gap:0 11px;width:min(80vw,clamp(246px,34vh,358px));text-align:left}
+#emblem{grid-row:1 / 3;width:clamp(32px,4.8vh,48px);aspect-ratio:1}
+#loader #emblem svg{fill:white;filter:brightness(0) invert(1) sepia(.4)}
+#status{line-height:1.5;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;letter-spacing:.05em}
+#progress{display:grid;grid-template-columns:minmax(0,1fr) 3em;align-items:center;gap:10px;
+ width:100%;font:500 clamp(12px,1.4vh,16px)/22px system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:0;color:var(--foil)}
+#progress .track{height:3px;border-radius:3px;overflow:hidden;background:#fbdb9438}
+#progress .fill{height:100%;background:linear-gradient(90deg,#d8ae69,#fff5cf);clip-path:inset(0 100% 0 0 round 3px)}
+#progress .counter{height:22px;overflow:hidden;text-align:right}
+#progress .digits{white-space:pre;height:22px}
+#loader:has(#progress[hidden]) #school{display:block;width:min(82vw,650px);text-align:center}
 #retry,#fallback{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;color:#fff7dc;text-underline-offset:5px}
 #loader:has(#progress:not([hidden])) #retry{animation:delayLink 10s step-end;color:#fff7dcc4}
 @keyframes delayLink{from{visibility:hidden}to{visibility:visible}}
@@ -229,6 +237,7 @@ dd{margin:0;text-align:right;font-size:13px;color:var(--dim)}
 #hud:has(~ #loader:not([hidden])){visibility:hidden;opacity:0}
 @media(prefers-reduced-motion:no-preference){
  .opening .arrival{pointer-events:none}
+ .opening #emblem{visibility:hidden}
  #hud:has(~ #loader[hidden]){transition:opacity .32s ease-out}
  .cover .light{position:absolute;inset:0;opacity:0;background:linear-gradient(90deg,#07160966,transparent 58%,#ffebac34)}
  .right .light{transform:scaleX(-1)}
@@ -283,7 +292,7 @@ dd{margin:0;text-align:right;font-size:13px;color:var(--dim)}
  #destinations{width:100%;grid-column:1/4}
  #mapModes button{padding:0 10px}
 }
-@media(prefers-reduced-motion:reduce){*{transition:none!important}#progress div{animation:none;width:100%}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 /* Season, weather and fixed daylight slots. */
 #calendarToggle,#calendar{pointer-events:auto;position:absolute;top:max(18px,env(safe-area-inset-top));right:var(--right);bottom:auto}
 #calendarToggle{display:flex;gap:12px;border-radius:28px;border:1px solid #ffffff4d;background:#131b23ad;padding:11px 17px;align-items:center;box-shadow:0 5px 22px #0a071224;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);letter-spacing:.06em;font-weight:500}
@@ -375,9 +384,9 @@ dd{margin:0;text-align:right;font-size:13px;color:var(--dim)}
   <div id="flightHeight"><span>离地 m</span><b id="meters">0.0</b><span id="ceiling"></span></div>
   <button id="descend" aria-label="下降" aria-keyshortcuts="Q" title="按住下降（Q）"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 7 7 7-7M5 12l7 7 7-7"/></svg></button>
  </div>
- <button id="calendarToggle" aria-controls="calendar" aria-expanded="false" aria-keyshortcuts="L" title="四季、日照与天气（L）"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg><span id="sunLabel">四季光影</span><kbd>L</kbd></button>
+ <button id="calendarToggle" aria-controls="calendar" aria-expanded="false" aria-keyshortcuts="L" title="四季、日照与天气（L）"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg><span id="sunLabel">季节与天气</span><kbd>L</kbd></button>
  <aside id="calendar" class="panel" aria-label="季节、时间与天气" hidden>
-  <div class="row"><h2>四季光影</h2><button class="close" data-close="calendar" aria-label="关闭光影设置"></button></div>
+  <div class="row"><h2>季节与天气</h2><button class="close" data-close="calendar" aria-label="关闭光影设置"></button></div>
   <div class="sectionHead">季节</div>
   <div class="switcher" role="group" aria-label="季节">
    <button data-year="0" style="--leaf:#b3d67b">春</button><button data-year="1" style="--leaf:#74ac68">夏</button><button data-year="2" style="--leaf:#ffca3e">秋</button><button data-year="3" style="--leaf:#8dbad9">冬</button>
@@ -434,7 +443,7 @@ dd{margin:0;text-align:right;font-size:13px;color:var(--dim)}
    <button class="close" data-close="camera" aria-label="关闭相机设置"></button>
   </div>
   <button id="story" aria-keyshortcuts="T" title="播放时单击画面或按 Esc 返回"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3l11 7-11 7Z" fill="currentColor"/></svg>60 秒电影导览 <kbd>T</kbd></button>
-  <div id="calendarLink"><button id="openSky">四季光影 <kbd>L</kbd></button><button id="meadow">水渠草坪 <kbd>B</kbd></button></div>
+  <div id="calendarLink"><button id="openSky">季节与天气 <kbd>L</kbd></button><button id="meadow">水渠草坪 <kbd>B</kbd></button></div>
   <div id="assetStatus"><span id="detailInfo" role="status"></span><button id="retryDetail" hidden>重新加载材质</button><button id="retryLight" hidden>重新加载光照</button></div>
   <details id="quickViews"><summary>经典光照预设<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
   <div id="light" role="group" aria-label="光照和材质">
@@ -486,7 +495,7 @@ dd{margin:0;text-align:right;font-size:13px;color:var(--dim)}
   <div><dt>地图传送</dt><dd><kbd>M</kbd> 打开地图，点地名或道路。切换到步行后可规划路线</dd></div>
   <div><dt>飞行 · 降落</dt><dd><kbd>V</kbd> 切换，<kbd>E</kbd> 上升，<kbd>Q</kbd> 下降。触屏按住右侧箭头升降</dd></div>
   <div><dt>公寓东南角 · 攀岩墙</dt><dd><kbd>K</kbd></dd></div>
-  <div><dt>四季光影 · 水渠草坪</dt><dd><kbd>L</kbd>　<kbd>B</kbd></dd></div>
+  <div><dt>季节与天气 · 水渠草坪</dt><dd><kbd>L</kbd>　<kbd>B</kbd></dd></div>
   <div><dt>电影导览 · 播放或退出</dt><dd><kbd>T</kbd></dd></div>
   <div><dt>自动漫步 · 暂停或继续</dt><dd><kbd>空格</kbd> 或 <kbd>R</kbd></dd></div>
   <div><dt>男生楼西南 · 预设视角</dt><dd><kbd>G</kbd>　<kbd>1</kbd>－<kbd>9</kbd>　<kbd>0</kbd></dd></div>
@@ -574,8 +583,14 @@ dd{margin:0;text-align:right;font-size:13px;color:var(--dim)}
   <div class="motto">解民生之多艰</div>
  </div>
  <div class="arrival">
-  <div id="progress" aria-hidden="true"><div></div></div>
-  <div id="status" role="status">正在连接校园场景</div>
+  <div id="school">
+   <div id="emblem" aria-hidden="true"></div>
+   <div id="status" role="status">正在连接校园场景</div>
+   <div id="progress" role="progressbar" aria-label="加载中" aria-valuenow="0">
+    <div class="track"><div class="fill"></div></div>
+    <div class="counter" aria-hidden="true"><div class="digits"></div></div>
+   </div>
+  </div>
   <div><a id="retry" href="">重新加载</a><a id="fallback" href="/?renderer=webgl" hidden>打开 WebGL 流畅版</a></div>
  </div>
 </div>

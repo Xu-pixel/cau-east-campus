@@ -1,9 +1,6 @@
 import {skyRig} from '../daylight.mjs';
 import {bakedLight} from '../bakedLight.mjs';
 import {makeLabels} from "../labels.mjs";
-import {useFields} from '../wear.mjs';
-import {curbSnow} from '../drifts.mjs';
-import {snowPack} from '../snowpack.mjs';
 import * as T from 'three';
 import {fieldTexture} from '../field.mjs';
 import * as S from './shaders.mjs';
@@ -12,12 +9,12 @@ import {boxwoodTexture} from '../../grade/plantTextures.mjs';
 import {makeSurfaceTexture,barkTexture} from '../../grade/surface.mjs';
 import {winterPlantTexture} from '../../grade/winterBotany.mjs';
 import {leafTexture} from '../../grade/trees.mjs';
-import {build} from '../../grade/site.mjs';
+import {loadCampus,applyWear} from '../geometry.mjs';
 import {campusMeshes,viewFilter,hiddenByBuilding} from '../../grade/visibility.mjs';
 import {presets} from '../daylight.mjs';
 const {sin,cos,PI,max,min,round,floor}=Math;
 function canvas(w,h){let c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d',{willReadFrequently:true})}
-function occlusionMap(data,use){
+function occlusionMap(data,wear){
  const w=1792,h=2048,g=canvas(w,h),fx=w/448,fy=h/552;
  // Project a family of nested penumbrae to a ground-space atlas, then add the luminaires.
  g.fillStyle='red';g.fillRect(0,0,w,h);
@@ -46,7 +43,7 @@ function occlusionMap(data,use){
  // so a zero traffic value cannot premultiply away the lighting in RG.
  const pixels=g.getImageData(0,0,w,h).data;
  g.canvas.width=g.canvas.height=1;
- use.bake(data,pixels,w,h);
+ applyWear(pixels,wear);
  const t=new T.DataTexture(new Uint8Array(pixels.buffer),w,h);
  t.generateMipmaps=true;t.magFilter=T.LinearFilter;
  t.minFilter=T.LinearMipmapLinearFilter;t.needsUpdate=true;
@@ -69,7 +66,7 @@ function textSigns(data,scene,U){
  `,{label:{value:atlas},uMode:U.uMode},{side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));
  scene.add(mesh);return mesh
 }
-export async function init(canvas,qualityPreset,starter,lightChange){
+export async function init(canvas,qualityPreset,starter,lightChange,advance){
  const gl=new T.WebGLRenderer({canvas,powerPreference:'high-performance',antialias:false,alpha:false,stencil:false});
  if(!gl.extensions.has('EXT_color_buffer_float'))throw Error('此设备无法创建 HDR 缓冲区，请启用浏览器图形加速。');
  const ctx=gl.getContext(), ext=ctx.getExtension('WEBGL_debug_renderer_info');
@@ -94,20 +91,21 @@ export async function init(canvas,qualityPreset,starter,lightChange){
  const study=buffers(),motion=buffers(),economy=buffers();
  let {mirrorRT,facadeRT,frame,giRT,last,next}=study;
  let expA=rt(1,1),expB=rt(1,1);
+ advance?.(30);
  const labelStatus=document.getElementById('status');
- if(labelStatus)labelStatus.textContent='正在准备校园材质';
+ if(labelStatus)labelStatus.textContent='正在加载校园材质';
  const {surfaces,cracks}=await materialBank(T,starter);
- if(labelStatus)labelStatus.textContent='正在建立地形与建筑';
+ advance?.(33);
+ if(labelStatus)labelStatus.textContent='正在加载地表纹理与建筑';
  await new Promise(requestAnimationFrame);
- const U=wrap({uSurveyKey:new T.Vector3(),uMaterials:surfaces,uCracks:cracks,uBark:barkTexture(T),uShrub:boxwoodTexture(T),uField:fieldTexture(T),uMode:0,uSeason:0,uWinter:false,uDormMirror:false,uWinterPlants:winterPlantTexture(T),uPass:0,uFast:false,uRibPhase:new T.Vector3(),uWideVP:new T.Matrix4(),uWideShadow:null,uSky:skyMap.texture,uCity:null,uShadow:null,uRadiance:null,uSurface:makeSurfaceTexture(T),uLeaves:leafTexture(T),uGround:null,uSunVP:new T.Matrix4(),uMirrorVP:new T.Matrix4(),uGlassVP:new T.Matrix4(),uFacade:null,uScreenGlass:false,uSun:new T.Vector3(),uMirror:null});
+ const U=wrap({uSurveyKey:new T.Vector3(),uMaterials:surfaces,uCracks:cracks,uBark:barkTexture(T),uShrub:boxwoodTexture(T),uField:fieldTexture(T),uMode:0,uSeason:0,uWinter:false,uDormMirror:false,uWinterPlants:winterPlantTexture(T),uPass:0,uFast:false,uRibPhase:new T.Vector3(),uWideVP:new T.Matrix4(),uWideShadow:null,uSky:skyMap.texture,uCity:null,uShadow:null,uRadiance:null,uSurface:null,uLeaves:leafTexture(T),uGround:null,uSunVP:new T.Matrix4(),uMirrorVP:new T.Matrix4(),uGlassVP:new T.Matrix4(),uFacade:null,uScreenGlass:false,uSun:new T.Vector3(),uMirror:null});
  const primary=mat(S.objVert,S.objFrag,U,{side:T.DoubleSide}),depth=mat(S.objVert,S.depthFrag,U,{side:T.DoubleSide});
- const {parts,emit}=campusMeshes(scene,primary),visibility=viewFilter(parts);
- const use=useFields();
- const data=build({emit:b=>{use.collect(b);emit(b)}});
- curbSnow(data,use.edges,use.inlets,emit);
- snowPack(data,emit);
+ const {parts,attach}=campusMeshes(scene,primary),visibility=viewFilter(parts);
+ const {data,wear,surface}=await loadCampus({gpu:false},attach,advance);
+ U.uSurface.value=makeSurfaceTexture(T,surface);
+ advance?.(81,240,'地表细节与环境光照');
  const irradiance=bakedLight(T,lightChange);
- U.uGround.value=occlusionMap(data,use);
+ U.uGround.value=occlusionMap(data,wear);
  const label=textSigns(data,scene,U);
  const auraG=new T.BufferGeometry(),points=[],size=[],uvs=[],ndx=[];
  for(let [x,y,z,w] of data.info){

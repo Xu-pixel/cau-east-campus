@@ -2,68 +2,15 @@
 // curb or water plane. Each 3 m neighbourhood owns a reproducible set of roots.
 import * as T from 'three/webgpu';
 import {attribute,varying,positionLocal,uv,positionWorld,cameraPosition,wgslFn} from 'three/tsl';
-import {altitude} from '../grade/relief.mjs';
 import {boxwoodTexture} from '../grade/plantTextures.mjs';
 import leaves from './sprigs.wgsl';
 import surface from './bladeNormals.wgsl';
 import growth from './growth.wgsl';
 import breeze from './wind.wgsl';
-export function undergrowth(){
- const cells=new Map(),backdrop=new Map(),cache=new Map(),sz=3;
- const wide=sz*16;
- const cell=(x,z)=>x+z*2048;
- let id=1;
- function collect(b){
-  const {name,index:ind,position:p,color,normal}=b;
-  if(name.startsWith('23 冬季/地被细节')){
-   // Remove old diamond clippings and fallen leaves that would puncture
-   // the snow cap. Keep the woody cut shoots, straw and curved hedge skin.
-   const limit=b.lodCount;let n=0,lod=0;
-   for(let i=0;i<ind.length;i+=3){
-    const k=color[ind[i]*4+3];if(k===0||k===39)continue;
-    ind[n++]=ind[i];ind[n++]=ind[i+1];ind[n++]=ind[i+2];
-    if(i<limit)lod=n
-   }
-   b.index=ind.subarray(0,n);b.lodCount=lod;
-   return n>0
-  }
-  const hedge=name.startsWith('08 景观/地被细节');
-  if(hedge){
-   // Keep only the continuous shrub core. All old triangle tufts and
-   // four-corner leaf cards are replaced with curved geometry below.
-   let n=0;
-   for(let i=0;i<ind.length;i+=3)if(color[ind[i]*4+3]===7){
-    ind[n++]=ind[i];ind[n++]=ind[i+1];ind[n++]=ind[i+2]
-   }
-   b.index=ind.subarray(0,n);
-   if(!n)return false
-  }
-  if(!/^(08|10|12|19|20|21|22|25|26|28|29) /.test(name))return true;
-  for(let j=0;j<b.index.length;j+=3){
-   const k=color[ind[j]*4+3];
-   if(k!==7&&k!==8)continue;
-   const a=ind[j]*3,e=ind[j+1]*3,q=ind[j+2]*3;
-   if(k===8&&normal[a+1]<85||k===7&&normal[a+1]<-71)continue;
-   let ax=p[a],ay=p[a+1],az=p[a+2];
-   let u=p[e]-ax,v=p[e+1]-ay,w=p[e+2]-az,X=p[q]-ax,Y=p[q+1]-ay,Z=p[q+2]-az;
-   const area=.5*Math.hypot(v*Z-w*Y,w*X-u*Z,u*Y-v*X);
-   if(area<.00006)continue;
-   // Keep large triangles cheap by testing sample points on a cell grid.
-   const terrain=name.startsWith('29 ');
-   const base=terrain&&k===8&&Math.abs(ay-altitude(ax,az)+.17)<.002;
-   const grid=base?backdrop:cells,step=base?wide:sz;
-   const lo=Math.floor(Math.min(ax,p[e],p[q])/step),ro=Math.floor(Math.max(ax,p[e],p[q])/step);
-   const no=Math.floor(Math.min(az,p[e+2],p[q+2])/step),so=Math.floor(Math.max(az,p[e+2],p[q+2])/step);
-   const detail=k===7?1:0,det=u*Z-X*w;
-   const density=k===8?(terrain?640:875):hedge?292:name.startsWith('08 ')?48:178;
-   const entry={ax,ay,az,u,v,w,X,Y,Z,area,detail,det,density,terrain,id:base?0:id++,nx:normal[a]/127,ny:normal[a+1]/127,nz:normal[a+2]/127};
-   for(let i=lo;i<=ro;i++)for(let h=no;h<=so;h++){
-    const k0=cell(i,h);if(!grid.has(k0))grid.set(k0,[]);
-    grid.get(k0).push(entry)
-   }
-  }
-  return true
- }
+import {sz,cell,plantingCells} from './planting-index.mjs';
+export function undergrowth(index){
+ const cells=plantingCells(index.cells),backdrop=plantingCells(index.backdrop);
+ const cache=new Map();
  // The low landscape extends under pavement. Clip roots against the highest
  // actual triangle rather than filling a radius around the camera.
  function surfaceY(rows,x,z){
@@ -214,7 +161,7 @@ export function undergrowth(){
   }
   return {prepare,hide}
  }
- return {collect,attach}
+ return {attach}
 }
 
 export function boxwood(){return boxwoodTexture(T)}

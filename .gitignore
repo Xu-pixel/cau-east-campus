@@ -15,6 +15,7 @@
 !/.gitattributes
 !/.githooks/pre-commit
 !/seasons/index.html
+!/seasons/vortex-d1.svg
 !/scripts/board.template.html
 !/scripts/field-review.template.html
 !/scripts/compare.template.html

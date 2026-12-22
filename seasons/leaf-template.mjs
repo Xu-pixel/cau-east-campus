@@ -144,8 +144,8 @@ export function twigTemplate(family,variant=0){
 
 // Read the *draped* branch sockets so the near leaves also follow slopes.
 // One cell contains a flat, compact stream. No persistent object per leaf.
-export function shootIndex(){
- const cells=new Map(),size=6;
+export function shootIndex(cells=new Map()){
+ const size=6;
  const key=(i,j)=>i+j*4096;
  function collect({name,position:p,color:c,uv}){
   if(!name.startsWith('14 ')||name.includes('枝干_'))return;
@@ -169,7 +169,7 @@ export function shootIndex(){
    i+=3
   }
  }
- function seal(){for(const [h,r] of cells)cells.set(h,Float32Array.from(r))}
+ function seal(){for(const [h,r] of cells)cells.set(h,Float32Array.from(r));return cells}
  function visit(eye,radius,callback){
   const {x,y,z}=eye;
   for(let i=Math.floor((x-radius-5)/size);i<=Math.floor((x+radius+5)/size);i++)
