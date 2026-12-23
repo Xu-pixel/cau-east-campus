@@ -12,6 +12,7 @@ import {pavingSource} from './paving.mjs';
 import {loadCampus} from './geometry.mjs';
 import {yieldToBrowser} from './yield.mjs';
 import {campusMeshes,viewFilter} from '../grade/visibility.mjs';
+import {galleryGlass} from './galleryGlass.mjs';
 import {winterPlantTexture} from '../grade/winterBotany.mjs';
 import {leafTexture} from '../grade/trees.mjs';
 import {decodeInWorker} from './decode-worker.mjs';
@@ -233,11 +234,19 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
  foliageMaterial.positionNode=sway(N.positionLocal,id,uv(),wind,cameraPosition);
  // Wood still moves with its attached leaves. Its solid fragments can
  // write depth before the more expensive masked foliage around them.
+ const glassRail=galleryGlass(T,nodeMaterial(Fn(()=>{
+  const view=normalize(cameraPosition.sub(positionWorld));
+  const angle=N.abs(N.dot(normalize(normalLocal),view)).clamp(0,1);
+  const rim=N.pow(float(1).sub(angle),3);
+  const skyTint=sky.mul(vec3(.78,1.09,1.19)).mul(uv().y.mul(.48).add(.72));
+  return vec4(skyTint.add(key.mul(.087)),rim.mul(.349).add(.136))
+ })()));
  const woodMaterial=nodeMaterial(primary.fragmentNode);
  woodMaterial.positionNode=foliageMaterial.positionNode;
  for(const m of parts){
   const g=m.geometry,colors=g.attributes.tint.array;
-  if(m.userData.zone===14)m.material=m.name.includes('枝干_')?woodMaterial:foliageMaterial;
+  if(m.userData.railing)m.material=glassRail;
+  else if(m.userData.zone===14)m.material=m.name.includes('枝干_')?woodMaterial:foliageMaterial;
   else if(g.index.array.some(i=>needsMask[colors[4*i+3]]))m.material=fixedMask;
   m.userData.mainMaterial=m.material
  }
@@ -325,6 +334,8 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
   const active=o=>{
    const d=o.userData;
    if(d.snow)return snow;
+   if(d.peony)return calendar[0]<2;
+   if(d.vine)return !cold;
    if(d.cover)return cold?d.zone===23:d.zone===8;
    if(d.zone===30&&cold)return false;
    if(o.name.includes('水渠休眠期'))return cold;

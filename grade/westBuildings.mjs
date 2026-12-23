@@ -1,5 +1,7 @@
 // Photo-based street fronts. Widths, window counts and setbacks are approximate.
 // Keep the old building entrances and the original survey control points.
+import {foodX} from './facultyPlan.mjs';
+import {foodEntrance} from './foodEntrance.mjs';
 import {DX,DZ} from './survey.mjs';
 import {stripe} from './lanes.mjs';
 import {bollard,directory,fence} from './westStreet.mjs';
@@ -30,78 +32,12 @@ function keepClear(s,x,z){
 }
 
 export function arcade(s,api,plan){
- const {box,flat,quad,rod,post,sign,pad,block,group,K}=s,L=-140.21;
- group('圆弧门厅与两翼');
- flat(0x9f988d,K.pave,L,.036,100.02,31.51,36.05);
- pad(L-15.75,81.99,L+15.75,118.05);
- // The two side returns frame a covered walk to the existing food college door.
- // No wall behind the colonnade. The map arrival stays at z=85.59.
- for(const dir of [-1,1]){
-  const x=L+dir*11.234;
-  footprint(s,api,plan,x,91.59,7.9,19.46,18.63);
-  box(0x944937,K.brick,x,-.18,91.59,7.9,15.31,19.46);
-  box(0xd5cfc1,K.stone,x,15.03,91.59,7.98,3.421,19.5);
-  box(0xaca496,K.stone,x,18.41,91.59,8.3,.23,19.77);
-  for(let j=0;j<5;j++){
-   box(0xb1a695,K.stone,x,3.35*j+3.34,101.341,7.81,.074,.138);
-   for(const q of [-1,1])glazing(s,x+q*1.711,101.372,1,.826+3.392*j,2.3,1.931,3,0x4d6671,(j===0&&q>0&&dir===1)||(j===2&&q<0&&dir<0)?K.lit:K.glass);
-   for(const side of [-1,1])for(let b=0;b<5;b++){
-    const u=x+side*3.962,z=83.98+b*3.78,y=j*3.392+.83;
-    if(j<3&&side!==dir)continue;
-    box(0x3e4e58,K.glass,u,y,z,.065,1.884,2.32);
-    box(0x888e90,K.metal,u+side*.042,y,z,.061,1.873,.042);
-    box(limestone,K.stone,u+side*.039,y-.092,z,.214,.094,2.42)
-   }
-  }
-  box(0xc2bcb0,K.stone,x-dir*2.93,.015,101.423,.317,15.01,.207);
-  for(let i=0;i<5;i++)box(0x353e3f,K.frame,x-dir*2.93,5.63+.23*i,101.54,.114,.11,.053);
-  // Inner walls and light strips give the recess depth without occluding it.
-  for(let i=0;i<4;i++){
-   const u=L+dir*7.21,z=84.15+i*4.06;
-   box(0x36494e,K.frame,u,.12,z,.227,4.17,3.81);
-   box(i%3?0x4b6770:0x90a5a5,i%3?K.glass:K.lit,u-dir*.118,.36,z,.083,3.52,3.453);
-   for(const j of [-1,0,1])box(steel,K.metal,u-dir*.18,.31,z+.86*j,.062,3.67,.055);
-   box(0xdecbb0,K.lantern,L+dir*4.72,6.137,z,1.2,.06,.16)
-  }
- }
- box(0x8f8170,K.stone,L,6.193,90.16,14.59,4.356,16.59);
- const arc=(a,r,y)=>[L+Math.sin(a)*r,y,90.2+Math.cos(a)*r];
- // Closed fan-shaped shell. Horizontal returns close the glazed setback
- // and the slight overhangs at the sill, cornice and roof.
- const profile=[[6.19,13.82,0xb2ab9a],[6.52,13.82,0xb2ab9a],[6.52,13.74,limestone],
-  [7.15,13.74,limestone],[7.15,13.81,0xd4d0c7],[7.26,13.81,0xd4d0c7],
-  [7.26,13.74,0x9a9992],[7.71,13.74,limestone],[7.71,13.835,limestone],
-  [7.922,13.835,0xbab09f],[7.922,13.135,0x455165,K.lit],[10.422,13.135,steel],
-  [10.422,13.48,steel],[10.632,13.48,steel]];
- for(let j=0;j<32;j++){
-  const a=(j/16-1)*.65,b=a+.65/16;
-  for(let i=0;i<profile.length-1;i++){
-   let [y,r,c,k=K.stone]=profile[i];
-   const [v,q]=profile[i+1];
-   if(k===K.lit&&j%8===7)k=K.glass;
-   quad(c,k,arc(a,r,y),arc(b,r,y),arc(b,q,v),arc(a,q,v))
-  }
-  if(!(j%2))rod(dark,K.metal,arc(a,13.151,7.922),arc(a,13.151,10.422),.045);
-  rod(dark,K.metal,arc(a,13.16,9.656),arc(b,13.16,9.656),.05);
-  quad(0x9b9486,K.stone,arc(a,13.82,6.19),arc(a,7.1,6.19),arc(b,7.1,6.19),arc(b,13.82,6.19));
-  quad(0x918b83,K.frame,arc(a,13.48,10.632),arc(b,13.48,10.632),arc(b,7.1,10.632),arc(a,7.1,10.632))
- }
- for(const a of [-.52,-.295,.295,.52]){
-  const [x,,z]=arc(a,12.94,0);
-  post(0x776b66,K.stone,x,.035,z,.345,6.21,18);
-  post(0xa09487,K.stone,x,.04,z,.401,.36,18);
-  post(0xb8ac9f,K.stone,x,5.89,z,.37,.32,18,.445);
-  block(x,z,.735,.735,.49)
- }
- keepClear(s,L,114.323);
- for(const x of [-151.37,-129.44])s.sedan(x,109,.039,0,api.pick([0x2b373e,0x474f53,0x253336]),false,0,.014);
- for(let i=0;i<7;i++)s.cycle(L-14.35+.931*i,103.38,.039,3,i%2===0);
- const x=-136.51,z=113.04;
- post(0x9a9992,K.metal,x,.032,z,.047,2.049);
- box(0x164576,K.plain,x,2.06,z+.06,2.173,.961,.091);
- block(x,z,.121,.121,.22);
- for(const [i,name] of ['请将车辆停放整齐','出口请勿停放'].entries())sign(name,x,2.734-.38*i,z+.119,1.655,.213,'s','#f1f2e9');
- s.glow(L,95.6,8.36,12.18,.61)
+ const x=foodX;
+ foodEntrance(s,(...rect)=>footprint(s,api,plan,...rect));
+ keepClear(s,x,114.323);
+ // Keep the surrounding street's deterministic random stream unchanged.
+ for(const a of [-151.37,-129.44])s.sedan(a,109,.039,0,api.pick([0x2b373e,0x474f53,0x253336]),false,0,.014);
+ s.glow(x,95.6,8.36,12.18,.61)
 }
 
 export function forecourt(s,api){

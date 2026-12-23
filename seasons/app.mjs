@@ -104,6 +104,10 @@ stations.push(
  ['雪径东望',[5.609,1.699,18.9501,15.609,0.5572,20.0729,54.6645],[5.609,1.67,18.95,15.609,.53,20.073,54.66]]
 );
 import {photoViews} from '../grade/photoViews.mjs';
+import {firstDoor,firstForecourt,firstGaze,firstViews} from '../grade/firstHallPlan.mjs';
+import {secondDoor,secondForecourt,secondGaze,secondViews,secondCourse} from '../grade/secondHallPlan.mjs';
+import {facultyViews,facultyTargets,facultyCourse,facultyGaze,facultyForecourts} from '../grade/facultyPlan.mjs';
+import {gardenViews,gardenPose,gardenTargets,gardenGaze,gardenCourse,galleryPick,drawGarden} from '../grade/northGardenPlan.mjs';
 const atGym=i=>i===4||i===10||(i>=47&&i<=50);
 // South walk-ups use final site metres, after the legacy survey pass.
 stations.push(
@@ -137,8 +141,25 @@ stations.push(...eastViews);
 const photoStart=stations.length;
 const padPhoto=n=>String(n).padStart(2,'0');
 for(const {number,label,pose} of photoViews)stations.push([padPhoto(number)+' '+label,null,pose]);
+// Append after the album so existing numeric bookmarks keep their original views.
+const firstStart=stations.length;
+const isPhoto=i=>i>=photoStart&&i<firstStart;
+stations.push(...firstViews);
+const secondStart=stations.length;
+stations.push(...secondViews);
+const gardenStart=stations.length;
+stations.push(...gardenViews);
+const facultyStart=stations.length;
+stations.push(...facultyViews);
+const atFaculty=i=>i>=facultyStart&&i<facultyStart+facultyViews.length;
+const atGarden=i=>i>=gardenStart&&i<gardenStart+gardenViews.length;
+const atSecond=i=>i>=secondStart&&i<secondStart+secondViews.length;
 const northTrail=[[-112.1,-330.42],...[[ -118.2,-357.8],[-126.3,-382.2],[-155.8,-438],[-173.5,-482.8],[-193.1,-530.9]].map(metric)];
 const stroll=new Map([
+ ...firstViews.map((_,i)=>[firstStart+i,firstDoor]),
+ ...secondViews.map((_,i)=>[secondStart+i,secondDoor]),
+ ...gardenTargets.map((goal,i)=>[gardenStart+i,goal]),
+ ...facultyTargets.map((goal,i)=>[facultyStart+i,goal]),
  ...eastTargets.map((goal,i)=>[eastStart+i,goal]),
  ...westViews.map((_,i)=>[westStart+i,i===westViews.length-1||i===8?westTrail[0]:westTrail.at(-1)]),
  [70,[-54.95,411.1]],
@@ -177,6 +198,10 @@ const exitIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M
 const touch=matchMedia('(pointer:coarse)').matches;
 // One entry point. Old deep links select the same presets as the in-page controls.
 const starts=new Map([
+ ['yijiao',[firstStart,3,886,0,3]],
+ ['erjiao',[secondStart,3,886,0,3]],
+ ['garden',[gardenStart,0,593,0,0]],
+ ['food',[facultyStart,1,595,0,0]],
  ['snow',  [69,3,1077,3,6]],
  ['wind',  [66,2,505,0,4]],
  ['light', [0,2,383,0,4]],
@@ -403,9 +428,12 @@ async function start(webgl,starter){
   };
   if(stroll.has(place)){
    if(!walk)jump(place,true);
-   let [x,z]=stroll.get(place);
-   if(hypot(x-p[0],z-p[1])<1.25){const origin=stations[place][2];x=origin[0];z=origin[2]}
-   autoWalk(x,z);focusCourt=place===51&&path.length>0&&x>42;return
+   let goal=stroll.get(place);
+   if(!!goal.deck===!!p.deck&&hypot(goal[0]-p[0],goal[1]-p[1])<1.25){
+    const origin=stations[place][2];
+    goal=atGarden(place)?gardenPose(place-gardenStart):[origin[0],origin[2]]
+   }
+   autoWalk(goal[0],goal[1],goal.deck);focusCourt=place===51&&path.length>0&&goal[0]>42;return
   }
   if(walk&&local[place]){
    let [x,z]=metric(local[place]);
@@ -431,7 +459,7 @@ async function start(webgl,starter){
   let btn=document.createElement('button');btn.dataset.place=String(i+1);btn.textContent=name;btn.title=name+(i<10?'  '+(i+1)%10:'');
   const view=photoViews[i-photoStart];
   if(view?.clip)btn.title=view.clip+' · '+view.time+' 秒 · '+view.label;
-  btn.onclick=()=>i>=photoStart?selectPhoto(i-photoStart):jump(i);
+  btn.onclick=()=>view?selectPhoto(i-photoStart):jump(i);
   $('places').insertBefore(btn,$('location'));return btn
  });
  const groups=[
@@ -439,6 +467,9 @@ async function start(webgl,starter){
   ['图书馆', [70,67,68,69,58,59,60,3,8,7,1,2,16,4,19,20,21,22,13,14,23,24,26,28,29,32,33]],
   ['体育馆', [5,87,86,91,92,48,49,11,50,51,46,66,30,27,88,89,90,10,31]],
   ['教学区等', [41,42,43,44,45,47,6,25,34,79,80,35,36,37,38,39,15]],
+  ['一教与二教',[...firstViews.map((_,i)=>firstStart+i+1),...secondViews.map((_,i)=>secondStart+i+1)]],
+  ['一教北花园',gardenViews.map((_,i)=>gardenStart+i+1)],
+  ['食品学院、三教与工院',facultyViews.map((_,i)=>facultyStart+i+1)],
   ['南区', [71,72,73,74,75,76,77,78,81,82,83,84,85]],
   ['西门沿线',westViews.map((_,i)=>westStart+i+1)],
   ['东南沿线',eastViews.map((_,i)=>eastStart+i+1)],
@@ -643,7 +674,11 @@ async function start(webgl,starter){
     p=[x,z];walk=true;optics.fov=personalFov;controls[1]();
     const height=y-altitude(x,z);
     flight.start(p,height>6?height:0)
-   }else flight.start(p);
+   }else{
+    // Flight moves freely in plan, independent of the current walking level.
+    if(p.deck)p=[...p];
+    flight.start(p)
+   }
    pitch=min(pitch,-.28);showAltitude();
    hint((touch?'按住右侧箭头升降':'E 上升 · Q 下降 · Shift 加速')+'　限高 '+flightLimit+' 米',2800)
   }
@@ -674,7 +709,7 @@ async function start(webgl,starter){
   if(document.title!==title)document.title=title
  }
  function jump(i,onFoot=false){
-  if(i<photoStart&&(location.hash.startsWith('#photo-')||location.hash==='#pavers'||location.hash==='#lamps'||location.hash==='#bridge'))history.replaceState(null,'',location.pathname+location.search);
+  if(!isPhoto(i)&&(location.hash.startsWith('#photo-')||location.hash==='#pavers'||location.hash==='#lamps'||location.hash==='#bridge'))history.replaceState(null,'',location.pathname+location.search);
   flight.stop();eyeShift=0;
   resetKeys();place=max(0,i);i=place;walk=onFoot||!stations[i][1];
   if(lockMouse()&&!walk)document.exitPointerLock();
@@ -683,7 +718,8 @@ async function start(webgl,starter){
   optics.fov=walk&&i>=8?fov:personalFov;controls[1]();
   yaw=atan2(u-x,z-w);pitch=atan2(v-y,hypot(u-x,w-z));FOV=fov;
   target.set(u,v,w);distance=hypot(u-x,v-y,w-z);
-  p=nav.spawn(x,z);groundY=nav.height(...p);
+  const gardenPoint=atGarden(i)&&gardenPose(i-gardenStart);
+  p=gardenPoint?.deck?gardenPoint:nav.spawn(x,z);groundY=nav.footHeight(p);
   locationTitle(...p,photoViews[i-photoStart]?.label||stations[i][0]);
   path=[];rotated=guided=paused=false;progress=cruise=0;
   rig.snap(yaw,pitch);clearRate();engine.discontinuity();changed=true;updateButton();
@@ -692,7 +728,7 @@ async function start(webgl,starter){
   if(!path.length)return;
   path=[];guided=paused=false;cruise=0;updateButton();changed=true
  }
- function autoWalk(x,z){
+ function autoWalk(x,z,deck=false){
   focusCourt=false;
   enterOnFoot();
   const [l,r,b,f]=data.bounds;
@@ -705,7 +741,11 @@ async function start(webgl,starter){
   }
   if(place>=westStart&&place<westStart+westViews.length)result=westCourse(nav,p,[x,z]);
   if(place>=eastStart&&place<photoStart)result=eastCourse(nav,place-eastStart,p,[x,z]);
-  result??=nav.route(p,[x,z]);
+  if(atSecond(place))result=secondCourse(nav,p,[x,z]);
+  const goal=deck?Object.assign([x,z],{deck}):[x,z];
+  if(atGarden(place))result=gardenCourse(nav,p,goal);
+  if(atFaculty(place))result=facultyCourse(nav,p,goal);
+  result??=nav.route(p,goal);
   while(result.length&&hypot(result[0][0]-p[0],result[0][1]-p[1])<.045)result.shift();
   if(!result.length){hint(hypot(x-p[0],z-p[1])<.45?'已到达':'这里无法到达，请选择附近的步道',2100);return}
   path=result;rotated=guided=paused=false;cruise=0;updateButton();changed=true
@@ -715,6 +755,8 @@ async function start(webgl,starter){
   let ray=new T.Raycaster();ray.setFromCamera(new T.Vector2(...sensor(clientX*2/innerWidth-1,1-clientY*2/innerHeight,cam.aspect,walk)),cam);
   let point=null;
   const {origin,direction}=ray.ray;
+  const raised=walk&&galleryPick(p,origin,direction);
+  if(raised){autoWalk(raised[0],raised[1],true);return}
   const below=t=>origin.y+t*direction.y<=nav.height(origin.x+t*direction.x,origin.z+t*direction.z);
   if(direction.y<.025){
    let prev=0;
@@ -773,6 +815,7 @@ async function start(webgl,starter){
    FOV=32.6+t*7.96;
    orbit(0,0)
   }
+  else if(atGarden(place)||atFaculty(place)){distance=clamp(distance*Math.exp(v),32,atGarden(place)?172:355);orbit(0,0)}
   else if(place>=60){distance=clamp(distance*Math.exp(v),13.5,58);orbit(0,0)}
   else distance=clamp(distance*Math.exp(v),place===7?3.6:place===6?18:51,place===7?8.9:place===1?172:154);
   if(place===7&&!walk)orbit(0,0);
@@ -855,7 +898,7 @@ async function start(webgl,starter){
   }
   if(k==='Escape'&&!$('calendar').hidden){closePanels();focusView();return}
   if(k==='Escape'&&!$('mapBox').hidden){mapToggle(false);return}
-  if(place>=photoStart&&(k==='BracketLeft'||k==='BracketRight')){
+  if(isPhoto(place)&&(k==='BracketLeft'||k==='BracketRight')){
    e.preventDefault();if(!e.repeat)stepPhoto(k==='BracketRight'?1:-1);return
   }
   if(k==='KeyM'){e.preventDefault();if(!e.repeat){document.body.classList.remove('hide');mapToggle()}return}
@@ -918,7 +961,7 @@ async function start(webgl,starter){
   const norm=max(1,hypot(f,s)),fast=keys.has('ShiftLeft')||keys.has('ShiftRight');
   const spd=flight.height?(fast?34:13):(fast?3.71:1.57)*(f<0?.76:f===0?.88:1);
   let vx=(sin(yaw)*f+cos(yaw)*s)/norm*spd,vz=(-cos(yaw)*f+sin(yaw)*s)/norm*spd;
-  if(path.length&&!paused&&hypot(p[0]-path[0][0],p[1]-path[0][1])<.047){
+  while(path.length&&!paused&&hypot(p[0]-path[0][0],p[1]-path[0][1])<.047){
    path.shift();
    if(!path.length){
     velocity=[0,0];cruise=0;hint(guided?'已到图书馆南门':'已到达',1600);
@@ -949,14 +992,18 @@ async function start(webgl,starter){
     }
     else if(guided)[yaw,pitch]=trailView(progress/Math.hypot(traverse[2]-traverse[0],traverse[3]-traverse[1]));
     else{
-     const look=place>=eastStart&&place<photoStart?eastGaze(path,p):null;
+     const look=place>=eastStart&&place<photoStart?eastGaze(path,p):
+      atGarden(place)?gardenGaze(path,p):
+      atFaculty(place)?facultyGaze(path,p):
+      atSecond(place)?secondGaze(path,p):
+      place>=firstStart&&place<firstStart+firstViews.length?firstGaze(path,p):null;
      const theta=(look?.[0]??atan2(dx,-dz))-yaw;
-     // Bound the pan on the tight turn by the college. Leave free walking alone.
+     // Limit turns on guided approaches. Manual look-around takes precedence.
      const delta=atan2(sin(theta),cos(theta))*(1-Math.exp(-dt*(look?3.7:4.8)));
      const rate=dt*(1.18+.54*max(0,cruise-1.82));
      yaw+=look?clamp(delta,-rate,rate):delta;
      const ahead=nav.height(p[0]+sin(yaw)*5,p[1]-cos(yaw)*5);
-     pitch+=((look?.[1]??.046)+clamp((ahead-nav.height(...p))/5,-.045,.045)-pitch)*(1-Math.exp(-dt*2.87))
+     pitch+=((look?.[1]??.046)+clamp((ahead-nav.footHeight(p))/5,-.045,.045)-pitch)*(1-Math.exp(-dt*2.87))
     }
    }
   }
@@ -979,7 +1026,7 @@ async function start(webgl,starter){
   const l=hypot(p[0]-x,p[1]-z);
   if(l<.000001&&automatic&&cruise>.01)cancelPath();
   progress+=l;
-  const ground=nav.height(...p),dy=ground-groundY;
+  const ground=nav.footHeight(p),dy=ground-groundY;
   groundY+=dy*(1-Math.exp(-dt*10.4));
   const step=rig.footfall,unsettled=rig.tick(dt,p[0]-x,p[1]-z,yaw,pitch);
   if(rig.footfall!==step)sound.step(rig.footfall,l/dt,evening(mode));
@@ -1004,6 +1051,7 @@ async function start(webgl,starter){
    cam.position.set(target.x-d*sin(yaw),target.y-distance*sin(pitch),target.z+d*cos(yaw));
    // Keep an orbit clear of nearby roofs.
    let x=cam.position.x,z=cam.position.z;
+   if(atGarden(place)||atFaculty(place))cam.position.y=max(cam.position.y,atGarden(place)?26.5:38);
    if(x>-34&&x<57&&z<-38&&z>-145)cam.position.y=max(cam.position.y,41);
    if(x>=73&&x<=172&&z<44&&z>-49){
     const rim=(v,a,b)=>clamp((v-a)/(b-a),0,1);
@@ -1053,12 +1101,16 @@ async function start(webgl,starter){
  // A walking route ends at the door. A landmark teleport should show the
  // destination from its forecourt, with space to take off above the trees.
  const forecourts=new Map([
+  ['第一教学楼',firstForecourt],
+  ['第二教学楼',secondForecourt],
+  ['月迹',[-97.8,290.35,.327]],['谷仓',[-103.47,246.12,.094]],
   ['主楼',[-214.69,397.78,.268]],
-  ['西门',[-480.98,122.1,.108]],['理学院',[-388.46,121.72,.179]],['食品学院',[-140.21,120.25,.141]],
+  ['西门',[-480.98,122.1,.108]],['理学院',[-388.46,121.72,.179]],
+  ...facultyForecourts,
   ['东南门',[-54.99,444.1,.057]],['一号公寓',[83.36,360.41,.292]],['百年校钟',[107.77,360.56,.055]],
   ['国际学院',[189.47,244.29,.292]],['体育馆南公交站',[-37.63,246.08,.041]],['图书馆',[0,1,.29]],['体育馆',[-37,185,.17]],['第三教学楼',[-135.89,-2.43,.21]],
   ['工学院',[-54,-64,.24]],['三号公寓',[73,5.5,.28]],
-  ['信电学院',[-155.9,-145.48,.246]],['曾宪梓报告厅',[-138.7,-82.2,.31]],
+  ['信电学院',[-155.9,-145.48,.246]],['曾宪梓报告厅',[-138.7,-71.1,.274]],
   ['水利实验室',[-84.59,-148.27,.121]]
  ]);
  function resizeMap(){
@@ -1091,8 +1143,9 @@ async function start(webgl,starter){
  }
  $('jumpMap').onclick=()=>setMapMode(true);
  $('walkMap').onclick=()=>setMapMode(false);
+ const pinTitle=pin=>pin[0]==='月迹'?'月迹 · 老水塔':pin[0];
  const destinations=$('destinations');
- for(const [i,pin] of pins.entries())destinations.add(new Option(pin[0],String(i)));
+ for(const [i,pin] of pins.entries())destinations.add(new Option(pinTitle(pin),String(i)));
  destinations.onchange=()=>{
   if(!destinations.value)return;
   const pin=pins[Number(destinations.value)];destinations.value='';
@@ -1180,7 +1233,7 @@ async function start(webgl,starter){
    groundY=nav.height(...p);pitch=approach?approach[2]:pin ? .08 : -.035;rig.snap(yaw,pitch)
   }
   clearRate();engine.discontinuity();updateButton();changed=true;
-  hint(pin?'已到达 · '+pin[0]:offset>1?'已传送至附近道路':'已传送',1600)
+  hint(pin?'已到达 · '+pinTitle(pin):offset>1?'已传送至附近道路':'已传送',1600)
  }
  function drawBase(g){
   const s=scale(),W=map.width,H=map.height,px=x=>(x-atlas.x)*s+W/2,pz=z=>(z-atlas.z)*s+H/2;
@@ -1216,6 +1269,7 @@ async function start(webgl,starter){
   g.lineWidth=.92;g.strokeStyle='#fafffda6';g.strokeRect(SX(117.5),SZ(86.5),SX(185.5)-SX(117.5),SZ(191.5)-SZ(86.5));
   g.beginPath();g.arc(SX(151.5),SZ(139),9.15,0,Math.PI*2);g.stroke();
   for(let [l,n,r,b] of courts)for(let j=0;j<3;j++)for(let k=0;k<2;k++)g.strokeRect(l+(r-l)*j/3+2,n+36*k+4,(r-l)/3-4,28);
+  drawGarden(g);
   if(s>3.6)for(const [x,z,h,r] of data.plants){
    g.fillStyle='#5e865883';g.beginPath();g.arc(x,z,min(1.8,r*.72),0,Math.PI*2);g.fill()
   }
@@ -1227,7 +1281,7 @@ async function start(webgl,starter){
   const rank=pin=>forecourts.has(pin[0])?-2:pin[5];
   const labelList=pins.slice().sort((a,b)=>rank(a)-rank(b));
   for(const pin of labelList){
-   const [name,X,Z,,,level]=pin;
+   const [,X,Z,,,level]=pin,name=pinTitle(pin);
    if(level===2&&s<3.49||level===1&&s<1.32)continue;
    const x=px(X),z=pz(Z),h=level<=0?45:40;
    g.font='600 '+(level<0?28:level===0?31:27)+'px "Microsoft YaHei",sans-serif';
@@ -1277,7 +1331,7 @@ async function start(webgl,starter){
   if(walk){
    const [x,z]=p,delta=(altitude(x+8*sin(yaw),z-8*cos(yaw))-altitude(x,z))*12.5;
    const grade=Math.abs(delta)<.05?'近水平':(delta>0?'上坡 ':'下坡 ')+Math.abs(delta).toFixed(1)+'%';
-   level.textContent='估算高差　脚下 '+nav.height(x,z).toFixed(2)+' m　前方 '+grade;
+   level.textContent='估算高差　脚下 '+nav.footHeight(p).toFixed(2)+' m　前方 '+grade;
   }
  }
  function clearRate(){
@@ -1331,14 +1385,14 @@ async function start(webgl,starter){
   if(photoViews[photo-1]){selectPhoto(photo-1);return true}
   const id=Number(location.hash.slice(1));
   if(!Number.isInteger(id)||id<1||id>stations.length)return false;
-  if(id>photoStart)selectPhoto(id-photoStart-1);else jump(id-1);
+  if(isPhoto(id-1))selectPhoto(id-photoStart-1);else jump(id-1);
   return true
  }
  // Explicit photo links keep their exact orbit framing.
  if(!fromAlbum())jump(homeStation,true);
  lookHint();
  if(search.has('light'))lighting(Number.isInteger(startLight)&&startLight>=0&&startLight<modes.length?startLight:0);
- else if(place<photoStart&&location.hash!=='#bridge'&&location.hash!=='#lamps'&&location.hash!=='#pavers'){
+ else if(!isPhoto(place)&&location.hash!=='#bridge'&&location.hash!=='#lamps'&&location.hash!=='#pavers'){
   if(webgl)lighting(glPreset);else lighting(-1,homeSky)
  }
  addEventListener('hashchange',()=>{if(!fromAlbum())jump(homeStation,true)});

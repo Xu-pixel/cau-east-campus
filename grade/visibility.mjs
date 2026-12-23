@@ -1,4 +1,5 @@
-import {SX,ZAt} from './survey.mjs';
+import {SX,ZAt,DX} from './survey.mjs';
+import {northWingWest} from './facultyPlan.mjs';
 import * as T from 'three';
 
 import {partitionMesh} from './partition.mjs';
@@ -7,6 +8,7 @@ export function campusMeshes(scene,material){
  const parts=[];
  function attach(b){
   const {name,zone,cover,tree,street,snow,season}=b;
+  const railing=name.endsWith(' · 环廊玻璃'),peony=name.endsWith(' · 牡丹花冠')||name.endsWith(' · 谷仓花瀑'),vine=name.endsWith(' · 水塔攀藤叶');
   const attrs={position:new T.BufferAttribute(b.position,3),normal:new T.BufferAttribute(b.normal,3,true),
                tint:new T.BufferAttribute(b.color,4),uv:new T.BufferAttribute(b.uv,2,true)};
   for(const c of b.cells){
@@ -18,7 +20,7 @@ export function campusMeshes(scene,material){
    const m=new T.Mesh(g,material);
    m.name=name;m.castShadow=b.shadow;m.matrixAutoUpdate=false;
    const lod=b.hasLod?c.lod:null,far=b.hasFar?c.far:null;
-   m.userData={season,zone,tree,cover,street,snow,land:zone===7||zone===29,
+   m.userData={season,zone,tree,cover,street,snow,railing,peony,vine,land:zone===7||zone===29,
      box,lod,far,full:g};
    scene.add(m);parts.push(m)
   }
@@ -32,7 +34,7 @@ export function campusMeshes(scene,material){
 // the box when every ray goes through the same wall, never a doorway.
 const cores=[
  [-24,48,-130,-50,34.7],[-125.1,-66.15,-34.04,-13.95,26.8],
- [-111.6,-67.63,-111.03,-90.8,26.8],[-97.76,-79.83,-90.49,-34.29,27.3],
+ [DX(northWingWest)+.3,-67.63,-111.03,-90.8,26.8],[-97.76,-79.83,-90.49,-34.29,27.3],
  [-200.5,-92.3,16.88,28.6,22.21],
  [-82,-62.18,10.3,22.9,12.68],
  [-139.6,-119.1,28.95,48.77,11.31],
@@ -82,7 +84,7 @@ export function viewFilter(parts){
    if(!visit)m.visible=false;
    if(!d.active||!frustum.intersectsBox(box))continue;
    if(reflection){
-    if(d.cover||(!facade&&d.land))continue;
+    if(d.cover||d.railing||(!facade&&d.land))continue;
     // Test the positive vertex of each cell against the actual mirror plane.
     // A crossing triangle stays in the batch and is clipped by the shader.
     if(clip){

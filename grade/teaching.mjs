@@ -1,6 +1,7 @@
 // 三教与南翼。以现状图上的屋角、院界、图书馆和工学院为基准。
 // 此文件用已拟合的场地米制坐标，窗格、檐口与铺地共用相同尺度。
 // 斜角照片中看不到的西半部窗数和屋顶设备按可见的标准跨估计。
+import {foodPorch,landingTop} from './facultyPlan.mjs';
 import {northEntrance} from './northEntrance.mjs';
 import {DX,DZ,SX,SZ} from './survey.mjs';
 
@@ -198,7 +199,8 @@ export function teaching(api,plan){
    box(white,stone,x,3.893,49.842,3.725,.225,24.66);
    for(let j=0;j<6;j++){
      const z=38.02+j*4.719;
-     for(const t of [-1,1]){
+     // The west court has one broad opening in the middle bay.
+     if(x!==-194.21||j<2||j>3)for(const t of [-1,1]){
        box(white,stone,x+t*1.451,-.105,z,.374,4.26,.446);
        block(x+t*1.451,z,.39,.447,.52);
        box(0x756e64,stone,x+t*1.451,-.08,z,.417,.429,.479)
@@ -254,7 +256,10 @@ export function teaching(api,plan){
  // Recessed north entrance. Keep the red-brick end bay unlettered.
  g('北门与院内入口');
  const foyer=(side,level,start,end,name)=>{
-  const f=wall(side,level,start,end),m=(end-start)/2;
+  const raw=wall(side,level,start,end),m=(end-start)/2;
+  const lift=side==='s'?landingTop(foodPorch):0;
+  const f={...raw,panel:(c,k,u,y,...rest)=>raw.panel(c,k,u,y+lift,...rest),
+   pane:(c,k,u,y,...rest)=>raw.pane(c,k,u,y+lift,...rest),pt:(u,y,v)=>raw.pt(u,y+lift,v)};
   f.panel(0x353f40,frame,m,-.094,.527,end-start,3.9,1.067);
   windows(f,.228,.075,end-start-.456,3.024,8,true,.36,1.176,glass);
   for(let j=0;j<4;j++)f.panel(alu,metal,m+(j-1.5)*.865,.916,1.277,.036,.691,.07);

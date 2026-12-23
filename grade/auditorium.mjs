@@ -10,10 +10,10 @@ export function auditorium(api,t,layout,landing){
  const w=E-W,d=S-N,x=(W+E)/2,z=(N+S)/2;
  const trim=0xd5cfc0,plinth=0x817d76,iron=0x464749,red=0x824435;
  const rail=(a,b,r=.027)=>tube(0x565754,metal,a,b,r,r,9,true);
- group('20 曾宪梓报告厅/舞台、观众厅、南门');
+ group('20 曾宪梓报告厅/舞台与观众厅');
  mark(W,N,E,S);
  block(x,z,w,d,1.06,.69);
- layout.pins.push(['曾宪梓报告厅',DX(x),DZ(z),DX(x),DZ(S+3.54),1]);
+ layout.pins.push(['曾宪梓报告厅',DX(x),DZ(z),DX(x),DZ(S+10.5),1]);
  // Vestibule, auditorium and fly tower step up towards the north.
  box(red,brick,x,-.22,z,w,10.37,d);
  box(trim,plaster,x,10.15,z+.18,w+.36,.51,d);
@@ -54,31 +54,7 @@ export function auditorium(api,t,layout,landing){
    box(0x918a80,metal,px,10.97,y,.13,.1,.38)
   }
  }
- for(const y of [.18,3.94,7.42,9.93]){
-  box(trim,plaster,x,y,S+.085,w+.15,.325,.34)
- }
- for(let i=-4;i<=4;i++){
-  const a=x+i*3.055;
-  for(const y of [4.56,7.97]){
-   box(iron,frame,a,y,S+.071,2.72,1.83,.187);
-   panel(0x495766,window,a,y+.044,S+.176,2.568,1.715,'s');
-   box(trim,metal,a,y,S+.196,.047,1.785,.081);
-   box(trim,metal,a,y+1.263,S+.196,2.658,.047,.081)
-  }
-  box(trim,plaster,a+1.477,.134,S+.148,.243,9.77,.461)
- }
- box(iron,metal,x,.025,S+.096,12.16,3.36,.265);
- for(let i=0;i<8;i++){
-  const a=x+(i-3.5)*1.46;
-  panel(0x46505c,K.entry,a,.15,S+.262,1.369,2.89,'s');
-  for(const u of [-.7,.7])box(0x9c988b,metal,a+u,.15,S+.276,.054,2.92,.074);
-  box(trim,metal,a,2.59,S+.278,1.42,.06,.074);
-  const h=a+(i%2===0?.54:-.54);
-  rail([h,.84,S+.398],[h,1.72,S+.398],.02)
- }
- box(0xb8b6aa,metal,x,3.31,S+1.124,14.8,.39,2.528);
- box(0x6e3829,metal,x,3.71,S+.309,10.68,1.197,.256);
- api.sign('曾宪梓报告厅',DX(x),4.32,DZ(S+.46),DX(x+3.61)-DX(x-3.61),.873,'s','#edd3a3','serif');
+ // South entrance and its stair share a landing with the engineering court.
  for(const side of [-1,1]){
   const X=side===-1?W:E,dir=side===-1?'w':'e';
   for(let j=0;j<12;j++){

@@ -4,6 +4,12 @@ import {SX,SZ,DX,localZ,fitMesh,fitData} from './survey.mjs';
 import {arena} from './venue.mjs';
 import {grounds} from './grounds.mjs';
 import {mainHall} from './mainHall.mjs';
+import {firstHall} from './firstHall.mjs';
+import {firstApproach} from './firstApproach.mjs';
+import {secondHall} from './secondHall.mjs';
+import {secondApproach} from './secondApproach.mjs';
+import {facultyCourts} from './facultyCourts.mjs';
+import {northGarden} from './northGarden.mjs';
 import {westWalk} from './westWalk.mjs';
 import {eastWalk} from './eastWalk.mjs';
 import {southCampus} from './south.mjs';
@@ -25,7 +31,7 @@ import {portal} from './portal.mjs';
 import {videoSite} from './videoSite.mjs';
 export const K={plain:0,stone:1,glass:2,frame:3,pave:4,strip:5,brick:6,hedge:7,grass:8,leaf:9,metal:10,light:11,window:12,water:13,road:14,spandrel:15,bark:16,city:17,slat:18,glow:19,wood:20,lit:21,lantern:22,tile:23,curtain:24,entry:25,inlay:26,tartan:27,turf:28,paint:29,flood:30,plaster:31,lobby:32,ac:33,wrap:34,plane:35,twig:36,straw:37,snow:38,dryleaf:39,perforated:40,wintercoat:41,worn:42,cedar:43,terrazzo:44,wire:45,fabric:46,gymNorth:47,gymGrille:48,gymSouth:49,blossom:50,gymClerestory:51,gymRoof:52,gymPearl:53,gymGraphite:54,gymDiffuser:55,gymBadge:56,gymEnd:57,gymReturn:58,rockPanel:59,resin:60,crashPad:61,gripBolt:62,needles:65,ginkgo:66,panel:67,wideJoint:68,
  ceramic:69,splitStone:70,blind:71,studio:72,fan:73,book:74,flagA:75,flagB:76,directory:77,slow:78,
- zinc:79,thaw:80,boxleaf:81,granite:82,litter:83,trunk:84,grille:85,seal:86,emergency:87,riser:88,clay:89,tar:90,slabs:91,led:92,marble:93,perforation:94,glazing:95,steel:96,foyer:97,chain:98,pineBark:99,furrow:100};
+ zinc:79,thaw:80,boxleaf:81,granite:82,litter:83,trunk:84,grille:85,seal:86,emergency:87,riser:88,clay:89,tar:90,slabs:91,led:92,marble:93,perforation:94,glazing:95,steel:96,foyer:97,chain:98,pineBark:99,furrow:100,towerBrick:101};
 export const bounds=[SX(-550),SX(373),SZ(-766),SZ(464)];
 const {PI,sin,cos,sqrt,max,min,abs,floor,round,ceil}=Math, TAU=2*PI;
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -681,6 +687,13 @@ westWalk(sharedApi,layout);
 seed=481723;
 yield;
 eastWalk(sharedApi,layout);
+firstHall(sharedApi,layout);
+firstApproach(sharedApi,layout);
+seed=195312;
+secondHall(sharedApi,layout);
+secondApproach(sharedApi,layout);
+northGarden(sharedApi,layout);
+facultyCourts(sharedApi,layout);
 seed=beforeSouth;
 group('09 小品/埋地照树灯');
 for(let j=0;j<plants.length;j++){

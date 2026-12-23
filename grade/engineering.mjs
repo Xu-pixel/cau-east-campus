@@ -1,3 +1,6 @@
+import {northWingWest} from './facultyPlan.mjs';
+import {DX} from './survey.mjs';
+
 // 现状图的工学院由南、北两翼和中间教学楼围合。东立面朝向图书馆。
 // X 向东、Z 向南。平面轮廓、碰撞及地图共用同一组坐标，单位约为米。
 export function engineering({box,flat,face,front,tube,post,oval,hoop,block,halo,sign,tree,group,pick,tone,R,rnd,K,info}){
@@ -26,7 +29,8 @@ export function engineering({box,flat,face,front,tube,post,oval,hoop,block,halo,
   }
   label('两翼与中段');
   mass(-125.4,-34.25,-65.85,-13.72);
-  mass(-111.9,-111.32,-67.35,-90.51);
+  const wing=DX(northWingWest);
+  mass(wing,-111.32,-67.35,-90.51);
   mass(-98,-90.51,-79.56,-34.25,H+.72,pale,stone);
   mass(-79.56,-71.28,-75.38,-53.15,H+1.01,pale,stone);
   mass(-79.56,-86.4,-77.04,-71.28,H-.35);
@@ -197,9 +201,9 @@ export function engineering({box,flat,face,front,tube,post,oval,hoop,block,halo,
   W(0x696f72,metal,9.081,.035,.328,1.346,2.948,.084);
   label('南翼内侧窗带');
   label('北翼与中段内院');
-  row(facade(-67.35,-111.32,-1,0),44.55,13);
-  row(facade(-111.9,-111.32,0,1),20.81,6);
-  row(facade(-111.9,-90.51,1,0),13.9,4);
+  row(facade(-67.35,-111.32,-1,0),-67.35-wing,12);
+  row(facade(wing,-111.32,0,1),20.81,6);
+  // The north wing facing the enclosed walk is in engineeringCourt.mjs.
   row(facade(-98,-90.51,0,1),56.26,16,1);
   row(facade(-79.56,-90.51,1,0),2.89,1);
   row(facade(-79.56,-34.25,0,-1),18.9,5,2);
