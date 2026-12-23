@@ -6,7 +6,7 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const school=document.getElementById('school');
 const icon=document.getElementById('emblem');
 const fill=bar.querySelector('.fill'),digits=bar.querySelector('.digits');
-let fadeTimer,fillMotion,numberMotion,from=0,target=0;
+let fillMotion,numberMotion,from=0,target=0;
 
 // The progress fill and the number travel on the same compositor timeline.
 // Resume from the displayed value if a download finishes ahead of schedule.
@@ -85,22 +85,22 @@ function dispose(){
   fillMotion=numberMotion=null;
 }
 
-export function hideLoader(onHidden){
+export async function hideLoader(onHidden){
   advance(100,140);
-  loader.classList.add('leaving');
-  loader.style.opacity=0;
-  fadeTimer=setTimeout(()=>{
-    loader.hidden=true;
-    dispose();
-    onHidden();
-  },reduced.matches?0:440);
+  // The render loop has already painted the first frame behind both leaves.
+  // Only wait for the covers, never for the looping wheat or progress indicator.
+  loader.classList.add('opening');
+  const folds=[...loader.querySelectorAll('.cover')].flatMap(leaf=>leaf.getAnimations());
+  await Promise.allSettled(folds.map(animation=>animation.finished));
+  if(!loader.classList.contains('opening'))return; // Device loss has restored the cover.
+  loader.hidden=true;
+  dispose();
+  onHidden();
 }
 
 export function fail(error,message){
-  clearTimeout(fadeTimer);
+  loader.classList.remove('opening');
   dispose();
-  loader.classList.remove('leaving');
-  loader.style.opacity=1;
   loader.hidden=false;
   icon.hidden=bar.hidden=true;
   document.getElementById('status').textContent=navigator.onLine
