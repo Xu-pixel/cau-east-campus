@@ -1010,7 +1010,13 @@ fn radiance(p:vec3f,n0:vec3f,tint:vec4f,f:vec4f,st:vec2f,eye:vec3f,sun:vec3f,key
    let reflectivity=select(albedo,min(albedo,vec3f(.088)),glazing);
    col+=streetRadiance(cracks,p,n,view,reflectivity,rough,gloss,occlusion,wet);
   }
-  if(k==22&&p.y>3.1){
+  // Saturated diffusers use the lantern material without the warm-white
+  // core. Red rings sit below the hanging lamps, green above the canopy.
+  if(k==22&&tint.r>2.3*max(tint.g,tint.b)){
+   fill=select(vec3f(1.41,.054,.012),vec3f(9.82,.062,.023),p.y<1.4);
+  }else if(k==22&&p.y>3.1&&tint.g>tint.r*1.84){
+   fill=vec3f(.32,1.86,.504);
+  }else if(k==22&&p.y>3.1){
    let lens=1.-smoothstep(.035,.148,footprint);
    let panel=fract(st*vec2f(5.,6.))-.5;
    let cells=1.-smoothstep(.17,.48,length(panel));

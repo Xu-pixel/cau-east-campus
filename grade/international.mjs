@@ -379,29 +379,9 @@ function approach(s,api){
  }
 }
 
-// 位置待核实：风味餐厅与公寓四食堂在国际学院东北方向，约一点至两点钟。
-// 待确认楼体轮廓及入口后再标注。保留二号公寓原有占地和国际学院北厅定位。
+// The dining podium behind the cycle shelter is built with residence 2.
 function trackCorner(s,api){
  const {K,box,flat,quad,post,rod,block,pad,tree,group}=s;
- group('操场东南角 · 二号公寓立面');
- const Z=SZ(177),A=SX(230);
- box(0x646764,K.slat,265.63,-.36,243.14,42.06,9.81,.41);
- for(let j=0;j<4;j++){
-  const h=10.21+j*3.17;
-  box(0xc5c2b6,K.panel,A+7.98,h,Z+7.36,18,.818,15.94);
-  box(0x484b47,K.frame,A+8,h-.166,Z+7.36,17.91,.162,15.78)
- }
- for(let i=0;i<11;i++){
-  const h=9.287+3.099*i;
-  box(0xe0dfd5,K.panel,265.38,h,243.27,42.113,.329,.425);
-  box(0xd5d5c9,K.stone,244.65,h,224.479,.454,.338,37.95);
-  box(0xcebeb3,K.stone,257.62,h,Z-.08,57.22,.381,.251);
-  box(0xdfdbce,K.panel,A-.053,h,Z+6.72,.219,.342,13.7)
- }
- for(let j=0;j<8;j++){
-  box(0xbdbbb5,K.stone,244.91+5.89*j,9.27,243.35,.289,34.48,.325);
-  box(0x9e9f9f,K.metal,244.62,9.49,207.16+4.87*j,.378,34.47,.128)
- }
  approachGable(s);
  group('操场东南角 · 拱形车棚');
  const bx=220.423,top=1.977,first=189.65,end=214.61,w=2.81;

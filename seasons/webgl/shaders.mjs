@@ -1102,7 +1102,12 @@ void main(){
   if(k==46)c*=1.12;
  if((k==10||k==47||k==49||k==52)&&!clay)c+=textureLod(uSky,vec3(r.x,abs(r.y),r.z),4.).rgb*.088;
  if(k==30&&!clay)emit+=evening?vec3(10.4,11.8,13.):vec3(.12);
- if(evening&&k==22&&p.y>3.1){
+ // Match the red ring, hanging lantern and green diffuser in WebGPU.
+ if(evening&&k==22&&a.r>2.3*max(a.g,a.b)){
+  emit=p.y<1.4?vec3(9.82,.062,.023):vec3(1.41,.054,.012);
+ }else if(evening&&k==22&&p.y>3.1&&a.g>a.r*1.84){
+  emit=vec3(.32,1.86,.504);
+ }else if(evening&&k==22&&p.y>3.1){
   float cells=1.-smoothstep(.17,.48,length(fract(vUv*vec2(5.,6.))-.5));
   emit+=vec3(1.,.796,.567)*(ng.y<-.72?7.4:.79)*mix(.089+1.9*cells,.88,smoothstep(6.,15.,dist));
  }else if((k==11||k==22||k==19)&&!clay){

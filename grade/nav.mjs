@@ -1,6 +1,8 @@
 import {entranceRamp,rampLevel} from './hallPlan.mjs';
 import {courtLevel} from './streetProfile.mjs';
 import {facultyHeight} from './facultyPlan.mjs';
+import {annexHeight} from './diningAnnex.mjs';
+import {diningHeight} from './diningPlan.mjs';
 import {marketHeight} from './marketPlan.mjs';
 import {secondLevel} from './secondHallPlan.mjs';
 import {courtLevelAt,galleryStep,galleryRoute,galleryLevel} from './northGardenPlan.mjs';
@@ -165,6 +167,14 @@ export function navigation(data){
   if(stepHeight!==undefined)return level+stepHeight;
   if(x>152&&z>386){
    const stoop=marketHeight(x,z);
+   if(stoop!==undefined)return level+stoop
+  }
+  if(x>253&&x<274&&z>243&&z<248){
+   const entry=diningHeight(x,z);
+   if(entry!==undefined)return level+entry
+  }
+  if(z>289&&z<293){
+   const stoop=annexHeight(x,z);
    if(stoop!==undefined)return level+stoop
   }
   const school=facultyHeight(x,z);

@@ -90,7 +90,25 @@ async function desktop(){
  const landed=await pose();assert(landed.ground&&landed.height===0);
  assert.deepEqual(await p.evaluate(()=>window.verifyLandings()),[]);
  await key('v');await key('g');assert.equal((await pose()).height,0);
- console.log('Desktop: map, zoom, walking route, flight, 3–80 m altitude, landing, preset reset OK');
+ // One shared name in the dropdown, a clear forecourt on jump, and the
+ // actual winter doors (rather than the middle of the podium) on foot.
+ const meal='风味餐厅 · 公寓四食堂';
+ await key('m');
+ assert.equal(await p.locator('#destinations option').filter({hasText:/风味餐厅|公寓四食堂/}).count(),1);
+ await p.selectOption('#destinations',{label:meal});
+ const front=await pose();
+ assert(front.ground&&front.direction[0]>.86&&Math.hypot(front.x-217.06,front.z-223.15)<.04);
+ await key('m');await p.click('#meMap');
+ const labels=(await pose()).labels.map(([name])=>name);
+ assert(labels.includes('风味餐厅')&&labels.includes('二号公寓'));
+ await shot('dining-map');
+ await p.click('#walkMap');await p.selectOption('#destinations',{label:meal});
+ assert((await pose()).path>0);
+ await key('Space');assert.equal(await p.getAttribute('#walk','aria-label'),'继续漫步');
+ await key('Space');await wait(()=>!window.pose().path);
+ const atDoor=await pose();
+ assert(atDoor.ground&&Math.hypot(atDoor.x-232.99,atDoor.z-222.12)<.14);
+ console.log('Desktop: shared dining entrance, map, zoom, walking route, flight, 3–80 m altitude, landing, preset reset OK');
  await p.close()
 }
 async function mobile(){

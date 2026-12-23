@@ -1,6 +1,6 @@
 // All public positions below are in survey metres, east +x / south +z.
 // The red service wing and the residence use the existing surveyed rectangles.
-// Shop widths are estimates from the 2024 walk, not a current business directory.
+// Shop widths use the earlier walk. The local revisit confirms the sign order.
 import {SX,SZ} from './survey.mjs';
 const footprint=(a,b,c,d)=>({l:SX(a),n:SZ(b),r:SX(c),s:SZ(d)});
 export const service=footprint(172,344,204,360),residence=footprint(173,379,204,391);
@@ -86,8 +86,9 @@ const pastGable=[gable,[166.423,354.42],[187.94,354.54],corner,front];
 const courtEntry=[court,hallView];
 const toCourt=[number,[165.31,332.34],[166.06,324.82],...courtEntry];
 const endLane=[bookshop,[210.767,395.82],[210.021,401.966],yard];
+export const streetToSquare=[corner,...shops,...toSquare];
 const paths=[
- [corner,...shops,...toSquare,...toBell],
+ [...streetToSquare,...toBell],
  [college,...fromCollege,...shops,...toSquare,...toBell],
  shops.slice(0,3),shops.slice(2,5),[lane,fruit],shops.slice(5),
  [westward,...toPorch],[dorm,porchView],[podium,sideView],
@@ -102,8 +103,9 @@ const close=(a,b,r=.12)=>Math.hypot(a[0]-b[0],a[1]-b[1])<r;
 
 // Match both ends. Starting a walk again at a destination retraces that
 // particular walk, instead of taking a shortcut around the shops.
-export function marketCourse(nav,p,goal){
- for(const line of paths){
+export const marketCourse=(nav,p,goal)=>followWalk(paths,nav,p,goal);
+export function followWalk(lines,nav,p,goal){
+ for(const line of lines){
   const back=close(goal,line[0])&&close(p,line.at(-1),1.25);
   if(!back&&!(close(goal,line.at(-1))&&close(p,line[0],1.25)))continue;
   const route=back?line.slice(0,-1).reverse():line.slice(1);
@@ -120,9 +122,9 @@ export function marketCourse(nav,p,goal){
 
 // Look ahead along the walk. Visit each facade briefly and blend back
 // into the walking direction before turning, especially on the return trip.
-export function marketGaze(path,p){
- const [x,z]=p,end=path.at(-1);
- let a=x,b=z,left=7.1;
+export function walkLook(path,p,left=7.1){
+ const [x,z]=p;
+ let a=x,b=z;
  for(const [u,v] of path){
   const d=Math.hypot(u-a,v-b);
   if(d>=left){a+=(u-a)*left/d;b+=(v-b)*left/d;break}
@@ -135,6 +137,12 @@ export function marketGaze(path,p){
   return [yaw+Math.atan2(Math.sin(delta),Math.cos(delta))*m,.058+(h-.058)*m]
  };
  const fade=(v,l,r,d=4)=>Math.max(0,Math.min(1,(v-l)/d,(r-v)/d));
+ return {a,b,yaw,glance,fade}
+}
+
+export function marketGaze(path,p){
+ const [x,z]=p,end=path.at(-1);
+ const {a,b,yaw,glance,fade}=walkLook(path,p);
  if(close(end,hallView)){
   if(x<callColumn.x&&z>351)return glance(callColumn.x,callColumn.z,.05,.47*fade(x,145,callColumn.x,4.5));
   if(z<330)return glance(waterHall.l,waterAxis,.16,Math.min(1,(330-z)/5));

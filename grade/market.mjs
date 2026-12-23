@@ -88,7 +88,7 @@ function paving(s){
 
 // Hoop-style bicycle stands and bay lines, in keeping with the vehicle-free
 // scene. Only the short metal assemblies have collision, not the empty bays.
-function stands(s,x,z,count,alongX=true){
+export function stands(s,x,z,count,alongX=true){
  const {K,rod,box,flat,block}=s,len=.568*count;
  const p=(u,h,v)=>alongX?[x+u,h,z+v]:[x+v,h,z+u];
  const band=(o,b,y,w,d,h,c)=>box(c,K.metal,...p(o,y,b),alongX?w:d,h,alongX?d:w);
@@ -150,13 +150,18 @@ function furniture(s,api){
   [174.06,357.64,9.3,10.87],[181.2,352.12,10.88,9.241],[191.28,357.713,10.23,10.346],
   [207.51,348.908,10.635,11.091],[176.361,389.53,9.19,10.59],[190.29,393.64,10.841,8.72]
  ])s.glow(x,z,w,d,.32);
- function bollard(x,z,c,h){
+ function bollard(x,z,c,h,lit=false){
   post(c,K.metal,x,.05,z,.077,h,8);
   post(0x434340,K.frame,x,.04,z,.128,.069,8);
-  for(const y of [.48,.85])post(c===0xb73728?0xede1c9:0xeab840,K.plain,x,h*y,z,.083,.094,8);
+  if(lit){
+   post(0xb4b0a8,K.metal,x,h-.085,z,.081,.142,10);
+   post(0xeb3820,K.lantern,x,h-.054,z,.084,.059,10);
+   post(0x55585b,K.metal,x,h+.047,z,.081,.019,10);
+   post(0xc4c1b8,K.metal,x,h*.42,z,.079,.037,8)
+  }else for(const y of [.48,.85])post(0xeab840,K.plain,x,h*y,z,.083,.094,8);
   block(x,z,.188,.188,.109)
  }
- for(const d of [-1,1])for(let i=0;i<3;i++)bollard(193.24,354.438+d*(1.772+i*1.606),i<2?0xb73728:0x41403b,.789);
+ for(const d of [-1,1])for(let i=0;i<3;i++)bollard(193.24,354.438+d*(1.772+i*1.606),0x676b6d,.763,true);
  for(const x of [173.675,176.018,181.531,184.042,186.707])bollard(x,359.05,0x393937,.731);
  for(const z of [385.363,387.632,394.947])bollard(207.03,z,0x373737,.65);
  group('公寓车位与不锈钢轮架');

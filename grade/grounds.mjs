@@ -7,6 +7,8 @@ import {teaching} from './teaching.mjs';
 import {firstHallPlan,firstDoor} from './firstHallPlan.mjs';
 import {secondHallPlan as second,secondDoor} from './secondHallPlan.mjs';
 import {facultyPins} from './facultyPlan.mjs';
+import {annex} from './diningAnnex.mjs';
+import {diningPins,diningHall,dormDoor} from './diningPlan.mjs';
 import {marketPins,stalls,workshop,waterWing,waterHall} from './marketPlan.mjs';
 export function grounds(api){
  const {group,face,flat,box,block,post,sign,tree,K,R}=api;
@@ -193,18 +195,12 @@ export function grounds(api){
  for(const {l,n,r,s} of [stalls,workshop])mark(DX(l),DZ(n),DX(r),DZ(s),2,true);
  mark(176,251,238,263,0,true); // North entrance in international.mjs
  mass(228,92,252,115,4,2);mass(226,141,277,155,5,0,'八号楼');
- mass(230,177,284,192,14,3);mass(247,192,283,230,14,3,'学生二号公寓');
- // South road sight line. Keep the dormitory's west stair towers attached
- // to the same foundation as the existing wing.
- for(const side of [-1,1]){
-  const z=222.66+side*3.642;
-  box(0x9c4838,K.brick,246.797,-.16,z,.593,45.731,6.857);
-  box(0x97604d,stone,246.784,45.562,z,.636,.224,6.96)
- }
- box(0x463c40,frame,246.89,-.158,222.66,.287,44.954,.473);
- block(246.75,222.66,.586,14.47,.47);
- for(let j=0;j<14;j++)box(0xdbd9d3,stone,246.954,j*3.1,203.76,.145,.656,23.53);
- mass(302,204,310,226,2,2);
+ // Residence 2 retains both original rectangles. The dining entrance is
+ // on the west face of its lower wing, across from the cycle shelter.
+ mark(230,177,284,192,3,true);mark(247,192,283,230,3,true);
+ mark(302,204,310,226,2,true);
+ mark(DX(annex.l),DZ(annex.n),DX(annex.r),DZ(annex.s),2,true);
+ mark(DX(diningHall.l),DZ(diningHall.n),DX(diningHall.r),DZ(diningHall.s),2,true);
  mass(-9,-189,28,-174,3,2);
  group('25 校园/简化建筑与屋檐');
  // 河对岸的住宅轮廓，给车库上方留出天空缝隙。
@@ -250,14 +246,14 @@ export function grounds(api){
   ['第一教学楼',DX(axis),DZ((north+south)/2),DX(firstDoor[0]),DZ(firstDoor[1]),1],
   ['第二教学楼',DX(second.axis),DZ((second.north+second.south)/2),DX(secondDoor[0]),DZ(secondDoor[1]),1],
   ['经管院',-141,155,-139,156,1],['老图书馆',-260,175,-250,192],['理学院',-367,135,DX(-391.54),DZ(130.14),1],
-  ['金工楼',-390,267,-390,285,1],['一号公寓',aptAxis,380,aptAxis,359,1],['二号公寓',263,201,258,237,1],
+  ['金工楼',-390,267,-390,285,1],['一号公寓',aptAxis,380,aptAxis,359,1],['二号公寓',263,201,DX(dormDoor[0]),DZ(dormDoor[1]),1],
   ['八号楼',244,149,245,168,1],['国际学院',DX(206.62),DZ(268.26),DX(206.62),DZ(262.03),2],['人发学院',-23,317,-50.5,315,2],
   ['西区家属院',-389,-78,-387,-45],['北区家属院',-165,-504,-173.5,-482.8],
   ['41号楼',-130,-238,-130,-206,1],['42号楼',-43,-229,-43,-204,1],['松庭',-293,-109,-303,-93,2],
   ['兴农园',-98,348,-111,332,2],['智农园',82,345,78,345,2],['一亩四园',-159,218,-139,218,2],['学源',-75,152,-76,156,2],
   ['月迹',DX(-109),DZ(270),DX(-108.64),DZ(280.85),2],['谷仓',DX(-109),DZ(229),DX(-103.47),DZ(246.12),2],['求真',-263,237,-263,236,2],['百年校钟',103,345,103,339,2]
  ])pin(...p);
- for(const [name,[x,z],[u,v]] of [...facultyPins,...marketPins])pin(name,DX(x),DZ(z),DX(u),DZ(v),2);
+ for(const [name,[x,z],[u,v]] of [...facultyPins,...marketPins,...diningPins])pin(name,DX(x),DZ(z),DX(u),DZ(v),2);
  group('25 校园/校道、步道与滨河绿带',false);
  function strip(points,w,c,k,y,rounded=true){
   // Extrude in final site metres. Mesh output passes through the same grid as

@@ -107,6 +107,7 @@ import {photoViews} from '../grade/photoViews.mjs';
 import {firstDoor,firstForecourt,firstGaze,firstViews} from '../grade/firstHallPlan.mjs';
 import {secondDoor,secondForecourt,secondGaze,secondViews,secondCourse} from '../grade/secondHallPlan.mjs';
 import {facultyViews,facultyTargets,facultyCourse,facultyGaze,facultyForecourts} from '../grade/facultyPlan.mjs';
+import {diningViews,diningTargets,diningCourse,diningGaze,diningForecourts,diningName,diningTitle} from '../grade/diningPlan.mjs';
 import {marketViews,marketTargets,marketCourse,marketGaze,marketForecourts,shopfrontTitle} from '../grade/marketPlan.mjs';
 import {gardenViews,gardenPose,gardenTargets,gardenGaze,gardenCourse,galleryPick,drawGarden} from '../grade/northGardenPlan.mjs';
 const atGym=i=>i===4||i===10||(i>=47&&i<=50);
@@ -154,6 +155,9 @@ const facultyStart=stations.length;
 stations.push(...facultyViews);
 const marketStart=stations.length;
 stations.push(...marketViews);
+const diningStart=stations.length;
+stations.push(...diningViews);
+const atDining=i=>i>=diningStart&&i<diningStart+diningViews.length;
 const atMarket=i=>i>=marketStart&&i<marketStart+marketViews.length;
 const atFaculty=i=>i>=facultyStart&&i<facultyStart+facultyViews.length;
 const atGarden=i=>i>=gardenStart&&i<gardenStart+gardenViews.length;
@@ -165,6 +169,7 @@ const stroll=new Map([
  ...gardenTargets.map((goal,i)=>[gardenStart+i,goal]),
  ...facultyTargets.map((goal,i)=>[facultyStart+i,goal]),
  ...marketTargets.map((goal,i)=>[marketStart+i,goal]),
+ ...diningTargets.map((goal,i)=>[diningStart+i,goal]),
  ...eastTargets.map((goal,i)=>[eastStart+i,goal]),
  ...westViews.map((_,i)=>[westStart+i,i===westViews.length-1||i===8?westTrail[0]:westTrail.at(-1)]),
  [70,[-54.95,411.1]],
@@ -208,6 +213,7 @@ const starts=new Map([
  ['garden',[gardenStart,0,593,0,0]],
  ['food',[facultyStart,1,595,0,0]],
  ['market',[marketStart,1,895,0,0]],
+ ['dining',[diningStart,3,1018,0,6]],
  ['snow',  [69,3,1077,3,6]],
  ['wind',  [66,2,505,0,4]],
  ['light', [0,2,383,0,4]],
@@ -477,6 +483,7 @@ async function start(webgl,starter){
   ['一教北花园',gardenViews.map((_,i)=>gardenStart+i+1)],
   ['食品学院、三教与工院',facultyViews.map((_,i)=>facultyStart+i+1)],
   ['商业街与留学生公寓',marketViews.map((_,i)=>marketStart+i+1)],
+  ['餐厅与二号公寓',diningViews.map((_,i)=>diningStart+i+1)],
   ['南区', [71,72,73,74,75,76,77,78,81,82,83,84,85]],
   ['西门沿线',westViews.map((_,i)=>westStart+i+1)],
   ['东南沿线',eastViews.map((_,i)=>eastStart+i+1)],
@@ -705,7 +712,7 @@ async function start(webgl,starter){
  let titleX=NaN,titleZ=NaN;
  function locationTitle(x,z,label){
   titleX=x;titleZ=z;
-  label||=shopfrontTitle(x,z);
+  label||=diningTitle(x,z)||shopfrontTitle(x,z);
   if(!label){
    let best=100**2;
    for(const [name,u,v,a,b] of data.layout.pins){
@@ -754,6 +761,7 @@ async function start(webgl,starter){
   if(atGarden(place))result=gardenCourse(nav,p,goal);
   if(atFaculty(place))result=facultyCourse(nav,p,goal);
   if(atMarket(place))result=marketCourse(nav,p,goal);
+  if(atDining(place))result=diningCourse(nav,p,goal);
   result??=nav.route(p,goal);
   while(result.length&&hypot(result[0][0]-p[0],result[0][1]-p[1])<.045)result.shift();
   if(!result.length){hint(hypot(x-p[0],z-p[1])<.45?'已到达':'这里无法到达，请选择附近的步道',2100);return}
@@ -824,7 +832,7 @@ async function start(webgl,starter){
    FOV=32.6+t*7.96;
    orbit(0,0)
   }
-  else if(atGarden(place)||atFaculty(place)||atMarket(place)){distance=clamp(distance*Math.exp(v),32,atGarden(place)?172:355);orbit(0,0)}
+  else if(atGarden(place)||atFaculty(place)||atMarket(place)||atDining(place)){distance=clamp(distance*Math.exp(v),32,atGarden(place)?172:355);orbit(0,0)}
   else if(place>=60){distance=clamp(distance*Math.exp(v),13.5,58);orbit(0,0)}
   else distance=clamp(distance*Math.exp(v),place===7?3.6:place===6?18:51,place===7?8.9:place===1?172:154);
   if(place===7&&!walk)orbit(0,0);
@@ -1005,6 +1013,7 @@ async function start(webgl,starter){
       atGarden(place)?gardenGaze(path,p):
       atFaculty(place)?facultyGaze(path,p):
       atMarket(place)?marketGaze(path,p):
+      atDining(place)?diningGaze(path,p):
       atSecond(place)?secondGaze(path,p):
       place>=firstStart&&place<firstStart+firstViews.length?firstGaze(path,p):null;
      const theta=(look?.[0]??atan2(dx,-dz))-yaw;
@@ -1061,7 +1070,7 @@ async function start(webgl,starter){
    cam.position.set(target.x-d*sin(yaw),target.y-distance*sin(pitch),target.z+d*cos(yaw));
    // Keep an orbit clear of nearby roofs.
    let x=cam.position.x,z=cam.position.z;
-   if(atGarden(place)||atFaculty(place)||atMarket(place))cam.position.y=max(cam.position.y,atGarden(place)?26.5:38);
+   if(atGarden(place)||atFaculty(place)||atMarket(place)||atDining(place))cam.position.y=max(cam.position.y,atGarden(place)?26.5:38);
    if(x>-34&&x<57&&z<-38&&z>-145)cam.position.y=max(cam.position.y,41);
    if(x>=73&&x<=172&&z<44&&z>-49){
     const rim=(v,a,b)=>clamp((v-a)/(b-a),0,1);
@@ -1116,7 +1125,7 @@ async function start(webgl,starter){
   ['月迹',[-97.8,290.35,.327]],['谷仓',[-103.47,246.12,.094]],
   ['主楼',[-214.69,397.78,.268]],
   ['西门',[-480.98,122.1,.108]],['理学院',[-388.46,121.72,.179]],
-  ...facultyForecourts,...marketForecourts,
+  ...facultyForecourts,...marketForecourts,...diningForecourts,
   ['东南门',[-54.99,444.1,.057]],['一号公寓',[83.36,360.41,.292]],['百年校钟',[107.77,360.56,.055]],
   ['国际学院',[189.47,244.29,.292]],['体育馆南公交站',[-37.63,246.08,.041]],['图书馆',[0,1,.29]],['体育馆',[-37,185,.17]],['第三教学楼',[-135.89,-2.43,.21]],
   ['工学院',[-54,-64,.24]],['三号公寓',[73,5.5,.28]],
@@ -1153,7 +1162,11 @@ async function start(webgl,starter){
  }
  $('jumpMap').onclick=()=>setMapMode(true);
  $('walkMap').onclick=()=>setMapMode(false);
- const pinTitle=pin=>pin[0]==='月迹'?'月迹 · 老水塔':pin[0];
+ // Keep the map labels compact. The dropdown also includes the names
+ // visible on the door, without adding duplicate destinations.
+ const doorNames=new Map([['风味餐厅',diningName],['公主楼东侧','公主楼东侧 · 女生公寓'],['壹品图文','壹品图文广告']]);
+ const mapName=([name])=>name==='月迹'?'月迹 · 老水塔':name;
+ const pinTitle=pin=>doorNames.get(pin[0])||mapName(pin);
  const destinations=$('destinations');
  for(const [i,pin] of pins.entries())destinations.add(new Option(pinTitle(pin),String(i)));
  destinations.onchange=()=>{
@@ -1291,7 +1304,7 @@ async function start(webgl,starter){
   const rank=pin=>forecourts.has(pin[0])?-2:pin[5];
   const labelList=pins.slice().sort((a,b)=>rank(a)-rank(b));
   for(const pin of labelList){
-   const [,X,Z,,,level]=pin,name=pinTitle(pin);
+   const [,X,Z,,,level]=pin,name=mapName(pin);
    if(level===2&&s<3.49||level===1&&s<1.32)continue;
    const x=px(X),z=pz(Z),h=level<=0?45:40;
    g.font='600 '+(level<0?28:level===0?31:27)+'px "Microsoft YaHei",sans-serif';
