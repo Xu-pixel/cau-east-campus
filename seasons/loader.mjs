@@ -13,9 +13,6 @@ let fillMotion,numberMotion,from=0,target=0;
 export function advance(percent,duration=240,asset){
   if(asset)document.getElementById('status').textContent='正在加载'+asset;
   if(percent<=target)return;
-  if(reduced.matches&&icon.firstElementChild){
-    icon.firstElementChild.setCurrentTime(percent<35?0:percent<55?1.5:percent<75?3:4.5);
-  }
   const elapsed=fillMotion?.effect.getComputedTiming().progress??1;
   from=Math.floor(from+(target-from)*elapsed);
   target=percent;
@@ -30,30 +27,43 @@ export function advance(percent,duration=240,asset){
     {...timing,easing:'steps('+(target-from)+',end)'});
 }
 
-// Four poses, 1.5 s apart. Compress each tween around its midpoint while
-// retaining the SVG's easing curves and the exact mask/rotation timing.
-function retimeVortex(svg){
-  const poses=4,transitionShare=.13;
-  for(const track of svg.querySelectorAll('[keyTimes][calcMode="spline"]')){
-    const times=track.getAttribute('keyTimes').split(';').map(value=>{
-      const phase=Number(value)*poses;
+// The SVG owns its clock. Neither progress updates nor preview restarts
+// seek it. All shape and mask tracks share one cycle, including visibility.
+function startEmblem(){
+  icon.innerHTML=vortex;
+  const svg=icon.firstElementChild;
+  svg.pauseAnimations();
+  const poses=4,secondsPerPose=1.2,transitionShare=.13;
+  for(const track of svg.querySelectorAll('[keyTimes]')){
+    track.setAttribute('dur',poses*secondsPerPose+'s');
+    if(track.getAttribute('calcMode')!=='spline')continue;
+    const keys=track.getAttribute('keyTimes').split(';').map(Number);
+    if(reduced.matches){
+      // Keep only the four resting shapes. Skip rotation and morphing.
+      const values=track.getAttribute('values').split(';');
+      const stops=Array.from({length:poses+1},(_,i)=>i/poses);
+      track.setAttribute('values',stops.map(t=>values[keys.findLastIndex(k=>k<=t)]).join(';'));
+      track.setAttribute('calcMode','discrete');
+      track.removeAttribute('keySplines');
+      track.setAttribute('keyTimes',stops.join(';'));
+      continue;
+    }
+    const times=keys.map(value=>{
+      const phase=value*poses;
       if(Number.isInteger(phase))return value;
       const middle=Math.floor(phase)+.5;
       return (middle+(phase-middle)*transitionShare)/poses;
     });
     track.setAttribute('keyTimes',times.join(';'));
   }
+  svg.setCurrentTime(0);
+  svg.unpauseAnimations();
 }
 
 export function startLoader(){
+  startEmblem();
   digits.textContent=Array.from({length:101},(_,i)=>i+'%').join('\n');
   advance(5);
-  icon.innerHTML=vortex;
-  const svg=icon.firstElementChild;
-  svg.pauseAnimations();
-  retimeVortex(svg);
-  svg.setCurrentTime(0);
-  if(!reduced.matches)svg.unpauseAnimations();
 }
 
 // Demonstrate a complete load without importing either scene renderer.
