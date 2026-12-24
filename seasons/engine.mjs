@@ -10,6 +10,7 @@ import {fieldTexture} from './field.mjs';
 import {resources} from './resources.ts';
 import {pavingSource} from './paving.mjs';
 import {loadCampus} from './geometry.mjs';
+import {compileCampus} from './compileCampus.mjs';
 import {yieldToBrowser} from './yield.mjs';
 import {campusMeshes,viewFilter} from '../grade/visibility.mjs';
 import {galleryGlass} from './galleryGlass.mjs';
@@ -442,6 +443,9 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
  }
  resize();
  label.textContent='正在计算日照与阴影';
+ function prepareMaterials(){
+  return compileCampus({renderer,scene,cam,mirror,parts,signs,dome,reflected,target,liquid})
+ }
  async function prepareTurns(){
   const {turnWarmup}=await import('./turnWarmup.mjs');
   return turnWarmup({T,renderer,scene,cam,mirror,reflected,surfaces,visibility,reflectCamera,surfacesInView,
@@ -493,7 +497,7 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
   skyDirty=cut=true;
   return textures.surfaces.image.width
  }
- return {data,renderer,gpu,T,cam,scene,lens,shared,render,resize,setMode,enhance,irradiance,prepareTurns,
+ return {data,renderer,gpu,T,cam,scene,lens,shared,render,resize,setMode,enhance,irradiance,prepareMaterials,prepareTurns,
   sceneSize,
   get uploading(){return uploading},
   get refining(){return refining!==null},

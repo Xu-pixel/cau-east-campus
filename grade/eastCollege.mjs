@@ -1,8 +1,9 @@
 import {SX,SZ} from './survey.mjs';
+import {waterHall,waterAxis} from './marketPlan.mjs';
 import {bikes,cover,drain,hedge,lampPost,planter,verge} from './eastStreet.mjs';
 
 const ivory=0xd9d6ca,cream=0xbdbbb0,frame=0x474a4b,slate=0x444a51;
-const a=SX(172),b=SX(191),n=SZ(281),v=SZ(316),cx=(a+b)/2,cz=(n+v)/2;
+const {l:a,r:b,n,s:v}=waterHall,cx=(a+b)/2,cz=waterAxis;
 export function college(s,api){
  redWing(s,api);
  residentialWalk(s,api);
@@ -11,9 +12,9 @@ export function college(s,api){
  northFront(s,api)
 }
 
-// The five-storey gable terminates the view along the yellow seats. One
-// narrow lightwell, cream floor lines and brick panels turn the corner
-// towards the rear of the college. No building name inferred from a blur.
+// The north-south wing terminates at the east-west return, leaving
+// a real courtyard west of its entrance. See marketCollege.mjs for the
+// connecting wing, the blue lettering and the four-storey block opposite.
 function redWing(s,api){
  const {K,box,block,glow}=s,w=b-a,d=v-n;
  api.group('25 校园/单栋 · 东南路 红砖楼与楼梯间@'+cx+','+v);
@@ -65,7 +66,7 @@ function redWing(s,api){
     }
    }
   }
-  for(const t of [n+7.54,n+29.974])box(0xc2bfb4,K.metal,x+e*.323,.081,t,.119,15.661,.107);
+  for(const t of [n+7.54,v-4.97])box(0xc2bfb4,K.metal,x+e*.323,.081,t,.119,15.661,.107);
   const X=x+e*.267;
   box(0x4e5052,K.frame,X,-.018,cz,.378,3.21,6.74);
   for(let j=-2;j<=2;j++){
@@ -79,7 +80,7 @@ function redWing(s,api){
   glow(x+e*1.817,cz,3.68,6.14,.485)
  }
  // Vertical downpipes at the shared ends, rather than large blank sides.
- for(let j of [-1,1])box(0x968874,K.metal,cx+j*6.191,.025,n-.118,.185,15.728,.136);
+ for(let j of [-1,1])box(0x968874,K.metal,cx+j*5.687,.025,n-.118,.185,15.728,.136);
 }
 
 function residentialWalk(s,api){
@@ -96,7 +97,7 @@ function residentialWalk(s,api){
  flat(0xaba499,K.pave,165.334,.031,346.364,6.478,4.968);
  for(let i=-3;i<=3;i++)flat(0x837f73,K.plain,165.31,.039,346.37+i*.63,6.43,.032);
  for(const [x,z,w] of [[159.17,346.32,2.31],[162.22,346.19,2.07],[168.59,346.26,2.06],[171.81,346.27,2.55],[175.79,346.31,2.41]])planter(s,api,x,z,w);
- for(let i=0;i<10;i++)flat(0xe0dccc,K.plain,165.32,-.098,351.89+i*.603,6.43,.26);
+ // The crossing beyond the help column is unpainted in the winter walk.
  for(const z of [312.83,340.72])cover(s,165.446,z);
  for(const z of [310.64,322.41,337.34])drain(s,162.628,z);
  // A line of old plane trees on both sides of the walk. Keep the gates
@@ -106,16 +107,16 @@ function residentialWalk(s,api){
   verge(s,159.954,z,11.91+1.41*Math.sin(z),4.422)
  }
  for(const z of [291.1,298.82,305.2,319.76,328.17])verge(s,171.4,z,0,0,true);
- for(const z of [312.49,336.84,343.19])verge(s,171.292,z,12.02,4.311);
+ for(const z of [309.12,341.527,348.92])verge(s,171.292,z,12.02,4.311);
  for(let i=0;i<8;i++){
   const z=268.881+10.173*i;
   if(i!==4&&i!==7)hedge(s,api,158.432,z,1.034,6.975,.32)
  }
  for(const z of [270.29,292.965,312.24,325.57,341.812])lampPost(s,161.78,z,.965,0,5.461);
- for(const z of [307.34,323.72,338.236])lampPost(s,169.013,z,-1.2,0,5.13);
+ for(const z of [307.34,323.72,331.94])lampPost(s,169.013,z,-1.2,0,5.13);
  bikes(s,api,170.923,306.776,6,2,.861,.032,[3]);
- bikes(s,api,170.923,329.281,8,2,.89,.032,[4]);
- bikes(s,api,178.826,342.612,10,3,.926,.032,[3,7]);
+ bikes(s,api,179.73,329.69,8,1,.89,.042,[4]);
+ bikes(s,api,178.826,343.952,10,3,.926,.042,[3,7]);
  // Raised yellow-and-black pins protect only the near side of the door.
  for(let i=0;i<8;i++){
   if(i===3||i===4)continue;
@@ -124,25 +125,26 @@ function residentialWalk(s,api){
   for(const y of [.265,.65])post(0xefc240,K.plain,169.989,y,z,.067,.114,8);
   block(169.989,z,.143,.143,.184)
  }
- for(const [x,z] of [[181.682,346.236],[188.214,345.88],[171.296,361.241]]){
+ for(const [x,z] of [[178.667,359.606],[189.891,360.54],[171.296,361.241]]){
   tree(x,z,10.43,3.526);glow(x,z+.53,4.922,4.654,.338)
  }
- // Small service entrance next to the eastern forecourt. Bind new
- // window trim directly to the surveyed existing block.
+ // North side of 五四楼. Keep the lower door at the service apron.
  const x=SX(172),z=SZ(344),w=SX(204)-x;
  flat(0x9d998e,K.pave,x+w/2,.022,z-3.364,w+6.434,6.579);
  pad(x-3.64,z-12.36,x+w+.54,z+.14);
- for(const [i,c] of [0x874e40,0x92594a,0x8d5d4e].entries()){
+ for(const [i,c] of [0x784033,0x743a2f,0x753e35,0x713a2f].entries()){
   const Y=3.1*i;
   box(c,K.brick,x+w/2,Y,z-.172,w,3.11,.244);
-  box(0xbeb7a5,K.stone,x+w/2,Y+2.858,z-.278,w+.12,.173,.247);
+  box(0xddd5c1,K.stone,x+w/2,Y+2.858,z-.278,w+.12,.198,.247);
   for(let j=0;j<9;j++){
    const X=x+1.833+j*3.56;
+   if(!i&&Math.abs(X-(x+10.93))<2.55)continue;
    box(0xbcbab1,K.frame,X,Y+.83,z-.329,2.081,1.858,.188);
    box(0x425962,(i+3*j)%7===2?K.lit:K.window,X,Y+.926,z-.449,1.916,1.651,.078);
    box(0xbfc1bc,K.metal,X,Y+.93,z-.507,.063,1.67,.057)
   }
  }
+ for(const t of [x+.21,x+5.28,x+16.093,x+w-.212])box(0xc9c2b2,K.stone,t,-.029,z-.371,.23,12.448,.286);
  box(0x334350,K.frame,x+10.93,.027,z-.601,4.733,2.792,.49);
  for(let i=0;i<4;i++)box(0x697a7c,K.entry,x+9.327+i*1.054,.125,z-.882,1.008,2.544,.121);
  box(cream,K.stone,x+10.996,2.791,z-1.394,5.733,.288,2.841);
@@ -340,12 +342,16 @@ function laneEdge(s,api){
   block(roofX+d*r,near+L/2,.1,L+.1,.21)
  }
  bikes(s,api,205.863,332.721,14,2,.913,.029,[5,7,11]);
- for(const z of [301.165,312.37,323.66,334.71,346.54])lampPost(s,198.994,z,-1.374,0,5.278);
+ for(const z of [301.165,312.37,323.66,334.71,346.54])
+  lampPost(s,z<303||z>342?198.994:209.487,z,-1.374,0,5.278);
  for(const [x,z,step,count] of [[206.381,296.931,6.16,4],[219.346,295.884,7.267,10],[206.64,350.827,7.964,2]]){
   for(let i=0;i<count;i++){
    const Z=z+step*i;
-   tree(x,Z,api.R(8.83,13.78),3.782,i%3===2?0:4);
-   hedge(s,api,x-.136,Z,2.744,step-.069,.921)
+   // The hedge used to close the street. Move the last runs behind
+   // the row of shops, retaining their original lengths and plant slots.
+   const u=Z>335?(x>219?225.95:231.32):x;
+   tree(u,Z,api.R(8.83,13.78),3.782,i%3===2?0:4);
+   hedge(s,api,u-.136,Z,2.744,step-.069,.921)
   }
  }
  for(let i=0;i<6;i++){

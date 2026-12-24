@@ -1,19 +1,24 @@
-// Both halls repeat the same banner lettering. Reuse the raster, keeping
-// placement, orientation and size on each individual sign's geometry.
+// Shared raster, separate placements. A row of wide shop signs would
+// otherwise leave enough scattered space for the smaller single glyphs
+// but no continuous strip for the next sign. Pack widest first and fill
+// those gaps without changing raster sizes or the 2048² texture budget.
 export function labelSlots(signs){
- const {min,max,round}=Math;
- const cells=new Map();
- let row=0,col=0;
- return signs.map(({text,w,color,style},source)=>{
-  const dw=min(2016,max(226,round(186*w),text.length*45)),dh=126;
+ const cells=new Map(),rows=[],height=126;
+ const placements=signs.map(({text,w,color,style},source)=>{
+  const dw=Math.min(2016,Math.max(226,Math.round(186*w),text.length*45));
   const key=JSON.stringify([text,color,style,dw]);
-  if(cells.has(key))return cells.get(key);
-  if(col+dw+12>4096){row+=dh+8;col=0}
-  if(row+dh>4096)throw Error('标识图集空间不足');
-  const cell={col,row,dw,dh,source};
-  cells.set(key,cell);col+=dw+10;
-  return cell
- })
+  if(!cells.has(key))cells.set(key,{col:0,row:0,dw,dh:height,source});
+  return cells.get(key)
+ });
+ for(const slot of [...cells.values()].sort((a,b)=>b.dw-a.dw)){
+  let i=rows.findIndex(col=>col+slot.dw+12<=4096);
+  if(i<0){i=rows.length;rows.push(0)}
+  slot.row=i*(height+8);
+  if(slot.row+height>4096)throw Error('标识图集空间不足');
+  slot.col=rows[i];
+  rows[i]+=slot.dw+10
+ }
+ return placements
 }
 
 // One high-resolution glyph atlas for both renderers. Reserve extra width for bilingual names.
@@ -26,9 +31,15 @@ export function makeLabels(T,data){
   const {col,row,dw,dh,source}=slots[index];
   if(index===source){
    g.save();g.fillStyle=color;g.textBaseline='middle';g.textAlign='center';
-   g.font=(style==='serif'?'bold 99px KaiTi,SimSun,serif':'500 96px "PingFang SC","Microsoft YaHei",sans-serif');
+   g.font=(style==='serif'||style==='carved'?'bold 99px KaiTi,SimSun,serif':'500 96px "PingFang SC","Microsoft YaHei",sans-serif');
    g.translate(col+dw/2,row+dh/2+3);
    g.scale((dw*.95)/g.measureText(text).width,1);
+   // Bake the shallow shadow once, so the lettering and its shadow
+   // never fight for depth when seen obliquely down the street.
+   if(style==='fascia'||style==='carved'){
+    g.fillStyle=style==='fascia'?'#6f3228':'#b6997a';
+    g.fillText(text,3,5);g.fillStyle=color
+   }
    g.fillText(text,0,0);g.restore()
   }
   let p=new T.Vector3(x,y,z),a=new T.Vector3(w/2,0,0),b=new T.Vector3(0,h/2,0);
@@ -43,7 +54,7 @@ export function makeLabels(T,data){
   let k=pts.length/3;
   for(let [i,j] of [[0,0],[1,0],[1,1],[0,1]]){
    pts.push(...p.clone().addScaledVector(a,i*2-1).addScaledVector(b,j*2-1).toArray());
-   ink.push(style==="lit"?1:0);
+   ink.push(style==='lit'||style==='fascia'?1:0);
    uv.push((col+i*dw)/4096,1-(row+(1-j)*dh)/4096);
   }
   ind.push(k,k+1,k+2,k,k+2,k+3);

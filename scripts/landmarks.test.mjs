@@ -11,6 +11,8 @@ import {altitude} from '../grade/relief.mjs';
 import {firstHallPlan,firstDoor,firstForecourt,firstGaze,firstViews} from '../grade/firstHallPlan.mjs';
 import {secondHallPlan,secondDoor,secondForecourt,secondGaze,secondViews,secondCourse} from '../grade/secondHallPlan.mjs';
 import {facultyCourse,facultyGaze,facultyForecourts,facultyTargets,facultyViews,foodPorch,foodX,hallPorch,hallX,landingTop,linkX,monument,tractor} from '../grade/facultyPlan.mjs';
+import {marketViews,marketTargets,marketCourse,marketGaze,marketForecourts,shopfrontTitle,stalls,workshop,service,residence,
+ waterHall,waterWing,waterAxis,porch,sideDoor,curb} from '../grade/marketPlan.mjs';
 import {weepingPagoda} from '../grade/treeForms.mjs';
 import {SX,SZ} from '../grade/survey.mjs';
 import {garden,gardenCourse,gardenPose,gardenViews,gardenTargets,stair,stairEntry,railWidth,ringPoint,galleryLevel,galleryPick} from '../grade/northGardenPlan.mjs';
@@ -18,13 +20,13 @@ import {garden,gardenCourse,gardenPose,gardenViews,gardenTargets,stair,stairEntr
 const meshes=new Map(),plazaBands=[],paving=[];
 const data=build({webLOD:true,filteredJoints:true,plazaBands,emit(part){
  if(part.name.startsWith('29 地形/')&&part.color.some((v,i)=>i%4===3&&v===5))paving.push(part);
- if(/主楼前石雕|主楼北门|一教|二教|馆前|南站|国际学院|操场东|食品学院|圆弧门厅|食院与三教/.test(part.name))meshes.set(part.name,part)
+ if(/主楼前石雕|主楼北门|一教|二教|馆前|南站|国际学院|操场东|食品学院|圆弧门厅|食院与三教|商业街/.test(part.name))meshes.set(part.name,part)
 }});
 const nav=navigation(data);
 const entrance=name=>data.layout.pins.find(([label])=>label===name).slice(3,5);
 
 test('local landmark meshes have valid vertices and nonzero triangles',()=>{
- for(const token of ['主楼前石雕','主楼北门','一教塔楼','一教柱廊','二教西楼','二教门廊','两教之间的宣传栏','馆前体育群雕','国际学院','南站','操场东','圆弧门厅','三教西庭','东区报告厅南门','履带拖拉机']){
+ for(const token of ['主楼前石雕','主楼北门','一教塔楼','一教柱廊','二教西楼','二教门廊','两教之间的宣传栏','馆前体育群雕','国际学院','南站','操场东','圆弧门厅','三教西庭','东区报告厅南门','履带拖拉机','五四楼','88号楼','蓝白求助柱','沿街店面','留学生公寓','公主楼东入口','街尾 · 暖灰矮楼']){
   assert([...meshes.keys()].some(key=>key.includes(token)),token)
  }
  for(const [name,{position:p,normal,color,index}] of meshes){
@@ -299,6 +301,147 @@ test('the gallery and underpass share a plan without exchanging levels through t
  const step=galleryPick(stairEntry,{x:u,y:nav.height(u,v)+1.67,z:v},{x:-1,y:0,z:0});
  assert(step.deck&&step[0]<stair.foot&&step[0]>stair.head);
  assert(nav.open(x,z))
+});
+
+test('the market walk follows both bends and returns along the same street',()=>{
+ assert.equal(marketTargets.length,marketViews.length);
+ const near=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1])<.051;
+ for(const [i,[name,,[x,,z]]] of marketViews.entries()){
+  const start=[x,z],goal=marketTargets[i];
+  assert.deepEqual(nav.spawn(x,z),start,name);
+  for(const [a,b] of [[start,goal],[goal,start]]){
+   const line=marketCourse(nav,a,b);
+   assert(line?.length&&near(line.at(-1),b),name+' missing route');
+   let p=a;
+   for(let j=0;j<line.length;j++){
+    const q=line[j],n=Math.ceil(Math.hypot(q[0]-p[0],q[1]-p[1])/.18);
+    assert(marketGaze(line.slice(j),p).every(Number.isFinite),name);
+    walk(p,q,true);
+    for(let k=0;k<n;k++){
+     const t=k/n,m=data.surface.material(p[0]*(1-t)+q[0]*t,p[1]*(1-t)+q[1]*t);
+     assert(m>=0&&m!==8,name+' leaves paving on '+p+' to '+q)
+    }
+    p=q
+   }
+   if(i<2){
+    const stops=[2,4,6,9,10].map(id=>marketViews[id][2]).map(([u,,v])=>line.findIndex(t=>near(t,[u,v])));
+    if(a===goal)stops.reverse();
+    assert(stops.every((at,j)=>at>=0&&(!j||at>stops[j-1])),name+' missed a turn')
+   }
+  }
+ }
+ for(const [name,[x,z]] of marketForecourts){
+  assert.deepEqual(nav.landing(x,z),[x,z],name);
+  walk([x,z],entrance(name))
+ }
+ assert.equal(marketCourse(nav,[165,290],entrance('商业街')),undefined);
+ assert.equal(marketCourse({route:()=>[]},[marketViews[0][2][0],marketViews[0][2][2]],marketTargets[0]),undefined)
+});
+
+test('market walks end with shop signs, entrances and steps in view',()=>{
+ const framing=(label,u,h,v,w)=>{
+  const i=marketViews.findIndex(t=>t[0]===label);
+  const [x,z]=marketTargets[i],[a,,b,,,,fov]=marketViews[i][2];
+  assert.deepEqual(nav.spawn(x,z),[x,z],label);
+  const path=marketCourse(nav,[a,b],[x,z]);
+  // Sample just before the walker brakes at the final waypoint.
+  const [s,t]=path.at(-2)??[a,b],d=Math.hypot(x-s,z-t);
+  const p=[x+(s-x)*.05/d,z+(t-z)*.05/d];
+  const [yaw,pitch]=marketGaze([path.at(-1)],p);
+  const range=Math.hypot(u-p[0],v-p[1]);
+  const delta=yaw-Math.atan2(u-p[0],p[1]-v);
+  // Keep both ends of the sign inside the narrow walking view, plus
+  // a little space for the pan to settle. Check height in landscape.
+  const aspect=390/844,portrait=(fov+18*(1.49-aspect))*Math.PI/360;
+  const width=Math.atan(aspect*Math.tan(portrait)),half=28*Math.PI/180;
+  assert(range>5.6,label+' too close');
+  assert(Math.abs(Math.atan2(Math.sin(delta),Math.cos(delta)))+Math.atan2(w/2,range)<width*.96,label+' off centre');
+  assert(pitch+half>Math.atan2(h+.47-1.67,range)&&pitch-half<Math.atan2(-1.67,range),label+' cropped')
+ };
+ for(const name of ['从五四楼前看街口','书店与街尾小巷'])framing(name,stalls.l-1.706,3.664,400.54,3.876);
+ for(const name of ['球场转角往88号楼','88号楼蓝色竖牌','雪松旁的院门'])framing(name,waterHall.l-2.601,3.966,waterAxis,7.914);
+ for(const name of ['留学生公寓楼前','留学生公寓正门','生活区上空'])framing(name,porch.x,4.586,residence.n-2.227,5.615);
+ framing('公主楼东入口',sideDoor.x-3.17,4.393,sideDoor.z,6.44);
+ for(const [name,view] of [['88号楼','球场转角往88号楼'],['留学生公寓','留学生公寓楼前'],['公主楼东侧','公主楼东入口']]){
+  const stop=marketTargets[marketViews.findIndex(t=>t[0]===view)];
+  walk(stop,entrance(name))
+ }
+});
+
+test('the shopfront keeps its name up to the fruit shop turn and the last bay',()=>{
+ for(const z of [346,367,389,396,403.6])assert.equal(shopfrontTitle(210,z),'商业街');
+ for(const [x,z] of [[201,390],[209,341],[205,401],[208,409]])assert.equal(shopfrontTitle(x,z),undefined)
+});
+
+test('from the court seats the camera turns north and fits the full blue sign',()=>{
+ const id=marketViews.findIndex(v=>v[0]==='球场转角往88号楼');
+ const [x,,z]=marketViews[id][2];
+ const path=marketCourse(nav,[x,z],marketTargets[id]);
+ const look=(u,v)=>{
+  const i=path.findIndex(([a,b])=>Math.hypot(a-u,b-v)<.05);
+  assert(i>=0,'missing approach waypoint');
+  return marketGaze(path.slice(i+1),path[i])
+ };
+ const [yaw]=look(158.34,353.75);
+ assert(Math.cos(yaw)>.05,'do not pan south before the left turn');
+ const [pan,pitch]=look(164.36,339.135);
+ const dx=waterWing.l-164.36,dz=339.135-waterWing.n-1.62;
+ assert(Math.abs(pan-Math.atan2(dx,dz))<.16);
+ const range=Math.hypot(dx,dz),half=28*Math.PI/180;
+ assert(pitch+half>Math.atan2(14.97-1.67,range));
+ assert(pitch-half<Math.atan2(4.76-1.67,range))
+});
+
+test('the street stays outside the shops, the dormitory and both wings of 88',()=>{
+ for(const {l,r,n,s} of [stalls,workshop,service,residence,waterHall,waterWing]){
+  assert(!nav.open((l+r)/2,(n+s)/2));
+  assert(data.layout.buildings.some(([a,b,c,d])=>Math.hypot(a-l,b-n,c-r,d-s)<.002))
+ }
+ assert(nav.open(179.1,waterAxis),'west court');
+ assert(!nav.open(157.848,349.863),'help column');
+ assert(data.signs.some(t=>t.text==='SOS'&&t.dir==='w'&&Math.abs(t.z-349.863)<.01));
+ walk([155.52,350.464],[159.02,350.464],true); // tactile paving
+ walk([151.8,352.69],[163.13,352.69],true);
+ for(const [x,z] of [[porch.x,porch.z+1.74],[sideDoor.x-2.13,sideDoor.z]]){
+  const rise=x>170?porch:sideDoor;
+  assert(Math.abs(nav.height(x,z)-altitude(x,z)-curb-rise.rise*rise.count)<.002)
+ }
+ walk([porch.x,393.31],entrance('留学生公寓'),true);
+ walk([sideDoor.x+1.76,sideDoor.z],entrance('公主楼东侧'),true);
+ walk([sideDoor.x-2.571,sideDoor.z-11.6],entrance('公主楼东侧'),true);
+ walk([210.27,388.81],[210.27,407.95],true);
+ for(const label of ['金仁亮眼镜','博雅信诚超市','金光红文体店','电脑维修','水果店','益达通图书','腾飞科技','留学生公寓'])
+  assert(data.signs.some(({text})=>label===text),label)
+});
+
+test('the bookshop walk reaches the end of the row without turning towards the dorm',()=>{
+ const start=name=>{
+  const [x,,z]=marketViews.find(v=>v[0]===name)[2];
+  return [x,z]
+ };
+ const origin=start('从五四楼前看街口'),shelf=start('书店与街尾小巷');
+ const goal=marketTargets[marketViews.findIndex(v=>v[0]==='书店与街尾小巷')];
+ const route=marketCourse(nav,origin,goal);
+ assert(route.some(([x,z])=>Math.hypot(x-shelf[0],z-shelf[1])<.05));
+ assert(goal[1]>residence.n&&goal[1]<workshop.n);
+ assert(!nav.open(stalls.l+.1,goal[1]));
+ assert(!nav.open(goal[0],workshop.n+.2));
+ assert(nav.open(goal[0],goal[1]));
+ assert(!nav.open(service.r+.96,(service.n+service.s)/2),'projecting east wall');
+ const end=marketCourse(nav,shelf,goal);
+ assert.deepEqual(route.slice(-end.length),end)
+});
+
+test('wide and narrow signs share free space without overlapping or downscaling',()=>{
+ // Repeated unbalanced pairs overflow in insertion order but fit in one
+ // sheet when the widest pieces are placed first.
+ const labels=Array.from({length:40},(_,i)=>({w:10.8,text:'sign'+i}));
+ const slots=labelSlots(labels.flatMap((label,i)=>[label,{w:1,text:String(i)}]));
+ assert.equal(slots[0].dw,2009);
+ const allocated=[...new Set(slots)];
+ for(const [i,a] of allocated.entries())for(const b of allocated.slice(i+1)){
+  assert(a.row!==b.row||a.col+a.dw<=b.col||b.col+b.dw<=a.col)
+ }
 });
 
 test('pending dining locations leave the ICB approach unmarked and passable',()=>{
