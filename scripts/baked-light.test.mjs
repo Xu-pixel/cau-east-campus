@@ -5,6 +5,7 @@ import {gunzipSync} from 'three/addons/libs/fflate.module.js';
 import {commonTimes,nearestTime,lightSlots,regularCount,slotIndex} from '../seasons/lightSlots.mjs';
 import {photoViews} from '../grade/photoViews.mjs';
 import {bakeLamps} from '../seasons/lampField.mjs';
+import {lampLayout,meta,records} from '../seasons/lampLayout.mjs';
 
 test('The 12 time buttons cover every season and weather with an exact survey lookup',()=>{
  assert.equal(regularCount,156);
@@ -54,9 +55,16 @@ test('Lamp shadow projection blocks a receiver under an awning and keeps the sca
   }
  };
  bakeLamps({image:{width,data:bytes}},{info:[[0,6,0,1,2]]},[plane]);
- const depth=(i,j)=>bytes[2*((162+j)*width+i)+1];
- assert.equal(depth(35,35),48);
- assert.equal(depth(65,65),255);
- assert.equal(bytes[2*(width*88+72*6)+1],1);
+ const get=i=>bytes[2*i+1];
+ const side=get(meta+4),base=(width-side)*width;
+ const depth=(i,j)=>get(base+j*width+i);
+ assert.equal(depth(Math.floor(side/2),Math.floor(side/2)),48);
+ assert.equal(depth(side-3,side-3),255);
+ assert.equal(get(0)*256+get(1),1);
+ const list=(get(2)*256+get(3))*256+get(4);
+ assert.ok(list>=records+lampLayout.stride);
+ assert.equal(get(list)*256+get(list+1),0);
+ assert.equal(get(records+8),128);
+ assert.equal(get(records+9),2);
  for(let i=0;i<bytes.length;i+=2)if(bytes[i]!==127)throw Error('Scan was overwritten')
 });

@@ -96,7 +96,8 @@ try{
  assert.deepEqual(remote,[]);
  const byName=requests.map(r=>r.path.split('/').at(-1));
  assert.equal(byName.filter(n=>n.startsWith('starter-')).length,1);
- assert(byName.every(n=>/^(gi\d+|starter|lamps1024)-/.test(n)));
+ assert.equal(byName.filter(n=>n.startsWith('bark-start-')).length,1);
+ assert(byName.every(n=>/^(gi\d+|starter|bark-start|lamps1024)-/.test(n)));
  assert(requests.every(r=>r.status===200));
  assert(requests.filter(r=>/\/gi\d+-/.test(r.path)).length<=regularCount+16);
  report.passed=true;

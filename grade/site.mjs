@@ -1,4 +1,5 @@
 import {climbing,climbAccess} from './climbing.mjs';
+import {protectLandings} from './landingEdges.mjs';
 import {rx,rz,eastCourt} from './residence.mjs';
 import {SX,SZ,DX,localZ,fitMesh,fitData} from './survey.mjs';
 import {arena} from './venue.mjs';
@@ -10,6 +11,13 @@ import {secondHall} from './secondHall.mjs';
 import {secondApproach} from './secondApproach.mjs';
 import {facultyCourts} from './facultyCourts.mjs';
 import {market} from './market.mjs';
+import {dining} from './dining.mjs';
+import {westAcademic} from './westAcademic.mjs';
+import {oldGate} from './oldGate.mjs';
+import {lanternWalk} from './lanternWalk.mjs';
+import {gateWalk} from './gateWalk.mjs';
+import {northernYard} from './northernYard.mjs';
+import {outerAvenue} from './outerAvenue.mjs';
 import {northGarden} from './northGarden.mjs';
 import {westWalk} from './westWalk.mjs';
 import {eastWalk} from './eastWalk.mjs';
@@ -450,7 +458,10 @@ function tree(x,z,h,r=h*.34,style=0){
  if((x>60&&z>60&&z<62)||(x>98&&x<206&&z>41&&z<232))return;
  // The third teaching block has its own surveyed tree plan, after the original rows.
  if(!customPlanting && ((x< -57.95&&x> -206&&z>-8.05&&z<99.5)||(x< -58.4&&x>-61.15&&z> -13.8&&z<=-8.05)))return;
- plants.push([x,z,h,r,style]);if(x>-68&&x<69&&z>-150&&z<153)block(x,z,.36,.36,1.12,.72)
+ plants.push([x,z,h,r,style]);
+ // Collision follows every trunk. Keep the old AO footprint unchanged.
+ const inCourtyard=x>-68&&x<69&&z>-150&&z<153;
+ block(x,z,.36,.36,inCourtyard?1.12:0,.72)
 }
 function planter(x,z,w,d,h=.52,border=false,extent=d){
  const c=pick([0x6d8537,0x748942,0x5e7833,0x789044,0x556c32]);
@@ -698,6 +709,25 @@ facultyCourts(sharedApi,layout);
 yield;
 seed=68721;
 market(sharedApi,layout);
+seed=20261223;
+dining(sharedApi,layout);
+yield;
+seed=20261224;
+westAcademic(sharedApi,layout);
+yield;
+seed=318476;
+lanternWalk(sharedApi,layout);
+yield;
+seed=418172;
+gateWalk(sharedApi,layout);
+yield;
+seed=946132;
+northernYard(sharedApi,layout);
+yield;
+seed=729513;
+outerAvenue(sharedApi,layout);
+seed=219219;
+oldGate(sharedApi,layout);
 seed=beforeSouth;
 group('09 小品/埋地照树灯');
 for(let j=0;j<plants.length;j++){
@@ -725,5 +755,6 @@ if(terrain){
  for(const i of data.info)i[1]+=altitude(i[0],i[2]);
 }
 climbAccess(data);
+protectLandings(data);
 return data;
 }

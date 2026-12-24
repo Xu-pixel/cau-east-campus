@@ -19,7 +19,7 @@ export function publicRuntime(){
   'export const barkFiles='+JSON.stringify(bark.map(f=>urls[f]))+',barkPreview='+(preview?value(preview):'null')+',tatami='+tatami+';'+
   'export const lightFiles='+JSON.stringify(lights.map(f=>urls[f]))+';'+
   'export const textures='+JSON.stringify(textures.map(f=>urls[f]))+';');
- const loader=JSON.stringify(resolve(root,'seasons/public-mesh.mjs'));
+ const loader=JSON.stringify(resolve(root,'seasons/public-mesh.mjs').replaceAll('\\','/'));
  const load=id=>'import {loadMesh} from '+loader+';const data=await loadMesh('+
   value(basename(targets[id]))+','+JSON.stringify(index.inputs[id])+');';
  add(targets.roadMesh,load('roadMesh')+

@@ -27,6 +27,7 @@ self.onmessage=async({data})=>{
  try{
   // Blob builds await mesh downloads during module evaluation. Register the
   // handler first or the initial message can arrive while imports are pending.
+  advance(34,260,'校园道路与校徽数据');
   const {generateCampus}=await import('./geometry-builder.mjs');
   const result=await generateCampus(data,emit,advance);
   flush();

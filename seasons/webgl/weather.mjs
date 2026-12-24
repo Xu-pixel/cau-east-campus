@@ -4,7 +4,7 @@ export const seasonalSky=`
 float plume(vec3 q){
   vec3 a=q;
   float s=0.,k=.52;
-  for(int i=0;i<6;i++){
+  for(int i=0;i<uCloudDetail;i++){
     s+=k*skN(a);
     a=skRot*(a*2.134)+vec3(14.35,7.85,21.8);k*=.514;
   }

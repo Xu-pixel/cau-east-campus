@@ -1,12 +1,17 @@
-import {entranceRamp,rampLevel} from './hallPlan.mjs';
+import {hallLevel} from './hallPlan.mjs';
 import {courtLevel} from './streetProfile.mjs';
 import {facultyHeight} from './facultyPlan.mjs';
+import {annexHeight} from './diningAnnex.mjs';
+import {diningHeight} from './diningPlan.mjs';
 import {marketHeight} from './marketPlan.mjs';
 import {secondLevel} from './secondHallPlan.mjs';
 import {courtLevelAt,galleryStep,galleryRoute,galleryLevel} from './northGardenPlan.mjs';
 import {icbHeight} from './icbAccess.mjs';
 import {terraceLevel} from './eastTerrace.mjs';
 import {altitude} from './relief.mjs';
+import {alumniHeight} from './lanternWalkPlan.mjs';
+import {gateWalkHeight} from './gateWalkPlan.mjs';
+import {avenueTrip,avenueRoute,avenueStep,avenueLevel} from './outerAvenuePlan.mjs';
 import {DX,localZ} from './survey.mjs';
 // Disc-to-rectangle collision. Short substeps prevent tunnelling at low framerates.
 // A* uses the same obstacles with a little more clearance for smooth paths.
@@ -60,17 +65,26 @@ export function navigation(data){
   }return true
  }
  function move(p,dx,dz){
+  const stepOpen=(x,z)=>open(x,z)&&Math.abs(height(x,z)-height(p[0],p[1]))<=.245;
   let n=Math.ceil(Math.hypot(dx,dz)/.1);
   for(let i=0;i<n;i++){
+   if(avenueStep(p,dx/n,dz/n))continue;
    if(galleryStep(p,dx/n,dz/n))continue;
-   if(open(p[0]+dx/n,p[1]+dz/n)){p[0]+=dx/n;p[1]+=dz/n;continue}
-   if(open(p[0]+dx/n,p[1]))p[0]+=dx/n;
-   if(open(p[0],p[1]+dz/n))p[1]+=dz/n
+   if(stepOpen(p[0]+dx/n,p[1]+dz/n)){p[0]+=dx/n;p[1]+=dz/n;continue}
+   if(stepOpen(p[0]+dx/n,p[1]))p[0]+=dx/n;
+   if(stepOpen(p[0],p[1]+dz/n))p[1]+=dz/n
   }
  }
  function clear(a,b,pad=.304){
   let x=b[0]-a[0],z=b[1]-a[1],k=Math.ceil(Math.hypot(x,z)/.112);
-  for(let i=1;i<=k;i++)if(!open(a[0]+i*x/k,a[1]+i*z/k,pad))return false;return true
+  let y=height(a[0],a[1]);
+  for(let i=1;i<=k;i++){
+   const u=a[0]+i*x/k,v=a[1]+i*z/k;
+   if(!open(u,v,pad))return false;
+   const next=height(u,v);if(Math.abs(next-y)>.245)return false;
+   y=next
+  }
+  return true
  }
  // Cache obstacle checks only where the visitor has requested a route.
  // Walking and straight paths never need to rasterise the entire campus.
@@ -103,6 +117,7 @@ export function navigation(data){
  const neighbors=[1,-1,W,-W,1+W,1-W,-1+W,-1-W];
  let from,g,seen,sequence=0;
  function route(a,b){
+  if(avenueTrip(a,b))return avenueRoute(a,b,route);
   if(a.deck||b.deck)return galleryRoute(a,b,route);
   if(clear(a,b))return [b];
   let start=nearest(...a),end=nearest(...b,9);
@@ -158,13 +173,27 @@ export function navigation(data){
   return path
  }
  function footHeight(p){
-  return p.deck?altitude(...p)+galleryLevel(...p):height(...p)
+  return p.deck?altitude(...p)+(avenueLevel(...p)??galleryLevel(...p)):height(...p)
  }
  function height(x,z){
   const level=altitude(x,z),stepHeight=courtLevel(x,z);
+  const gateFloor=gateWalkHeight(x,z);
+  if(gateFloor!==undefined)return level+gateFloor;
   if(stepHeight!==undefined)return level+stepHeight;
+  if(x< -225&&z>141&&z<144){
+   const landing=alumniHeight(x,z);
+   if(landing!==undefined)return level+landing
+  }
   if(x>152&&z>386){
    const stoop=marketHeight(x,z);
+   if(stoop!==undefined)return level+stoop
+  }
+  if(x>253&&x<274&&z>243&&z<248){
+   const entry=diningHeight(x,z);
+   if(entry!==undefined)return level+entry
+  }
+  if(z>289&&z<293){
+   const stoop=annexHeight(x,z);
    if(stoop!==undefined)return level+stoop
   }
   const school=facultyHeight(x,z);
@@ -173,11 +202,8 @@ export function navigation(data){
   if(court!==undefined)return level+court;
   const porch=secondLevel(x,z);
   if(porch!==undefined)return level+porch;
-  if(x>=-172.46&&x<entranceRamp.east+6*.48&&Math.abs(z+147.25)<8){
-   return level+.554-.096*Math.max(0,Math.floor((x-entranceRamp.east)/.48))
-  }
-  const {west,east,north,south}=entranceRamp;
-  if(x>=west&&x<=east&&z>=north&&z<=south)return level+rampLevel(z);
+  const landing=hallLevel(x,z);
+  if(landing!==undefined)return level+landing;
   if(x>=-143.6&&x<=-132.22&&z>9.93&&z<16.5)
    return level+Math.min(.668,.127*(1+Math.floor((z-9.93)/.364))+.035);
   if(x> -32.055&&x< -9.565&&z>240.913&&z<245.633)return level+.11;

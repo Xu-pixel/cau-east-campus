@@ -1,3 +1,4 @@
+import {sunFilter,directAndBounce,hazeAndOutput,fieldPhotos,leafColour,fragmentOutputs} from './sharedLight.mjs';
 import {winterPlantGLSL,winterPlantDepthGLSL} from '../../grade/winterBotany.mjs';
 import {decemberGLSL,winterSkyGLSL} from './winterLight.mjs';
 import {lampsGLSL} from './lamps.mjs';
@@ -88,6 +89,7 @@ export const objFrag=`
 in vec3 p,vN;in vec2 vUv;in vec4 vTint;
 in float eye;
 uniform mat4 uSunVP,uWideVP,uMirrorVP,uGlassVP;
+uniform float uMirrorY;
 uniform sampler2D uWideShadow,uField;
 uniform bool uFast;
 uniform sampler2D uFacade;
@@ -99,8 +101,7 @@ uniform samplerCube uSky,uCity;
 uniform sampler2D uShadow,uGround,uMirror,uLeaves,uCracks;
 uniform int uPass;
 uniform vec3 uRibPhase;
-layout(location=0)out vec4 pixel;
-layout(location=1)out vec4 gbuffer;
+${fragmentOutputs}
 ${surfaceGLSL}
 ${lampsGLSL}
 ${snowSurface}
@@ -386,30 +387,7 @@ float aa(float a,float x){float w=fwidth(x)*.69+.0005;return smoothstep(a-w,a+w,
    t+=max(0.,p-82.9)*(19./18.84-6./4.8);
    return t;
  }
- vec3 displayLinear(vec3 col){return pow(max(col,vec3(0.)),vec3(2.18));}
-float shadow(vec3 pos,vec3 n,float nl){
- vec3 q=(uSunVP*vec4(pos+n*(.018+.036*(1.-nl)),1.)).xyz*.5+.5;
- bool wide=max(abs(q.x-.5),abs(q.y-.5))>.493;
- if(wide){
-  q=(uWideVP*vec4(pos+n*(.061+.064*(1.-nl)),1.)).xyz*.5+.5;
-  if(max(abs(q.x-.5),abs(q.y-.5))>.497)return 1.;
- }
- float a=6.283*fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
- vec2 d=vec2(cos(a),sin(a));
- float s=0., bias=.000075+.00015*(1.-nl);
- int count=uPass==1||uPass==3?2:(uFast?5:16);
- for(int i=0;i<count;i++){
-   vec2 base=q.xy+d*sqrt((float(i)+.22)/float(count))*(wide?.00032:(uWinter?.000299:.000384));
-   float z=wide?textureLod(uWideShadow,base,0.).x:textureLod(uShadow,base,0.).x;
-   s+=step(q.z-bias,z);
-   d=mat2(-.73737,-.67549,.67549,-.73737)*d;
- }
- return wide?mix(s/float(count),1.,smoothstep(.47,.5,max(abs(q.x-.5),abs(q.y-.5)))):s/float(count);
-}
-vec3 skyIrr(vec3 n){
- vec3 dir=normalize(n+vec3(0.,max(.32,-n.y+.11),0.));
- return textureLod(uSky,dir,8.).rgb;
-}
+${sunFilter}
 void main(){
  int k=int(vTint.a+.1);
  if(k==99||k==100)k=16;
@@ -422,36 +400,21 @@ void main(){
  bool needles=k==65;
  if(k==50||needles||k==66)k=9;
  bool evening=uMode>.5&&uMode<1.5,clay=uMode>1.5,foliage=k==9;
- if(uPass==1&&p.y<.065)discard;
+ // The reflection camera is below the receiver. Exclude the receiver
+ // itself as well as the submerged curb or the water reflects its own base.
+ if(uPass==1&&(k==13||p.y<uMirrorY+.033))discard;
  if(uPass==3&&(uDormMirror?(p.x>100.52||k==32):(p.z<-45.38||k==25)))discard;
  vec3 ng=normalize(vN),n=ng,V=normalize(cameraPosition-p),a=vTint.rgb*(1./255.);
  if(!gl_FrontFacing&&!foliage)n=ng=-ng;
  float dist=length(cameraPosition-p);
  float rough=.77,wet=0.,ao=1.;
  bool pane=k==32||k==2||k==12||k==21||k==15||k==24||k==25||k==51,ground=k==4||k==5||k==14||k==23||k==26||(k>=27&&k<=29);
- if(foliage){
-  vec4 f=texture(uLeaves,vUv);
-  vec2 dx=dFdx(vUv),dy=dFdy(vUv);
-  float spread=2.*abs(dx.x*dy.y-dx.y*dy.x)/max(1.e-9,dot(dx,dx)+dot(dy,dy));
-  if(f.a<1.009-(flowering?.784:.718)*smoothstep(.044,.511,spread))discard;
-  f.rgb=clamp(f.rgb/max(f.a,.115),.02,1.);
-  a*=.492+f.r*.651;
-   // Individual canopies at the entry to the lane. Crown colours change with the light rig.
-   if(flowering){
-     float onBranch=smoothstep(.16,.42,f.r);
-     vec3 flower=mix(vec3(.732,.361,.473),vec3(1.,.749,.801),min(1.,f.r));
-     a=mix(vec3(.342,.224,.179),flower*(.594+.79*f.r),onBranch);
-   }
-   if(uSeason==0.||uSeason==5.)a*=vec3(1.02,1.033,.922);
-   if(uSeason==4.)a*=vec3(1.038,.956,.801);
-   if(uSeason==7.&&!needles){
-     float leafAge=smoothstep(.295,.915,.52+.18*sin(p.x*.363)+.16*sin(p.z*.418)+.12*f.r);
-     a=mix(a*vec3(.85,.82,.65),vec3(.758,.389,.093)*(.632+.71*f.r),leafAge);
-   }
-  n=normalize(ng+vec3(.82*(f.g-.5),1.12*(f.r-.61),.88*(f.b-.5)));
- }
+ ${leafColour}
  float twigCover=1.;
- if(k==34||k==36||k==37||k==39)twigCover=winterPlantSurface(k,p,vUv,dist,a,n);
+ if(k==34||k==36||k==37||k==39){
+  winterPlantSurface(k,p,vUv,dist,a,n,twigCover);
+  if(twigCover<0.)discard;
+ }
  if(clay){
   a=vec3(.856,.849,.83);
   if(k==3||k==15||k==16||k==18)a*=.73;
@@ -487,21 +450,7 @@ void main(){
   if(k==6)a=a*vec3(.941,1.06,1.09)+.031;
  }
 
- if(fieldId>=69&&fieldId<=92&&fieldId!=71&&fieldId!=72&&!clay){
-  const vec2 spans[24]=vec2[24](vec2(.69,.91),vec2(1.314,.493),vec2(0),vec2(0),
-   vec2(0),vec2(0),vec2(0),vec2(0),vec2(0),vec2(0),vec2(3.6,4.91),vec2(1.027,.811),
-   vec2(1.21,.412),vec2(1.16,.61),vec2(1.63,.914),vec2(.32,1.19),
-   vec2(0),vec2(0),vec2(0),vec2(2.36,1.72),vec2(2.1,1.6),vec2(1.76,1.57),vec2(.728,1.31),vec2(0));
-  int id=fieldId-69;vec2 span=spans[id],scale=fieldId==92?vec2(1.,.25):vec2(.25,.125);
-  bool tiled=span.x>0.;
-  vec2 uv=tiled?1.-abs(fract(coord*.5/span)*2.-1.):vUv;
-  bool turn=(fieldId>=75&&fieldId<=78)||fieldId==87;
-  vec2 tc=((fieldId==92?vec2(0.,3.):vec2(id%4,id/4))+.004+.992*(turn?1.-uv.yx:vec2(uv.x,1.-uv.y)))*scale;
-  if(turn){du=-du.yx;dv=-dv.yx;}
-  vec3 tex=textureGrad(uField,tc,clamp(tiled?dx/span:du,-.15,.15)*scale,clamp(tiled?dy/span:dv,-.15,.15)*scale).rgb;
-  float mixIn=(fieldId==90||fieldId==91||fieldId==79)?.37:fieldId==69?.49:tiled?.83:1.;
-  a=mix(a,tex*((fieldId==70||fieldId==89||pane)?1.31:1.06),mixIn);
- }
+ ${fieldPhotos}
  if(!clay&&(k==93||k==97)){
   vec2 grain=abs(fract(coord/vec2(.935,.638)+.5)-.5);
   a*=.963-.218*(1.-smoothstep(.002,.01,min(grain.x,grain.y)))+.055*sin(dot(coord,vec2(33.,21.))+sin(114.*coord.x));
@@ -760,60 +709,7 @@ void main(){
    float value=front+reveal*sideLight+gap*(north?.148:.272);
    a*=sqrt(max(value,.035));
  }
- vec2 uvG=(p.xz+vec2(192.,296.))/vec2(448.,752.);
- vec3 bMap=texture(uGround,uvG).rgb;
- if(any(greaterThan(abs(uvG-.5),vec2(.499))))bMap=vec3(1.,0.,0.);
- ao*=mix(1.,bMap.r,(1.-smoothstep(.13,1.65,p.y))*(ng.y>.5?.92:.6));
- if(!ground&&p.y<1.)ao*=.67+.33*smoothstep(-.1,.72,p.y);
- vec3 lin=displayLinear(a);
- float nl=clamp(dot(n,uSun),0.,1.);
- float vis=(nl>.001||foliage)?shadow(p,ng,nl):0.;
- vec3 key=clay?vec3(.96,.94,.89):evening?vec3(.37,.154,.067):vec3(1.21,1.064,.868);
- if(uWinter)key=uSeason==1.?vec3(.022,.026,.036):vec3(1.72,1.485,1.232);
- if(uWinter&&uSurveyKey.r>0.)key=uSurveyKey*.748;
- if(uSun.x>.05&&uSun.y<.42&&p.x<246.&&p.y<42.){
-  float t=(246.-p.x)/uSun.x,z=p.z+t*uSun.z;
-  float roof=33.2+2.3*sin(z*.076)+.41*sin(z*.768);
-  float side=smoothstep(156.,167.,z)*(1.-smoothstep(351.,360.,z));
-  vis*=1.-.982*smoothstep(-1.6,1.6,roof-p.y-t*uSun.y)*side*smoothstep(.01,.12,uSun.y);
- }
- if(uSeason==4.)key=vec3(1.33,.48,.085);
- if(uSeason==6.)key=vec3(.086,.095,.121);
- if(uSeason==5.||uSeason==7.)key*=.164;
- vec3 sky=skyIrr(n);
- // Hemispherical light and the first bounce from the stone forecourt.
- vec3 ambient=clay?vec3(.366,.403,.456):evening?mix(vec3(.066,.089,.181),sky*.64,.27):mix(vec3(.219,.302,.439),sky*.93,.3);
- if(uWinter)ambient=uSeason==1.?vec3(.045,.056,.081):mix(vec3(.224,.261,.334),sky*.688,.26);
- if(uSeason==4.)ambient=mix(vec3(.267,.212,.239),min(sky,vec3(.83,.518,.426)),.171);
- if(uSeason==5.)ambient=mix(vec3(.267,.191,.297),sky*.753,.214);
- if(uSeason==6.)ambient=mix(vec3(.331,.384,.531),sky*.871,.213);
- if(uSeason==7.)ambient=mix(vec3(.162,.133,.221),sky*.698,.176);
- vec3 groundBounce=(evening?vec3(.024,.021,.035):vec3(.121,.111,.094))*(1.-max(0.,n.y));
- if(uSeason==6.)groundBounce+=vec3(.186,.206,.301);
- if(uSeason==5.||uSeason==7.)groundBounce+=vec3(.063,.044,.057);
- vec4 transfer=field(p+n*vec3(.95,.375,.95));
- vec3 incoming=clay?vec3(0.):transfer.rgb;
- if(!clay)ambient*=.31+.69*transfer.a;
- vec3 indirect=ambient*clamp(.66+.44*n.y,.16,1.)+groundBounce*.54+incoming*(evening?.89:1.06);
- if(evening){
-   float glow=bMap.g*exp(-max(0.,p.y-.04)*.58);
-   float poolMask=(1.-smoothstep(10.,17.,abs(p.x+161.)))*smoothstep(-168.,-156.,p.z)*(1.-smoothstep(-110.,-107.,p.z));
-   indirect+=mix(vec3(1.27,.67,.213),vec3(.476,.608,.702),poolMask)*glow*(uSeason==5.?.045:uSeason==6.?2.392:1.831);
-   indirect+=vec3(.257,.267,.245)*exp(-abs(p.z+45.12)*.63-max(0.,abs(p.x-1.22)-3.58)*.96-max(0.,p.y-1.59)*.91);
- }
- if(evening&&p.x>80.&&p.z>41.&&p.y<15.){
-   // Diffuse falloff of the four cross-field banks, warmer lights on the path.
-   vec2 d=abs(p.xz-vec2(153.2,153.64))-vec2(43.,49.);
-   float l2=dot(d,d);
-   indirect+=vec3(.471,.539,.647)*(.072+1./(1.+.00134*l2))*(.4+.6*max(n.y,0.))*smoothstep(42.,58.,p.z);
- }
- if(foliage){
-  nl=.33+.62*abs(dot(n,uSun));
-  indirect*=.86+ng.y*.22;
-  lin*=.91+.16*ng.y;
- }
- indirect*=materialAO;
- vec3 c=lin*(indirect*ao+key*nl*vis*sqrt(ao));
+${directAndBounce}
  if(powder>.02)c+=powder*vec3(.021,.025,.039);
  vec3 r=reflect(-V,n);
  float nv=abs(dot(n,V));
@@ -994,8 +890,8 @@ void main(){
    c=vestibule(p,V,ng,env,k==25,evening);
    emit=vec3(0.);
  }
- if((ground||k==13)&&wet>.001&&uPass==0&&!clay){
-   vec4 q=uMirrorVP*vec4(p.x,.04,p.z,1.);
+ if((ground||k==13)&&wet>.001&&uPass==0&&!clay&&uMirrorY>=0.){
+   vec4 q=uMirrorVP*vec4(p.x,uMirrorY,p.z,1.);
    vec2 uv=q.xy/q.w*.5+.5;
    uv+=clamp(n.xz,vec2(-.13),vec2(.13))*(.026+rough*.13);
    vec3 ref=textureLod(uMirror,clamp(uv,vec2(.002),vec2(.998)),clamp(rough*5.6,.04,5.)).rgb;
@@ -1102,7 +998,12 @@ void main(){
   if(k==46)c*=1.12;
  if((k==10||k==47||k==49||k==52)&&!clay)c+=textureLod(uSky,vec3(r.x,abs(r.y),r.z),4.).rgb*.088;
  if(k==30&&!clay)emit+=evening?vec3(10.4,11.8,13.):vec3(.12);
- if(evening&&k==22&&p.y>3.1){
+ // Match the red ring, hanging lantern and green diffuser in WebGPU.
+ if(evening&&k==22&&a.r>2.3*max(a.g,a.b)){
+  emit=p.y<1.4?vec3(9.82,.062,.023):vec3(1.41,.054,.012);
+ }else if(evening&&k==22&&p.y>3.1&&a.g>a.r*1.84){
+  emit=vec3(.32,1.86,.504);
+ }else if(evening&&k==22&&p.y>3.1){
   float cells=1.-smoothstep(.17,.48,length(fract(vUv*vec2(5.,6.))-.5));
   emit+=vec3(1.,.796,.567)*(ng.y<-.72?7.4:.79)*mix(.089+1.9*cells,.88,smoothstep(6.,15.,dist));
  }else if((k==11||k==22||k==19)&&!clay){
@@ -1417,19 +1318,8 @@ void main(){
   if(ng.y>.5)c+=vec3(.31,.006,.003)*exp(-8.*ring*ring-.344*delta*delta);
  }
  c+=emit;
- float fog=1.-exp(-pow(dist*(evening?.00172:clay?.0023:uWinter?.00113:.00148),1.45));
- vec3 haze=textureLod(uSky,normalize(vec3(-V.x,.048,-V.z)),5.).rgb;
- if(uSeason==6.){
-   fog=1.-exp(-pow(dist*.00253,1.834));
-   haze=mix(haze,vec3(.516,.596,.828),.472);
- }
- if(uSeason==4.){haze=vec3(.447,.315,.329);fog=1.-exp(-pow(dist*.001379,1.384));}
- if(uSeason==5.)haze=mix(haze,vec3(.413,.349,.494),.593);
- if(uSeason!=6.&&p.x< -485.&&p.x> -647.)fog*=.814;
- if(uSeason==7.){haze=vec3(.379,.297,.493);fog*=.707;}
- c=mix(c,haze*.63,min(.96,fog));
- pixel=vec4(max(c,vec3(0.)),log(.0001+dot(c,vec3(.2126,.7152,.0722))));
- gbuffer=vec4(mat3(viewMatrix)*n,eye);
+${hazeAndOutput}
+
 }
 `;
 
@@ -1629,3 +1519,17 @@ void main(){
  c=vec4(vec3(1.,.56,.214)*halo,0.);
  d=vec4(0.);
 }`;
+export const unpackFrame=`
+uniform sampler2D source,hardwareDepth;
+layout(location=0)out vec4 pixel;
+layout(location=1)out vec4 gbuffer;
+void main(){
+ ivec2 at=ivec2(gl_FragCoord.xy);
+ vec4 value=texelFetch(source,at,0);
+ gl_FragDepth=texelFetch(hardwareDepth,at,0).r;
+ if(gl_FragDepth>=1.){pixel=vec4(0.);gbuffer=vec4(0.);return;}
+ uvec4 bits=floatBitsToUint(value)-uvec4(0x04000000u);
+ vec2 a=unpackHalf2x16(bits.r),b=unpackHalf2x16(bits.g),c=unpackHalf2x16(bits.b),d=unpackHalf2x16(bits.a);
+ pixel=vec4(a.x,b.x,c.x,d.x);gbuffer=vec4(a.y,b.y,c.y,d.y);
+}
+`;

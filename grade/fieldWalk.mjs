@@ -210,8 +210,8 @@ function plazaAndRoad(tools,api,layout,details){
  // 01 and 16. Two exposed risers, a yellow bottom edge and a continuous
  // parking landing. Every cap is a separate slab with a projecting nose.
  group('28 公三南路/沿街花岗岩台阶与停车平台');
- const {start,end,levels,depth}=terrace,kerb=x=>stepEdge(x)-1.447;
- layout.pads.push([DX(start),DZ(46.82),DX(end),DZ(56.04),'pave']);
+ const {start,end,levels,depth,north,plateau}=terrace,kerb=x=>stepEdge(x)-1.447;
+ layout.pads.push([DX(start),DZ(north),DX(end),DZ(56.04),'pave']);
  const edge=(x,d,y)=>[x,y,stepEdge(x)-d];
  for(let j=0;j<56;j++){
   const a=start+j*.908,b=a+.908;
@@ -231,12 +231,12 @@ function plazaAndRoad(tools,api,layout,details){
    }
   }
   const n=levels[2],tile=0x9c958a;
-  face(tile,K.pave,edge(a,3*depth,n),edge(b,3*depth,n),[b,n,49.26],[a,n,49.26]);
-  face(tile,K.pave,[a,n,49.26],[b,n,49.26],[b,0,46.82],[a,0,46.82]);
+  face(tile,K.pave,edge(a,3*depth,n),edge(b,3*depth,n),[b,n,plateau],[a,n,plateau]);
+  face(tile,K.pave,[a,n,plateau],[b,n,plateau],[b,0,north],[a,0,north]);
   if(j===0||j===55){
    const x=j?b:a;
-   face(tile,stone,edge(x,3*depth,-.124),edge(x,3*depth,n),[x,n,49.26],[x,-.124,49.26]);
-   face(tile,stone,[x,-.124,49.26],[x,n,49.26],[x,0,46.82],[x,-.124,46.82])
+   face(tile,stone,edge(x,3*depth,-.124),edge(x,3*depth,n),[x,n,plateau],[x,-.124,plateau]);
+   face(tile,stone,[x,-.124,plateau],[x,n,plateau],[x,0,north],[x,-.124,north])
   }
  }
  group('28 公三南路/反光栏和导览牌');

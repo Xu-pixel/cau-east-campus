@@ -16,6 +16,7 @@ let site;
 try{
  site=await previewSite(page,errors);
  await site.goto(file);
+ if(!file)await page.locator("#freeCampus").click();
  await page.locator('#loader').waitFor({state:'hidden',timeout:120000});
  assert(await page.evaluate(()=>document.body.classList.contains('walking')));
  await page.keyboard.down('w');
@@ -44,6 +45,7 @@ try{
   page.on('request',r=>requests.push(r.url()));
   await page.addInitScript(()=>Object.defineProperty(navigator,'gpu',{value:undefined}));
   await site.goto('');
+  await page.locator('#freeCampus').click();
   await page.locator('#loader').waitFor({state:'hidden',timeout:120000});
   assert.equal(await page.textContent('#rendererName'),'WebGL 2');
   assert(!requests.some(url=>/three-webgpu-|\.hdr$/.test(url)));

@@ -32,14 +32,14 @@ await checkScene({folder:'autumn',name:tag},async ({
    }
    await p.keyboard.down('w');await frame(25);await p.keyboard.up('w');await frame(17);await shot('approach');
    await p.evaluate(()=>document.exitPointerLock());await frame(6);await press('h');
-   await setView(66,2,388,0);await press('Space');await frame(11);
+   await setView(66,2,388,0);await press('r');await frame(11);
    test(await active('#walk'),'Walking route from north stairs');
-   await press('Space');
+   await press('r');
    await setView(66,2,930,2);await frame(20);await shot('rain');
    await setView(42,3,793,3);await shot('winter');
    await setView(42,1,840,0);await shot('summer');
    await press('k');await frame(18);test(await active('[data-place="61"]'),'K still opens climbing wall');
-   await press('g');await frame(18);test(await active('[data-place="52"]'),'G still opens the dormitory');
+   await press('g');await frame(18);test(await active('[data-place="66"]'),'G returns to the autumn entrance');
    await press('l');await p.click('#resetSky');await frame(6);test((await sun()).includes('06:28'),'Reset to autumn dawn');
  }
  test(!report.errors.length&&!report.remote.length,'Local WebGPU');
