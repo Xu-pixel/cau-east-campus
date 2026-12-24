@@ -391,7 +391,6 @@ ${sunFilter}
 void main(){
  int k=int(vTint.a+.1);
  if(k==99||k==100)k=16;
- if(k==101)k=6;
  int fieldId=k;
  if(k==94&&length(fract(vUv*vec2(16.,9.))-.5)<.226)discard;
  if(k==98&&min(abs(fract((p.x+p.z+p.y)*9.)-.5),abs(fract((p.x+p.z-p.y)*9.)-.5))>.032)discard;
@@ -445,6 +444,7 @@ void main(){
  vec3 axis=abs(ng);
  vec2 coord=axis.y>.61?p.xz:(axis.x>axis.z?p.zy:p.xy);
  vec2 dx=dFdx(coord),dy=dFdy(coord),du=dFdx(vUv),dv=dFdy(vUv);
+ vec2 xzDx=dFdx(p.xz),xzDy=dFdy(p.xz);
  if(uWinter&&p.x> -173.&&p.x< -68.&&p.z> -6.&&p.z<14.){
   if(k==14)a*=vec3(1.37,1.32,1.27);
   if(k==6)a=a*vec3(.941,1.06,1.09)+.031;
@@ -525,6 +525,42 @@ void main(){
   rough=clamp(rough+amt*(finish*(masonry?.362:.872)-.23*tone),.14,.96);
   slope*=amt*(hardware?.193:k==14?.79:.468);
   n=normalize(n+(axis.y>.61?vec3(slope.x,0.,slope.y):axis.x>axis.z?vec3(0.,slope.yx):vec3(slope,0.)));
+ }
+ if(k==101&&!clay){
+  // Use whole bricks around each course, just as on the WebGPU tower.
+  // Project derivatives before the seam in the angular coordinate.
+  vec2 radial=p.xz-vec2(-109.,270.),tangent=normalize(vec2(-radial.y,radial.x));
+  float row=floor(p.y/.074),radius=p.y>19.6?3.48:4.1-.076*row*.074;
+  float count=floor(6.2831853*radius/.252+.5);
+  vec2 laid=vec2((atan(radial.y,radial.x)/6.2831853+.5)*count+.5*mod(row,2.),p.y/.074);
+  vec2 px=max(vec2(.001),vec2(abs(dot(xzDx,tangent))+abs(dot(xzDy,tangent)),abs(dx.y)+abs(dy.y))/vec2(.252,.074));
+  float detail=1.-smoothstep(.46,1.93,max(px.x,px.y));
+  float grout=max(glassSlats(laid.x,.019,px.x),glassSlats(laid.y,.056,px.y));
+  float tone=hs(vec2(mod(floor(laid.x),count),row))-.5;
+  float patina=textureGrad(uSurface,vec3(coord*.312,0.),dx*.312,dy*.312).r-.5;
+  a*=vec3(.962,.956,.99)*(.938+.413*tone*detail+.19*patina);
+  a=mix(a,vec3(.62,.55,.485),.775*grout);
+  rough=.79;
+ }
+ if(k==103&&!clay){
+  vec3 ivy=textureGrad(uShrub,coord*.693,dx*.693,dy*.693).rgb;
+  a*=sqrt(clamp(vec3(.31)+ivy*vec3(2.91,2.39,3.19),vec3(.428),vec3(1.95)));
+  if(uSeason==5.)a*=vec3(1.036,1.071,.951);
+  if(uSeason==7.)a*=mix(vec3(1.25,.927,.85),vec3(1.71,.491,.73),smoothstep(.33,.73,sfField(coord*.226).r));
+  vec2 slope=(ivy.rg-vec2(.252,.347))*.41;
+  n=normalize(n+(axis.y>.61?vec3(slope.x,0.,slope.y):axis.x>axis.z?vec3(0.,slope.yx):vec3(slope,0.)));
+  rough=.733;
+ }
+ if(k==102&&!clay){
+  // Worn cast bronze. The noise field and packed surface scan already
+  // exist on both renderers. Here the albedo is still in sRGB.
+  vec4 castGrain=textureGrad(uMaterials,vec3(coord*1.21,1.),dx*1.21,dy*1.21);
+  float pit=castGrain.r-(tatami?.587:.711);
+  float verdigris=smoothstep(.572,.797,sfField(coord*.422).r);
+  a*=mix(vec3(1.005,.984,.959),vec3(.831,.944,.958),verdigris)*clamp(1.+.377*pit,.78,1.21);
+  vec2 slope=(castGrain.gb-.5)*.46;
+  n=normalize(n+(axis.y>.61?vec3(slope.x,0.,slope.y):axis.x>axis.z?vec3(0.,slope.yx):vec3(slope,0.)));
+  rough=clamp(.524+.177*verdigris-.28*pit,.405,.83);
  }
  // Ground contact and wear use the same site-space BA channels as WebGPU.
  // The snow mesh needs one continuous projection around the turned lip.
@@ -713,7 +749,7 @@ ${directAndBounce}
  if(powder>.02)c+=powder*vec3(.021,.025,.039);
  vec3 r=reflect(-V,n);
  float nv=abs(dot(n,V));
- if(!clay&&uPass==0&&nl>0.&&(ground||k==1||k==6||k==16||k==20)){
+ if(!clay&&uPass==0&&nl>0.&&(ground||k==1||k==6||k==16||k==20||k==102)){
   float nh=max(0.,dot(n,normalize(uSun+V)));
   c+=sfSheen(rough,nv,nl,nh)*key*vis*sqrt(ao);
  }
@@ -997,6 +1033,13 @@ ${directAndBounce}
    }
   if(k==46)c*=1.12;
  if((k==10||k==47||k==49||k==52)&&!clay)c+=textureLod(uSky,vec3(r.x,abs(r.y),r.z),4.).rgb*.088;
+ if(k==102&&!clay){
+  // Blur the sky and stone court into two lobes. A sharp environment
+  // map draws stripes across the small curved limbs on the mobile path.
+  vec3 castLight=mix(groundBounce,ambient,smoothstep(-.53,.73,r.y));
+  c+=castLight*vec3(1.,.814,.621)*(.035+.063*grazing)*(.51+.58*max(n.y,0.));
+  c+=lin*vec3(.359,.324,.272)*(.55+.45*n.y)*(evening?.32:1.);
+ }
  if(k==30&&!clay)emit+=evening?vec3(10.4,11.8,13.):vec3(.12);
  // Match the red ring, hanging lantern and green diffuser in WebGPU.
  if(evening&&k==22&&a.r>2.3*max(a.g,a.b)){
@@ -1223,6 +1266,7 @@ ${directAndBounce}
     float beam=max(0.,dot(n,normalize(vec3(-.72,.508,.399))));
     float side=max(0.,dot(n,normalize(vec3(.98,.07,-.83))));
     c+=lin*(vec3(1.16,.915,.598)*(.049+.554*beam)+vec3(.412,.501,.617)*side);
+    if(k==102)c+=lin*vec3(1.31,.995,.635)*(.27+.64*beam+.21*side);
    }
    if(p.y<12.5){
     float south=exp(-.013*(p.z-243.21)*(p.z-243.21));

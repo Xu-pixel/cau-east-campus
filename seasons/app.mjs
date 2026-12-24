@@ -1206,6 +1206,9 @@ async function start(webgl,starter){
    actualFov=clamp(360/Math.PI*Math.atan(Math.tan(Math.PI/360*FOV)*1.5/ratio),32,94);
   }
   if(walk&&(place===80||place===81||place===85||place===86||place===eastStart||place===eastStart+11))actualFov=min(101,actualFov+max(0,1-innerWidth/innerHeight)*19);
+  // The long bronze plinth extends to both sides of the portrait frame.
+  // Maintain horizontal coverage at the default lens, while allowing zoom.
+  if(walk&&place===85)actualFov=max(actualFov,min(103,360/Math.PI*Math.atan(Math.tan(optics.fov*Math.PI/360)*1.13/cam.aspect)));
   if(!walk&&place===79)actualFov=FOV+max(0,.95-innerWidth/innerHeight)*39;
   if(!walk&&place===60)actualFov=clamp(FOV+max(0,.748-innerWidth/innerHeight)*48,32,96);
   if(walk&&place===51){

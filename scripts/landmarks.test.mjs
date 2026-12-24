@@ -2,7 +2,9 @@
 // geometry and navigator, including the original pre-cut road surface.
 import {test} from 'bun:test';
 import assert from 'node:assert/strict';
-import {build} from '../grade/site.mjs';
+import {build,K} from '../grade/site.mjs';
+import {Box3,PerspectiveCamera,Scene,Vector3} from 'three';
+import {campusMeshes,viewFilter} from '../grade/visibility.mjs';
 import {closePavingGaps,plazaRuns} from '../seasons/paving.mjs';
 import {navigation} from '../grade/nav.mjs';
 import {labelSlots} from '../seasons/labels.mjs';
@@ -22,7 +24,7 @@ import {garden,gardenCourse,gardenPose,gardenViews,gardenTargets,stair,stairEntr
 const meshes=new Map(),plazaBands=[],paving=[];
 const data=build({webLOD:true,filteredJoints:true,plazaBands,emit(part){
  if(part.name.startsWith('29 地形/')&&part.color.some((v,i)=>i%4===3&&v===5))paving.push(part);
- if(/主楼前石雕|主楼北门|一教|二教|馆前|南站|国际学院|操场东|食品学院|圆弧门厅|食院与三教|商业街|二号公寓/.test(part.name))meshes.set(part.name,part)
+ if(/主楼前石雕|主楼前雕塑|主楼北门|一教|二教|馆前|南站|国际学院|操场东|食品学院|圆弧门厅|食院与三教|商业街|二号公寓/.test(part.name))meshes.set(part.name,part)
 }});
 const nav=navigation(data);
 const entrance=name=>data.layout.pins.find(([label])=>label===name).slice(3,5);
@@ -43,6 +45,66 @@ test('local landmark meshes have valid vertices and nonzero triangles',()=>{
   }
  }
  assert.deepEqual(data.surface.missing,[])
+});
+
+test('stone and bronze figures select one complete range, including after a reflection',()=>{
+ for(const [name,material] of [['主楼前石雕',K.plain],['馆前体育群雕',K.bronze]]){
+  const [b,...extra]=[...meshes.values()].filter(m=>m.name.includes(name));
+  assert(b&&extra.length===0,name);
+  assert(b.index instanceof Uint16Array&&b.distantIndex instanceof Uint16Array);
+  assert(b.distantIndex.length<b.index.length/2);
+  assert(b.color.every((c,i)=>i%4!==3||c===material));
+  const {emit,parts}=campusMeshes(new Scene(),null);
+  emit(b);assert.equal(parts.length,1);
+  const [{geometry:g,userData:{box}}]=parts,view=viewFilter(parts);
+  const cam=new PerspectiveCamera(72,1,.1,500),center=box.getCenter(new Vector3());
+  const check=near=>{
+   const {start,count}=g.drawRange;
+   const slice=g.index.array.subarray(start,start+count);
+   assert.deepEqual(slice,near?b.index:b.distantIndex);
+  };
+  const draw=(distance,pass=0)=>{
+   cam.position.copy(center);cam.position.y+=distance;cam.position.z+=1;
+   cam.lookAt(center);cam.updateMatrixWorld();
+   view.select(cam,cam.position,true,pass);
+   assert(parts[0].visible,name)
+  };
+  view.restore(()=>true);check(true);
+  draw(10);check(true);
+  draw(33,1);check(false);
+  draw(33);check(true);
+  draw(100);check(false);
+  view.restore(()=>true);check(true);
+  const p=b.position,index=b.distantIndex,coarse=new Box3();
+  for(let i=0;i<index.length;i+=3){
+   const triangle=[0,1,2].map(k=>new Vector3().fromArray(p,3*index[i+k]));
+   const [a,b,c]=triangle;
+   for(const v of triangle)coarse.expandByPoint(v);
+   assert(b.sub(a).cross(c.sub(a)).length()>1e-10,name)
+  }
+  // A coarser surface must keep the crown, the toes and both outer edges.
+  assert(coarse.min.distanceTo(box.min)<.045&&coarse.max.distanceTo(box.max)<.045);
+  g.dispose()
+ }
+});
+
+test('water tower ivy reaches the tank but leaves the garden medallion and bridge door clear',()=>{
+ const parts=[...meshes.values()].filter(m=>m.name.endsWith('水塔攀藤叶'));
+ assert.equal(parts.length,1);
+ const [{position:p,index,color,shadow}]=parts;
+ assert(index instanceof Uint16Array&&!shadow);
+ assert(color.every((c,i)=>i%4!==3||c===K.ivy));
+ let west=0,east=0,top=0;
+ for(let i=0;i<p.length;i+=3){
+  const dx=p[i]-garden.x,y=p[i+1],dz=p[i+2]-garden.tower;
+  const r=Math.hypot(dx,dz);
+  assert(r>2.55&&r<4.66);
+  if(dx<0)west++;else east++;
+  if(y>20)top++;
+  if(dz< -3&&y>garden.top+.1&&y<garden.top+2.55)assert(Math.abs(dx)>.78);
+  if(Math.abs(y-4.39)<.65)assert(Math.abs(Math.atan2(dz,dx)-.687)>.16)
+ }
+ assert(top>0&&west>east*2)
 });
 
 function walk(a,b,direct=false){

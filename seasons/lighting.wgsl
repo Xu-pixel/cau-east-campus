@@ -391,6 +391,26 @@ fn radiance(p:vec3f,n0:vec3f,tint:vec4f,f:vec4f,st:vec2f,eye:vec3f,sun:vec3f,key
    let seam=mix(.118,coverage(distRib,.0126,sw),visible);
    albedo*=.97-.441*seam+.07*t0.g;
    rough=.372;gloss=.135;
+ }else if(k==103){
+   // The irregularly folded leaves share the shrub atlas. The tint
+   // and the seasonal change belong only to the tower creeper.
+   let leaf=textureSampleGrad(shrub,linearS,axes*.693,dx*.693,dy*.693).rgb;
+   let age=smoothstep(.33,.731,t1.r*.62+t0.g*.38);
+   albedo*=clamp(vec3f(.31)+leaf*vec3f(2.91,2.39,3.19),vec3f(.428),vec3f(1.95));
+   if(spring){albedo*=vec3f(1.08,1.16,.89);}
+   if(autumn){albedo*=mix(vec3f(1.64,.84,.68),vec3f(3.16,.211,.48),age);}
+   relief=(leaf.rg-vec2f(.252,.347))*.41;
+   rough=.733;gloss=.026;
+ }else if(k==102){
+   // Cast bronze. Fade the pits at a distance with the filtered grain
+   // and weathering fields already in use for the stonework.
+   let pit=fine.r-.5;
+   let verdigris=smoothstep(.572,.797,t1.r*.73+t0.g*.27);
+   albedo*=mix(vec3f(1.01,.964,.911),vec3f(.667,.881,.91),verdigris)
+     *clamp(1.+.78*pit+.36*(t1.g-.5),.56,1.46);
+   relief=(fine.gb-.5)*.46+(t1.gb-.5)*.108;
+   rough=clamp(.524+.177*verdigris-.28*pit,.405,.83);
+   gloss=.14-.057*verdigris;
  }else if(k==10||k==18||k==40||k==56||k==3){
    gloss=select(.172,.36,k==56);rough=select(.412,.19,k==56);
    if(k==40){albedo*=.715;}
@@ -950,6 +970,7 @@ fn radiance(p:vec3f,n0:vec3f,tint:vec4f,f:vec4f,st:vec2f,eye:vec3f,sun:vec3f,key
     let beam=max(0.,dot(n,normalize(vec3f(-.72,.508,.399))));
     let side=max(0.,dot(n,normalize(vec3f(.98,.07,-.83))));
     col+=albedo*(vec3f(1.16,.915,.598)*(.049+.554*beam)+vec3f(.412,.501,.617)*side);
+    if(k==102){col+=albedo*vec3f(1.31,.995,.635)*(.27+.64*beam+.21*side);}
    }
    if(p.y<12.5){
     let south=exp(-.013*(p.z-243.21)*(p.z-243.21));
