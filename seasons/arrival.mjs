@@ -3,7 +3,7 @@ import {shield,wordmark} from './cauMarks.mjs';
 import {campus,roleNames,localName,dormLabel,spawnNames} from './campus.mjs';
 import {characterPreferences,choose} from './welcomePlan.mjs';
 import {icon} from './journeyIcons.mjs';
-import {loadGraphics,saveGraphics,qualityChoices,recommendDevice,suggestMap} from './qualityPlan.mjs';
+import {loadGraphics,saveGraphics,qualityChoices,suggestMap} from './qualityPlan.mjs';
 
 let root,background,section,showQuickMap,ready,api,pending,choice,shown=false,returning=false,cleanup,stage;
 // The free map has its own itinerary. Previewing a role must never overwrite it.
@@ -39,26 +39,21 @@ const qualityHints={
  high:'远景更清晰，适合独显',
  fine:'适合拍照，显卡负担较高'
 };
-const suggestedDevice=()=>recommendDevice({
- touch:matchMedia('(pointer: coarse)').matches,
- memory:navigator.deviceMemory,threads:navigator.hardwareConcurrency
-});
 function chooseDevice(route){
- const suggested=suggestedDevice();
  const lightMap=!route&&suggestMap(navigator.deviceMemory,navigator.userAgent);
- const cards=Object.entries(devices).map(([id,[title,description]])=>{
-  const badge=id===suggested?'<span class="a-suggest">推荐</span>':'';
-  return `<button type="button" data-device="${id}"><span class="a-role-icon">${icon(id)}</span>
-   <span><b>${title}</b>${badge}<small>${description}</small></span>${icon('next')}</button>`
- }).join('');
+ const cards=Object.entries(devices).map(([id,[title,description]])=>
+  `<button type="button" data-device="${id}" title="${description}">${icon(id)}<span>${title}</span></button>`
+ ).join('');
  const levels=qualityChoices.map(({id,label})=>`<label><input type="radio" name="entryQuality" value="${id}"${id===entryGraphics.quality?' checked':''}><span>${label}</span></label>`).join('');
  scene('devices',`${route?top('返回地图','atlas'):'<span class="a-small">校园漫游</span>'}
- <h1>选择设备进入</h1>
+ <h1>进入校园</h1>
  <div id="aQuality" role="radiogroup" aria-labelledby="aQualityTitle" aria-describedby="aQualityHint">
   <div><b id="aQualityTitle">漫游画质</b><small id="aQualityHint" aria-live="polite">${qualityHints[entryGraphics.quality]}</small></div>
   <div class="a-levels">${levels}</div>
  </div>
- <div class="a-roles a-devices">${cards}</div>
+ <button id="autoDevice" class="a-action">自动识别设备并进入${icon('next')}</button>
+ <div class="a-manual">手动选择设备</div>
+ <div class="a-devices">${cards}</div>
  ${route?`<div class="a-depart">${icon('pick')}<span id="aRoute"></span></div>`:
  `<div class="a-links"><button id="quickCampus" class="${lightMap?'a-recommended':''}">${icon('map')}只看地图<span>${lightMap?'推荐 · 更省内存':'无需加载三维场景'}</span></button></div>`}`);
  if(route)$('aRoute').textContent=route.from+' → '+route.to;
@@ -66,16 +61,16 @@ function chooseDevice(route){
   entryGraphics.quality=e.target.value;
   $('aQualityHint').textContent=qualityHints[entryGraphics.quality]
  };
- for(const b of section.querySelectorAll('[data-device]'))b.onclick=()=>{
+ for(const b of section.querySelectorAll('#autoDevice,[data-device]'))b.onclick=()=>{
   if(!launch3D)return;
-  launch3D(b.dataset.device);
+  launch3D(b.dataset.device||'auto');
   if(route)accept(route);else chooseRole()
  };
  if(!route)$('quickCampus').onclick=()=>openAtlas()
 }
 function chooseRole(){
  choice=null;
- const change=device&&!returning?`<a id="aSwitchDevice" href="/" aria-label="切换设备，当前为${devices[device][0]}">${icon(device)}切换设备</a>`:'';
+ const change=device&&!returning?`<a id="aSwitchDevice" href="/" aria-label="切换设备，当前为${device==='auto'?'自动识别':devices[device][0]}">${icon(device==='auto'?'laptop':device)}切换设备</a>`:'';
  scene('roles',`<span class="a-small">校园漫游</span><div class="a-heading"><h1>从这里出发</h1>${change}</div>
  <div class="a-roles">${Object.entries(roleNames).map(([k,title])=>`<button data-role="${k}"><span class="a-role-icon">${icon(k)}</span><span><b>${title}</b><small>${captions[k]}</small></span>${icon('next')}</button>`).join('')}</div>
  <div class="a-links"><button id="quickCampus">${icon('map')}只看地图</button><i></i>
@@ -214,9 +209,6 @@ function create(){
  document.body.append(root);
  section=$('aStage');background=$('aPrint');
  $('aRetry').href=location.href;
- const gl=new URL(location.href);gl.searchParams.set('renderer','webgl');
- $('aLite').href=gl.href;
- $('aLite').hidden=gl.href===location.href;
  const observer=new ResizeObserver(()=>{if(shown)paintCampus(background)});observer.observe(background);
  const progress=new MutationObserver(report);
  progress.observe($('school'),{attributes:true,childList:true,subtree:true,attributeFilter:['aria-valuenow','hidden']});
@@ -261,19 +253,20 @@ export function openEntrance(load,preset,mapOnly){
  const initialQuality=entryGraphics.quality;
  function onHash(){
   if(!/^#(?:\d+|photo-\d+|bridge|lamps|pavers)$/.test(location.hash))return;
-  launch3D(device||suggestedDevice())
+  launch3D(device||'auto')
  }
  launch3D=mode=>{
   removeEventListener('hashchange',onHash);
   launch3D=null;device=mode;
-  if((mode==='mobile'||mode==='laptop')&&new URL(location.href).searchParams.get('renderer')!=='webgpu'){
-   $('aRetry').href=$('aLite').href;
-   $('aLite').hidden=true
-  }
+  const gl=new URL(location.href);
+  $('aLite').hidden=!navigator.gpu||gl.searchParams.get('renderer')==='webgl';
+  gl.searchParams.set('renderer','webgl');
+  if(mode!=='auto')gl.searchParams.set('device',mode);
+  $('aLite').href=gl.href;
   // Opening the map alone never changes saved settings. Pass the choice
   // through even when the browser has disabled persistent storage.
   if(initialQuality!==entryGraphics.quality)saveGraphics(entryGraphics);
-  load(mode,entryGraphics)
+  load(mode==='auto'?undefined:mode,entryGraphics)
  };
  addEventListener('hashchange',onHash);
  if(mapOnly)openAtlas();

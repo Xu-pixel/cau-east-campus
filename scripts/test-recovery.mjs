@@ -40,6 +40,7 @@ try{
   assert(await p.evaluate(()=>document.getElementById('hud').inert&&document.activeElement.id==='recoverScene'))
  };
  try{
+  await p.addInitScript(()=>Object.defineProperty(navigator,'gpu',{value:undefined}));
   await site.goto('');
   await p.tap('[data-device="mobile"]');
   await p.tap('[data-role="fresh"]');

@@ -616,11 +616,20 @@ small{display:block;text-align:center;font-size:12px;color:var(--dim)}
 #arrival .a-name small{color:#30675e;transform:none;font-size:clamp(9px,calc(var(--poster-title) * .186),15px);letter-spacing:.28em}
 #arrival .a-short .a-name{display:none}
 #arrival .a-short .a-brand{top:6px}
-/* Choose a renderer before loading any 3D assets. */
+/* Choose a resource budget before loading any 3D assets. */
 #arrival[data-stage=devices] .a-footer{display:none}
-#arrival .a-devices [data-device=desktop] .a-role-icon{background:#e1edf0;color:#286980}
-#arrival .a-devices button:has(.a-suggest){background:#f2faf0;box-shadow:0 4px 12px #123e2d08,0 0 0 1.5px #53937b}
-.a-suggest{display:inline-block;vertical-align:2px;margin-left:9px;padding:2px 8px;border-radius:12px;font-size:12px;line-height:1.5;font-weight:600;background:var(--accent);color:white}
+.a-manual{display:flex;align-items:center;gap:12px;margin:clamp(14px,2.7vh,26px) 0 12px;color:var(--muted);font-size:13px}
+.a-manual::before,.a-manual::after{content:"";flex:1;height:1px;background:var(--border)}
+.a-devices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#arrival .a-devices button{display:flex;flex-direction:column;gap:9px;min-height:86px;padding:8px 0;border:1px solid var(--border);border-radius:13px;background:#fffefa;color:#235549;font:600 clamp(12px,3vw,14px)/1.35 system-ui}
+#arrival .a-devices button:hover{border-color:var(--accent);background:#edf5eb}
+#arrival .a-devices button svg{width:24px;height:24px;color:var(--accent)}
+@media(max-height:460px){
+ .a-manual{margin:5px 0}
+ #arrival .a-devices button{min-height:44px;gap:3px;flex-direction:row}
+ #arrival .a-devices button svg{display:none}
+ #arrival #autoDevice{height:44px}
+}
 #arrival[data-stage=devices] .a-links{border-top:1px solid var(--border);padding-top:clamp(8px,1.7dvh,16px)}
 #arrival[data-stage=devices] #quickCampus{width:100%;border-radius:12px}
 #arrival[data-stage=devices] #quickCampus span{font-size:13px;font-weight:400;color:var(--muted);border-left:1px solid #cad6c9;padding-left:12px;margin-left:4px}
@@ -630,21 +639,17 @@ small{display:block;text-align:center;font-size:12px;color:var(--dim)}
 #arrival #aSwitchDevice svg{width:17px;height:17px}
 @media(hover:hover){
  #aSwitchDevice:hover{background:#e6f0e6}
- #arrival .a-devices button:has(.a-suggest):hover{background:#e4f3e5;box-shadow:0 6px 22px #123e2d13,0 0 0 1.5px var(--accent)}
 }
 @media(max-width:800px),(max-aspect-ratio:9/10){
  #arrival[data-stage=devices] #aStage{padding-top:clamp(18px,3dvh,28px);padding-bottom:max(16px,env(safe-area-inset-bottom))}
  #arrival[data-stage=devices] .a-links{margin-top:16px;padding-top:10px}
- #arrival .a-devices button{min-height:76px}
  #arrival .a-heading{margin-bottom:8px}
  #aSwitchDevice{font-size:13px}
- .a-suggest{font-size:11px;vertical-align:1px}
 }
 @media(max-height:650px){
  #arrival[data-stage=devices] #aStage{padding-block:12px max(8px,env(safe-area-inset-bottom))}
  #arrival[data-stage=devices] .a-links{margin-top:10px;padding-top:4px}
  #arrival[data-stage=devices] #quickCampus span{font-size:12px}
- #arrival .a-devices button{min-height:62px}
  #arrival .a-heading{margin-bottom:4px}
 }
 @media(max-height:475px) and (orientation:landscape){
@@ -888,7 +893,6 @@ body:has(#placeGuide[open]) #hud{visibility:hidden}
 .a-levels span{display:grid;place-items:center;min-height:42px;border-radius:11px;font-size:14px;font-weight:600;pointer-events:none}
 .a-levels input:checked+span{color:white;background:var(--accent);box-shadow:0 1px 4px #123e2d24}
 .a-levels input:focus-visible+span{outline:2px solid #ae5a21;outline-offset:1px}
-#arrival .a-devices [data-device=laptop] .a-role-icon{background:#faecd8;color:#975824}
 #arrival[data-stage=devices] .a-depart{font-size:14px;margin:16px 0 0;color:var(--muted)}
 @media(pointer:coarse){.a-levels span{min-height:44px}}
 @media(max-width:800px),(max-height:650px){
@@ -910,11 +914,6 @@ body:has(#placeGuide[open]) #hud{visibility:hidden}
 @media(max-height:460px){
  #arrival[data-stage=devices] :is(h1,.a-back){margin-bottom:6px}
  #arrival[data-stage=devices] .a-links{margin-top:7px;padding-top:1px}
- #arrival .a-devices{gap:6px}
- #arrival .a-devices button{min-height:48px;padding-block:4px}
- #arrival .a-devices small{display:none}
- #arrival .a-devices .a-role-icon{height:34px;width:34px}
- #arrival .a-devices .a-role-icon svg{width:21px;height:21px}
  #aQuality>div:first-child{margin-bottom:3px}
  #aQuality{margin-bottom:10px}
  /* The stage heading still receives keyboard focus after a route selection. */
@@ -923,8 +922,6 @@ body:has(#placeGuide[open]) #hud{visibility:hidden}
 @media(max-height:360px){
  #arrival[data-stage=devices] #aStage{padding-block:5px max(5px,env(safe-area-inset-bottom))}
  #arrival[data-stage=devices] h1{font-size:18px}
- #arrival .a-devices button{min-height:44px}
- #arrival .a-devices{gap:5px}
 }
 
 /* Keep the text label on the narrowest phones. Prefer shrinking iconography

@@ -2,7 +2,7 @@
 
 [Explore the campus](https://cau.touchfish.space/) · [Alternate site](https://cau-3d.vercel.app/) · [Campus map](docs/reference/east-campus-plan.png) · [Photo viewpoints](docs/photo-walk.md) · [简体中文](README.md)
 
-Choose **Graphics (漫游画质)** on the first screen or leave it on Auto. **Phone or tablet (手机或平板)** and **Laptop or integrated graphics (轻薄本 / 核显)** use WebGL 2. **Dedicated GPU (独显电脑)** tries WebGPU first. You can override the recommendation or use **切换设备** on the role screen. Choose **只看地图** to plan a route without starting 3D.
+Select **自动识别设备并进入** to detect a starting graphics profile, or choose a device and quality manually. All profiles prefer WebGPU. Use **切换设备** on the role screen to pick again, or **只看地图** to plan a route without starting 3D.
 
 Select **直接漫游** to start at the library in daylight. In 3D, press **T** for a one-minute tour. Use `/?start=snow` for the snow path, `/?start=food` for the College of Food Science, or `/?start=market` for the shopping street. Existing scene links and numbered viewpoints still open directly.
 

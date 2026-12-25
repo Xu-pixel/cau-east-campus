@@ -1,6 +1,6 @@
 import {test} from 'bun:test';
 import assert from 'node:assert/strict';
-import {graphicsOptions,qualityPlan,qualityChoices,recommendDevice,suggestMap} from '../seasons/qualityPlan.mjs';
+import {graphicsOptions,qualityPlan,qualityChoices,detectDevice,recommendDevice,suggestMap} from '../seasons/qualityPlan.mjs';
 import {resolutionPlan} from '../seasons/resolution.mjs';
 
 test('a direct lightweight map stays available in memory-limited and in-app browsers',()=>{
@@ -84,3 +84,17 @@ test('manual tiers stay fixed, density overrides never reset the scene budget',(
  plan.select({quality:'high',ground:'off'});
  assert.equal(plan.level.preset,'auto');assert.equal(plan.ground,0)
 })
+
+test('automatic budgets respect device limits without changing renderer selection',async()=>{
+ let probes=0;
+ const gpu={requestAdapter:async()=>{probes++;return {info:{vendor:'intel'}}}};
+ assert.equal(await detectDevice(gpu,{touch:true}),'mobile');
+ assert.equal(await detectDevice(gpu,{memory:4}),'laptop');
+ assert.equal(probes,0);
+ assert.equal(await detectDevice(gpu,{threads:12}),'laptop');
+ assert.equal(probes,1);
+ assert.equal(await detectDevice({requestAdapter:async()=>({info:{vendor:'apple'}})},{}),'desktop');
+ assert.equal(await detectDevice({requestAdapter:async()=>null},{}),'laptop');
+ assert.equal(await detectDevice({requestAdapter:async()=>{throw Error()}},{}),'laptop');
+ assert.equal(await detectDevice(null,{}),'laptop')
+});

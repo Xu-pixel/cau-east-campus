@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import {launchBrowser} from './browser.mjs';
 import {previewSite} from './preview-site.mjs';
-import {recommendDevice} from '../seasons/qualityPlan.mjs';
 
 const browser=await launchBrowser(),errors=[];
 const heavy=/\/(?:app|engine|three-[\w-]+|starter|gi\d+|lamps1024|geometry-builder)-|\.(?:hdr|jpg)$/;
@@ -21,6 +20,12 @@ async function check(touch){
   assert.equal(files.filter(path=>path.includes('/starter-')).length,1);
   const renderer=await p.textContent('#rendererName');
   if(renderer==='WebGL 2')assert(!files.some(path=>path.includes('/three-webgpu-')));
+  return renderer
+ };
+ const preferred=async()=>{
+  const renderer=await ready();
+  if(await p.evaluate(()=>!!navigator.gpu))assert.match(renderer,/WebGPU/);
+  else assert.equal(renderer,'WebGL 2');
   return renderer
  };
  const accessible=async selectors=>{
@@ -45,14 +50,12 @@ async function check(touch){
  try{
   await site.goto('');
   await stage('devices');
-  const hardware=await p.evaluate(()=>({memory:navigator.deviceMemory,threads:navigator.hardwareConcurrency}));
-  assert.equal(await p.locator('[data-device]:has(.a-suggest)').getAttribute('data-device'),recommendDevice({touch,...hardware}));
   assert.equal(await p.locator('[data-device]').count(),3);
   const tiers=['auto','eco','smooth','high','fine'].map(id=>`[name="entryQuality"][value="${id}"]`);
   const initial=p.viewportSize();
   for(const viewport of touch?[{width:320,height:568},{width:580,height:320},initial]:[{width:1366,height:768},initial]){
    await p.setViewportSize(viewport);
-   await accessible([...tiers,'[data-device="mobile"]','[data-device="laptop"]','[data-device="desktop"]','#quickCampus'])
+   await accessible([...tiers,'#autoDevice','[data-device="mobile"]','[data-device="laptop"]','[data-device="desktop"]','#quickCampus'])
   }
   assert(await p.isChecked(tiers[0]));
   idle();
@@ -70,7 +73,7 @@ async function check(touch){
    await p.tap('[data-role="fresh"]');
    await p.tap('[data-spawn="东南门"]');
    await p.tap('#aStart');
-   assert.equal(await ready(),'WebGL 2');
+   const mobileRenderer=await preferred();
    await p.waitForSelector('#journey');
    assert.equal(await p.getAttribute('#view','data-level'),'eco');
    await shortcut();
@@ -82,7 +85,7 @@ async function check(touch){
    const metres=parseInt(await p.textContent('#jMeters'),10);
    await p.tap('#jLead');
    await p.waitForFunction(start=>parseInt(document.getElementById('jMeters').textContent,10)<start-2,metres);
-   console.log('Touch · WebGL 2 · southeast gate to gym');
+   console.log('Touch ·',mobileRenderer,'· southeast gate to gym');
    files.length=0;
    await p.goto(site.base+'?renderer=webgl');
    await stage('roles');
@@ -115,9 +118,8 @@ async function check(touch){
    assert.equal(await p.inputValue('#aTo'),to);
    await p.click('#aGoMap');
    await stage('devices');idle();
-   // A mouse user can still select WebGL. No silent switch to the recommendation.
    await p.click('[data-device="laptop"]');
-   assert.equal(await ready(),'WebGL 2');
+   const laptopRenderer=await preferred();
    await p.locator('#arrival').waitFor({state:'hidden'});
    assert.equal(await p.getAttribute('#reset','aria-label'),'回到'+from);
    await shortcut();
@@ -129,7 +131,7 @@ async function check(touch){
    await p.keyboard.press('c');await p.waitForSelector('#save');
    assert.equal(await p.getAttribute('#qualityToggle','aria-expanded'),'false');
    await p.keyboard.press('Escape');await p.waitForSelector('#qualityToggle');
-   console.log('Map only · no 3D until chosen ·',from,'→',to,'· WebGL override')
+   console.log('Map only · no 3D until chosen ·',from,'→',to,'· laptop ·',laptopRenderer)
   }
  }finally{await p.close();await site.close()}
 }

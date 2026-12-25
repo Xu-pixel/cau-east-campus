@@ -1,6 +1,7 @@
+import {inject} from '@vercel/analytics'
 import {needWelcome,openEntrance} from './arrival.mjs'
 import {takeRecovery} from './recovery.mjs'
-import {recommendDevice} from './qualityPlan.mjs'
+import {detectDevice} from './qualityPlan.mjs'
 import {startLoader,previewLoader,advance,fail} from './loader.mjs'
 import starterURL from './assets/starter.bin'
 import {download} from './download.mjs'
@@ -12,13 +13,17 @@ document.getElementById('university')!.setAttribute('d',wordmark)
 
 const status = document.querySelector<HTMLElement>('#status')!
 const url = new URL(location.href)
+if (import.meta.env.MODE === 'blob' && url.protocol === 'https:' && url.searchParams.get('preview') !== 'loader') {
+  inject()
+}
+
 const renderer = url.searchParams.get('renderer')
 type Device = 'mobile' | 'laptop' | 'desktop'
 type Graphics = {quality:string, ground:string}
 const profile = url.searchParams.get('device')
 const chosen = profile === 'mobile' || profile === 'laptop' || profile === 'desktop' ? profile : undefined
 const compat = renderer === 'webgl' || url.pathname === '/webgl.html'
-const preset: Device | undefined = chosen ?? (compat ? 'mobile' : renderer === 'webgpu' ? 'desktop' : undefined)
+const preset = chosen ?? (compat ? 'mobile' : renderer === 'webgpu' ? 'auto' : undefined)
 const recovery = takeRecovery()
 
 async function starter(){
@@ -47,9 +52,13 @@ async function preloadRenderer(webgl:boolean){
   else await import('./engine.mjs')
 }
 
-async function launch(webgl:boolean, device:Device, options?:Graphics) {
-  const [app,preview] = await Promise.all([
+async function launch(webgl:boolean, requested?:Device, options?:Graphics) {
+  const [app,preview,device] = await Promise.all([
     import('./app.mjs'), starter(),
+    requested ?? detectDevice(webgl ? null : Reflect.get(navigator,'gpu'),{
+      touch:matchMedia('(pointer:coarse)').matches,
+      memory:Reflect.get(navigator,'deviceMemory'),threads:navigator.hardwareConcurrency
+    }),
     preloadRenderer(webgl)
   ])
   advance(26)
@@ -60,21 +69,19 @@ async function launch(webgl:boolean, device:Device, options?:Graphics) {
     status.textContent='正在切换到 WebGL 流畅版'
     const next=new URL(location.href)
     next.searchParams.set('renderer','webgl')
+    next.searchParams.set('device',device)
     location.replace(next.href)
   },{device,options,recovery})
 }
 function beginScene(requested?:Device, options?:Graphics) {
-  const touch = matchMedia('(pointer:coarse)').matches
-  const device:Device = requested ?? recommendDevice({
-    touch, memory:Reflect.get(navigator,'deviceMemory'), threads:navigator.hardwareConcurrency
-  })
-  const webgl = compat || !Reflect.get(navigator,'gpu') ||
-    (recovery ? recovery.webgl : renderer !== 'webgpu' && device !== 'desktop')
+  // Device presets set resource budgets independently of the renderer.
+  const webgl = compat || !Reflect.get(navigator,'gpu')
   const fallback = document.querySelector<HTMLAnchorElement>('#fallback')!
   const glURL = new URL(location.href)
   glURL.searchParams.set('renderer','webgl')
+  if (requested) glURL.searchParams.set('device',requested)
   fallback.href = glURL.href
-  document.querySelector<HTMLAnchorElement>('#retry')!.href = webgl ? glURL.href : location.href
+  document.querySelector<HTMLAnchorElement>('#retry')!.href = location.href
   if (webgl) fallback.remove()
   else if (url.searchParams.get('preview') !== 'loader') {
     setTimeout(()=>{
@@ -85,10 +92,10 @@ function beginScene(requested?:Device, options?:Graphics) {
   startLoader()
   if (url.searchParams.get('preview') === 'loader') {
     previewLoader()
-  } else launch(webgl,device,options).catch(error => {
+  } else launch(webgl,requested,options).catch(error => {
     fail(error, '校园资源加载失败，请重新加载。')
   })
 }
 if (recovery) beginScene(recovery.device)
 else if (needWelcome(url)) openEntrance(beginScene, preset, url.searchParams.get('map') === '1')
-else beginScene(chosen ?? (renderer === 'webgpu' ? 'desktop' : undefined))
+else beginScene(chosen)

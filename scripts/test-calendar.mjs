@@ -31,11 +31,9 @@ try{
  page.on('requestfailed',req=>errors.push(req.url()+' '+req.failure()?.errorText));
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,512))});
- // Touch links normally use WebGL 2 with a shorter preset list. This check
- // exercises every volume on WebGPU while keeping the touch layout and
- // the mobile texture budget.
+ // Exercise the default WebGPU path with the touch layout and mobile budget.
  const url=new URL(site.base);
- url.search=new URLSearchParams({start:'cinema',device:'mobile',renderer:'webgpu'}).toString();
+ url.search=new URLSearchParams({start:'cinema',device:'mobile'}).toString();
  await page.goto(url.href,{timeout:120000});
  await page.waitForSelector('#loader[hidden]',{state:'attached',timeout:120000});
  await page.waitForSelector('#view[data-light="ready"]');

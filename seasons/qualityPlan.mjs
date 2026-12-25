@@ -29,17 +29,37 @@ export function saveGraphics(options){
  }catch{ /* Browser storage can be disabled, including in private tabs. */ }
 }
 
-// Only a hint for the entrance. No GPU context, renderer download or persistent
-// device detection. A capped 8 GB value alone says nothing about the GPU.
 // A local hint, never a gate: a small memory class or a chat webview
 // benefits from a direct route map without requesting the 3D engines.
 export function suggestMap(memory,agent=''){
  return (memory>0&&memory<=4)||/MicroMessenger\/|\bQQ\/|QQBrowserLite\//i.test(agent)
 }
 
-export function recommendDevice({touch=false,memory=0,threads=0}={}){
+// Select a starting budget only. The live frame-rate controller below
+// measures the actual scene. Never store adapter details or benchmark scores.
+export function recommendDevice({touch=false,memory=0,threads=0,info}={}){
  if(touch)return 'mobile';
- return (memory>0&&memory<=4)||(threads>0&&threads<=4)?'laptop':'desktop'
+ const limited=(memory>0&&memory<=4)||(threads>0&&threads<=4);
+ const integrated=/^(intel|qualcomm|arm|imagination)$/i.test(info?.vendor??'')&&
+  !/\barc\b/i.test(info?.device??'');
+ return limited||integrated||info?.isFallbackAdapter?'laptop':'desktop'
+}
+
+export async function detectDevice(gpu,hints){
+ const initial=recommendDevice(hints);
+ if(initial!=='desktop')return initial;
+ if(!gpu)return 'laptop';
+ // Overlap a bounded capability check with the existing starter download.
+ // No extra GPUDevice, canvas, test scene or network access.
+ let timer;
+ try{
+  const adapter=await Promise.race([
+   gpu.requestAdapter({powerPreference:'high-performance'}),
+   new Promise(resolve=>{timer=setTimeout(()=>resolve(null),600)})
+  ]);
+  return adapter?recommendDevice({...hints,info:adapter.info}):'laptop'
+ }catch{return 'laptop'}
+ finally{clearTimeout(timer)}
 }
 
 export function qualityPlan({webgl=false,touch=false,device,options}={}){
