@@ -1,0 +1,65 @@
+// Public choices are independent of the renderers' historical preset names.
+// 'auto' used to mean high resolution in WebGPU, and still does in the driver.
+const levels=[
+ {id:'eco',label:'省电',preset:'eco',density:1},
+ {id:'smooth',label:'流畅',preset:'smooth',density:1},
+ {id:'high',label:'高清',preset:'auto',density:2},
+ {id:'fine',label:'电影',preset:'fine',density:3}
+];
+const choices=['auto','smooth','high','fine'];
+const groundChoices=['auto','off','light','natural','dense'];
+const storageKey='cau.graphics.v1';
+const valid=(value,options)=>options.includes(value)?value:'auto';
+
+export function graphicsOptions(value){
+ return {quality:valid(value?.quality,choices),ground:valid(value?.ground,groundChoices)}
+}
+export function loadGraphics(){
+ try{return graphicsOptions(JSON.parse(localStorage.getItem(storageKey)))}
+ catch{return graphicsOptions()}
+}
+export function saveGraphics(options){
+ // Only an explicit user preference survives refresh. Never persist a temporary
+ // slowdown, screen size, GPU identifier, frame times or character information.
+ try{
+  const v=graphicsOptions(options);
+  if(v.quality==='auto'&&v.ground==='auto')localStorage.removeItem(storageKey);
+  else localStorage.setItem(storageKey,JSON.stringify(v))
+ }catch{ /* Browser storage can be disabled, including in private tabs. */ }
+}
+
+export function qualityPlan({webgl=false,touch=false,options}={}){
+ const ceiling=webgl||touch?1:2;
+ let settings,index,quietUntil,slow,fast;
+ function reset(){slow=fast=0}
+ function select(value,restore=false){
+  const before=settings;
+  settings=graphicsOptions(value);
+  if(!restore&&before?.quality===settings.quality)return;
+  index=settings.quality==='auto'?ceiling:choices.indexOf(settings.quality);
+  quietUntil=0;reset()
+ }
+ select(options);
+ return {
+  select,reset,
+  get settings(){return settings},
+  get level(){return levels[index]},
+  get ground(){
+   return settings.ground==='auto'?levels[index].density:groundChoices.indexOf(settings.ground)-1
+  },
+  // Only complete moving windows count. A cut, tab switch, or rest breaks
+  // the sequence. Slow down promptly, recover cautiously, never enter MSAA.
+  sample(fps,now){
+   if(settings.quality!=='auto'||!Number.isFinite(fps)||fps<=0){reset();return false}
+   const low=index===1?27:36;
+   slow=fps<low?slow+1:0;
+   fast=fps>=53&&now>=quietUntil?fast+1:0;
+   if(index>0&&slow>=2){
+    index--;quietUntil=now+10000
+   }else if(index<ceiling&&fast>=8){
+    index++;quietUntil=now+10000
+   }else return false;
+   reset();return true
+  }
+ }
+}

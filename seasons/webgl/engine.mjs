@@ -172,7 +172,9 @@ export async function init(canvas,qualityPreset,starter,lightChange,advance){
   return o.userData.season!==(mode===3||mode===6||mode===8?-1:1)
  }
  let mode=-1,reset=true,ww,hh,scale=1;
- let fast=false,hold=0,slow=0,stable=0,reduced=false,ema=.0167,quality='smooth';
+ const qualityPresets=['eco','smooth','auto','fine'];
+ let fast=false,hold=0,slow=0,stable=0,reduced=false,ema=.0167;
+ let quality=qualityPresets.includes(qualityPreset)?qualityPreset:'smooth';
  let reflectionFrame=-100,glassFrame=-100,hasHistory=false;
  function fit(buf,w,h,low){
   buf.frame.setSize(w,h);
@@ -192,9 +194,9 @@ export async function init(canvas,qualityPreset,starter,lightChange,advance){
  }
  function resize(q=scale){
   scale=q;
-  const smooth=quality==='smooth',area=innerWidth*innerHeight;
+  const smooth=quality==='smooth'||quality==='eco',area=max(1,innerWidth*innerHeight);
   const bound=gl.capabilities.maxTextureSize/max(1,innerWidth,innerHeight);
-  const pixels=smooth?1280000:quality==='auto'?1920000:2560000;
+  const pixels=quality==='eco'?720000:smooth?1280000:quality==='auto'?1920000:2560000;
   const density=smooth?max(1,devicePixelRatio):max(devicePixelRatio,dedicated?1.5:1.25);
   const s=min(density,Math.sqrt(pixels/area),bound)*q;
   const w=max(4,round(innerWidth*s)),h=max(4,round(innerHeight*s));
@@ -208,14 +210,14 @@ export async function init(canvas,qualityPreset,starter,lightChange,advance){
   activate(smooth);cut=true
  }
  function setQuality(q){
-  if(!['auto','smooth','fine'].includes(q)||q===quality)return;
+  if(!qualityPresets.includes(q)||q===quality)return;
   quality=q;reduced=false;slow=stable=0;ema=.0167;resize()
  }
  function adapt(dt,moving,capture){
   // Keep the same render path when the mouse pauses between input packets.
   // The balanced preset alone switches to the still path after settling.
   if(cut||reset)hold=0;else if(moving)hold=.3;else hold=max(0,hold-dt);
-  const low=!capture&&(quality==='smooth'||(quality==='auto'&&hold>0));
+  const low=!capture&&(quality==='eco'||quality==='smooth'||(quality==='auto'&&hold>0));
   if(fast!==low){activate(low);slow=stable=0;ema=.0167;return}
   if(low&&reduced&&!moving&&hold<=0){reduced=false;slow=stable=0;ema=.0167;activate(true);return}
   if(!low||!moving||cut||reset)return;

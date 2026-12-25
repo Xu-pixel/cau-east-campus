@@ -1,5 +1,8 @@
-import {openWelcome,inWelcome,campusReady} from './arrival.mjs';
+import {openWelcome,inWelcome,dismissWelcome,campusReady} from './arrival.mjs';
 import {createRide} from './ride.mjs';
+import {createParking} from './parking.mjs';
+import {createGroundCover} from './groundCover.mjs';
+import {qualityPlan,loadGraphics,saveGraphics} from './qualityPlan.mjs';
 import {arrangeMap} from './mapLabels.mjs';
 import {campusHUD} from './campusHUD.mjs';
 import {withRideParking} from './rideCourse.mjs';
@@ -166,9 +169,11 @@ stations.push(...marketViews);
 const diningStart=stations.length;
 stations.push(...diningViews);
 import {fieldRoutes} from './fieldRoutes.mjs';
+import {streetViews} from './streetViews.mjs';
 const academicStart=stations.length;
 stations.push(...academicViews);
 const field=fieldRoutes(stations);
+const street=streetViews(stations);
 const atAcademic=i=>i>=academicStart&&i<academicStart+academicViews.length;
 const atDining=i=>i>=diningStart&&i<diningStart+diningViews.length;
 const atMarket=i=>i>=marketStart&&i<marketStart+marketViews.length;
@@ -184,7 +189,7 @@ const stroll=new Map([
  ...marketTargets.map((goal,i)=>[marketStart+i,goal]),
  ...diningTargets.map((goal,i)=>[diningStart+i,goal]),
  ...academicTargets.map((goal,i)=>[academicStart+i,goal]),
- ...field.targets,
+ ...field.targets,...street.targets,
  ...eastTargets.map((goal,i)=>[eastStart+i,goal]),
  ...westViews.map((_,i)=>[westStart+i,i===westViews.length-1||i===8?westTrail[0]:westTrail.at(-1)]),
  [70,[-54.95,411.1]],
@@ -234,7 +239,7 @@ async function start(webgl,starter){
  const [initialStation,year,minutes,weather,glPreset]=starts.get(startKey)??[2,1,600,0,0];
  let homeStation=initialStation,homeSky=[year,minutes,weather];
  const renderer=webgl?await import('./webgl/engine.mjs'):await import('./engine.mjs');
- const defaultQuality=webgl?'smooth':renderer.recommendedQuality();
+ const graphics=qualityPlan({webgl,touch,options:loadGraphics()});
  if(webgl){
   $('rendererName').textContent='WebGL 2';
   $('calendarToggle').title='光照预设（L）';
@@ -242,7 +247,6 @@ async function start(webgl,starter){
   $('openSky').hidden=true;
   $('quickViews').open=true;
  }
- $('quality').value=defaultQuality;
  function lightChange(state,id){
   view.dataset.light=state;
   view.dataset.slot=id;
@@ -250,11 +254,23 @@ async function start(webgl,starter){
   if(state==='failed')hint('当前使用基础光照，可在相机面板重试');
   if(state==='ready'){changed=true;engine.discontinuity()}
  }
- const engine=await renderer.init(view,defaultQuality,starter,lightChange,advance),{cam,data,T}=engine,nav=navigation(withRideParking(data));
+ const engine=await renderer.init(view,graphics.level.preset,starter,lightChange,advance),{cam,data,T}=engine,nav=navigation(withRideParking(data));
  let mesh=null;
  const loadMesh=()=>loadPaths().then(m=>{mesh=m}).catch(()=>{ /* Online geometry remains available. */ });
  const flight=flightController(data.bounds,engine.scene.children);
  const ride=createRide(engine,nav);
+ const cover=createGroundCover(engine,nav),parking=createParking(engine,nav);
+ // Reuse the same transform for the main view, captures and the guided film.
+ const area={x:0,y:0,z:0,season:1,minutes:813,weather:0,lamp:0,mode:0,quality:0,active:false};
+ function paintFrame(dt,onFoot,moving,save=false,elapsed=dt){
+  area.x=cam.position.x;area.y=cam.position.y;area.z=cam.position.z;
+  area.active=moving&&!save;
+  area.quality=mode===2?0:graphics.ground;
+  cover.update(area);
+  area.quality=graphics.level.density;
+  parking.update(area);
+  engine.render(dt,onFoot,moving,save,elapsed)
+ }
  let journey=null,originPlan=null,brakeFor=0;
  const startLight=Number(search.get('light')??([48,49].includes(+location.hash.slice(1))?'1':[11,51].includes(+location.hash.slice(1))?'0':'4'));
  let calendar=[1,813,0],keeping=false,busy=false;
@@ -322,7 +338,11 @@ async function start(webgl,starter){
   if(!$('mapBox').hidden)mapToggle(false)
  }
  $('camera').onclick=()=>cameraMenu();
- $('advanced').ontoggle=()=>{if($('advanced').open&&!$('cameraBox').hidden)$('advanced').scrollIntoView({block:'nearest'})};
+ $('advanced').ontoggle=()=>{
+  if($('advanced').open&&!$('cameraBox').hidden){
+   showRate();$('advanced').scrollIntoView({block:'start'})
+  }
+ };
  $('audio').onclick=async()=>{
   closePanels();focusView();
   const btn=$('audio');btn.disabled=true;
@@ -374,10 +394,30 @@ async function start(webgl,starter){
  const next=()=>new Promise(requestAnimationFrame);
  $('lock').onchange=()=>{optics.lock=engine.lens.lock=$('lock').checked;if(!optics.lock)engine.resetExposure();changed=true};
 
- $('quality').onchange=()=>{engine.setQuality($('quality').value);clearRate();changed=true};
+ function showGraphics(){
+  const {level,settings,ground}=graphics;
+  $('quality').value=settings.quality;$('groundDensity').value=settings.ground;
+  view.dataset.level=level.id;view.dataset.ground=String(ground);
+  const automatic=settings.quality==='auto';
+  const density=['草丛已关','稀疏草丛','自然草丛','茂密草丛'][ground];
+  $('qualitySummary').textContent=(automatic?'自动 · ':'')+level.label;
+  const description=automatic?'移动时按帧率调整画质':level.id==='smooth'?'降低分辨率和反射开销':
+   level.id==='high'?'更清晰的远景与反射':'适合拍照，显卡负担较高';
+  $('qualityState').textContent=description+' · '+density
+ }
+ function chooseGraphics(restore){
+  const previous=graphics.level;
+  graphics.select(restore?null:{quality:$('quality').value,ground:$('groundDensity').value},restore);
+  if(graphics.level!==previous)engine.setQuality(graphics.level.preset);
+  saveGraphics(graphics.settings);showGraphics();clearRate();engine.discontinuity();changed=true
+ }
+ showGraphics();
+ $('quality').onchange=$('groundDensity').onchange=()=>chooseGraphics(false);
  $('defaults').onclick=()=>{
-  $('quality').value=defaultQuality;engine.setQuality(defaultQuality);engine.resetExposure();clearRate();personalFov=handheld().optics.fov;
-  Object.assign(optics,handheld().optics,filmDefaults);controls.forEach(f=>f());$('lock').checked=false;changed=true
+  chooseGraphics(true);engine.resetExposure();personalFov=handheld().optics.fov;
+  Object.assign(optics,handheld().optics,filmDefaults);
+  if(reduceMotion)optics.sway=0;else if(touch)optics.sway=.52;
+  controls.forEach(f=>f());$('lock').checked=false;changed=true
  };
  // Browsers require a real gesture. The first movement key can both
  // start walking and capture the mouse. Esc keeps it free until a click or P.
@@ -499,6 +539,7 @@ async function start(webgl,starter){
   ['图书馆', [70,67,68,69,58,59,60,3,8,7,1,2,16,4,19,20,21,22,13,14,23,24,26,28,29,32,33]],
   ['体育馆', [5,87,86,91,92,48,49,11,50,51,46,66,30,27,88,89,90,10,31]],
   ['教学区等', [41,42,43,44,45,47,6,25,34,79,80,35,36,37,38,39,15]],
+  ...street.groups,
   ['一教与二教',[...firstViews.map((_,i)=>firstStart+i+1),...secondViews.map((_,i)=>secondStart+i+1)]],
   ['一教北花园',gardenViews.map((_,i)=>gardenStart+i+1)],
   ['食品学院、三教与工院',facultyViews.map((_,i)=>facultyStart+i+1)],
@@ -561,6 +602,8 @@ async function start(webgl,starter){
  }
  function lighting(m,custom){
   calendar=[...(custom||presets[m])];
+  area.mode=m;[area.season,area.minutes,area.weather]=calendar;
+  area.lamp=skyRig(...calendar).lamp;
   mode=m;ride.light(evening(m));document.body.classList.toggle('dusk',evening(m));
   modes.forEach((b,i)=>b.setAttribute('aria-pressed',String(m===i)));
   clearRate();engine.setMode(m,custom);sound.ambience(evening(m));changed=true;updateCalendar()
@@ -986,7 +1029,7 @@ async function start(webgl,starter){
   if(k==='KeyK'){e.preventDefault();if(!e.repeat){if(lockMouse())document.exitPointerLock();document.body.classList.remove('hide');jump(60)}return}
   if(k==='KeyB'){e.preventDefault();if(!e.repeat){if(lockMouse())document.exitPointerLock();document.body.classList.remove('hide');jump(57)}return}
   if(k==='KeyT'){e.preventDefault();if(!e.repeat)startStory();return}
-  if(target?.tagName==='SELECT')return;
+  if(target?.tagName==='SELECT'&&k!=='Escape'&&k!=='KeyC')return;
   if(k==='KeyI'||k==='KeyJ'||k==='KeyX'&&ride.active||k==='KeyV'){
    e.preventDefault();if(e.repeat)return;
    if(k==='KeyI')selectIdentity();
@@ -1058,7 +1101,7 @@ async function start(webgl,starter){
  });
  addEventListener('blur',()=>{resetKeys();if(lockMouse())document.exitPointerLock()});
  addEventListener('resize',()=>{if(busy)return;engine.resize();clearRate();changed=true;if(!$('mapBox').hidden){resizeMap();drawMap()}});
- document.addEventListener('visibilitychange',()=>{if(document.hidden)resetKeys()});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){resetKeys();pauseSampling()}});
  function update(dt){
   if(!walk||$('help').open||ride.active&&(!$('mapBox').hidden||!$('cameraBox').hidden||!$('calendar').hidden))return;
   if(hopSpeed||hop){
@@ -1483,17 +1526,26 @@ async function start(webgl,starter){
    level.textContent='估算高差　脚下 '+nav.footHeight(p).toFixed(2)+' m　前方 '+grade;
   }
  }
+ function pauseSampling(){
+  stamp=span=samples=0;graphics.reset()
+ }
  function clearRate(){
-  measured='';stamp=span=samples=0;showRate()
+  measured='';pauseSampling();showRate()
  }
  function sampleRate(now,moving){
-  if(!moving){stamp=0;return}
+  if(!moving||inWelcome()||journey.menu||!$('cameraBox').hidden||!$('mapBox').hidden||!$('calendar').hidden||
+     $('help').open||document.hidden||revealing||detailTask){pauseSampling();return}
+  if(stamp&&now-stamp>450)pauseSampling();
   if(stamp&&now>stamp){
    span+=now-stamp;samples++;
    if(span>=1000){
-    measured='最近移动约 '+Math.round(samples*1000/span)+' 帧/秒';
+    const fps=samples*1000/span;
+    measured='最近移动约 '+Math.round(fps)+' 帧/秒';
     span=samples=0;
-    if(!$('cameraBox').hidden)showRate()
+    if(graphics.sample(fps,now)){
+     engine.setQuality(graphics.level.preset);showGraphics();
+     stamp=0;return
+    }
    }
   }
   stamp=now
@@ -1548,7 +1600,8 @@ async function start(webgl,starter){
  }});
  function handleEntry(plan){
   focusView();
-  if(plan.resume)return;
+  if(plan.resume){changed=true;return}
+  ride.setGender(plan.gender);
   const name=plan.spawn||plan.from;
   const pin=pins.find(a=>a[0]===name);
   originPlan=pin?{...plan}:null;resetTitle();
@@ -1601,14 +1654,19 @@ async function start(webgl,starter){
   if(isPhoto(id-1))selectPhoto(id-photoStart-1);else jump(id-1);
   return true
  }
- // Explicit photo links keep their exact orbit framing.
- if(!fromAlbum())jump(homeStation,true);
+ // Opening a bookmark while the role picker is on screen is a same-page
+ // navigation. A valid camera link takes precedence over an older choice.
+ function readCameraLink(){
+  if(!fromAlbum())jump(homeStation,true);
+  else if(dismissWelcome())focusView()
+ }
+ readCameraLink();
  lookHint();
  if(search.has('light'))lighting(Number.isInteger(startLight)&&startLight>=0&&startLight<modes.length?startLight:0);
  else if(!isPhoto(place)&&location.hash!=='#bridge'&&location.hash!=='#lamps'&&location.hash!=='#pavers'){
   if(webgl)lighting(glPreset);else lighting(-1,homeSky)
  }
- addEventListener('hashchange',()=>{if(!fromAlbum())jump(homeStation,true)});
+ addEventListener('hashchange',readCameraLink);
  let lastAir=0,adaptUntil=0,film=null,shot=-1,warmTurns=null,revealing=true;
  function drawStory(seconds,dt,still=0){
   const {pose:[x,y,z,X,Y,Z,angle],light,ev,k}=frameAt(seconds,nav),cut=shot!==k||still>0;
@@ -1620,7 +1678,7 @@ async function start(webgl,starter){
   cam.clearViewOffset();cam.near=.085;
   cam.fov=clamp(angle+Math.max(0,1.63-innerWidth/innerHeight)*28,30,104);
   cam.position.set(x,y,z);cam.lookAt(X,Y,Z);
-  for(let n=0;n<Math.max(1,still);n++)engine.render(dt,true,!cut,false)
+  for(let n=0;n<Math.max(1,still);n++)paintFrame(dt,true,!cut,false)
  }
  function startStory(){
   if(ride.active)goFoot();
@@ -1655,20 +1713,24 @@ async function start(webgl,starter){
    }
    endStory()
   }
-  if(!inWelcome()&&!journey.menu&&!$('help').open){
+  const covered=inWelcome();
+  if(!covered&&!journey.menu&&!$('help').open){
    const count=Math.ceil(dt*90);
    for(let i=0;i<count;i++)update(dt/count);
    journey.update(now)
   }
   if(walk&&(p[0]-titleX)**2+(p[1]-titleZ)**2>=36)locationTitle(...p);
   if(changed){settled=0;adaptUntil=now+2020}
-  const animate=!webgl&&engine.inBreeze()&&now-lastAir>=1000/30-1;
+  // The illustrated welcome and quick map cover the entire canvas. Finish
+  // pending uploads and shader switches, then leave the hidden scene at rest.
+  const animate=!covered&&!webgl&&engine.inBreeze()&&now-lastAir>=1000/30-1;
   const accumulating=webgl?settled<32:engine.needsSamples;
   if(engine.consumeUpgrade?.())changed=true;
   const active=changed||capture;
-  if(active||(!revealing&&!engine.refining&&(animate||accumulating||(!optics.lock&&now<adaptUntil)))){
+  if(active||(!covered&&!revealing&&!engine.refining&&(animate||accumulating||(!optics.lock&&now<adaptUntil)))){
    const elapsed=lastAir?Math.max(0,now-lastAir)*.001:dt;lastAir=now;
-   position();engine.render(dt,walk,changed,capture,elapsed);sampleRate(now,changed&&!capture);settled++;changed=false;
+   sampleRate(now,walk&&changed&&!capture);
+   position();paintFrame(dt,walk,changed,capture,elapsed);settled++;changed=false;
    if(capture)saveFrame();
   }
   if(warmTurns&&!engine.uploading&&!warmTurns(now,active,!!detailTask))warmTurns=null;
@@ -1688,11 +1750,11 @@ async function start(webgl,starter){
  }
  // Draw the first still behind the loader. A light update or input during
  // the GPU wait invalidates it. Otherwise leave the fade to the compositor.
- position();engine.render(.033,walk,true);changed=false;
+ position();paintFrame(.033,walk,true);changed=false;
  advance(95);
  await engine.ready?.();
  if(!webgl){
-  position();engine.render(.016,walk,changed);changed=false;
+  position();paintFrame(.016,walk,changed);changed=false;
   await engine.ready();
  }
  prev=performance.now();requestAnimationFrame(loop);

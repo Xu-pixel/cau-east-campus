@@ -30,7 +30,7 @@ function shadow(kind){
  return shade
 }
 
-function bicycle(T,root,paint){
+function bicycle(T,root,paint,initial){
  const shape=cycle(),rack=new T.Group(),fork=new T.Group();
  root.add(rack);rack.add(fork);
  join(T,rack,shape.body,paint.body);
@@ -43,16 +43,16 @@ function bicycle(T,root,paint){
  rear.position.set(0,.309,.558);
  const pedals=shape.drives.map(s=>join(T,rack,s,paint.body,crank));
  const steerPoint=p=>new T.Vector3(...p).sub(origin).applyQuaternion(fork.quaternion).add(origin).toArray();
- const student=rider(T,rack,paint.body);
+ const student=rider(T,rack,paint.body,initial);
  let last=null;
- return (s,pov)=>{
+ return (s,pov,gender)=>{
   rack.rotation.z=s.roll;
   fork.quaternion.setFromAxisAngle(caster,-s.steer);
   if(s!==last)front.rotation.x=rear.rotation.x=0;
   front.rotation.x+=(s.spin-rear.rotation.x)/cos(s.steer);
   rear.rotation.x=s.spin;last=s;
   for(const crank of pedals)crank.rotation.x=s.pedal;
-  student(s,steerPoint,pov)
+  student(s,steerPoint,pov,gender)
  }
 }
 function automobile(T,root,paint){
@@ -131,12 +131,20 @@ export function createRide(engine,nav){
  addParking(T,nav,container,paint);
  scene.add(showInMainCamera(container));cam.layers.enable(layer);
  let state=null,model=null,pov=false,catchingUp=false,interval=1/60;
+ let gender='male';
+ function setGender(next){
+  if((next==='female'||next==='male')&&gender!==next){
+   gender=next;
+   if(state?.kind==='bike')model.pose(state,pov,gender)
+  }
+  return gender
+ }
  let offset=0,tilt=0,delay=0,heading=0,arm=0,ground=0,gazeY=0;
  function actor(kind){
   if(models.has(kind))return models.get(kind);
   const group=new T.Group();
   group.name=kind==='bike'?'中国农业大学 · 建校 120 周年单车':'校园小汽车';
-  const pose=(kind==='bike'?bicycle:automobile)(T,group,paint);
+  const pose=kind==='bike'?bicycle(T,group,paint,gender):automobile(T,group,paint);
   const shade=join(T,group,shadow(kind),paint.shadow);
   shade.position.y=.013;
   container.add(showInMainCamera(group));
@@ -148,7 +156,7 @@ export function createRide(engine,nav){
   const {grade,y}=roadPlane(nav,x,z,yaw,kind);
   model.group.position.set(x,y+.005,z);
   model.group.rotation.set(grade,-yaw,0,'YXZ');
-  model.pose(state,pov);
+  model.pose(state,pov,gender);
   ground=y
  }
  function stop(){
@@ -237,6 +245,7 @@ export function createRide(engine,nav){
   get active(){return !!state},get kind(){return state?.kind??null},get pov(){return pov},
   get speed(){return state?abs(state.velocity)*3.6:0},get yaw(){return state?.yaw??heading},
   get blocked(){return !!state?.blocked},get stations(){return rideStations},
-  find:network.find,mount,exit,stop,update,look,camera,fov,light,setPOV
+  get gender(){return gender},
+  find:network.find,mount,exit,stop,update,look,camera,fov,light,setPOV,setGender
  }
 }

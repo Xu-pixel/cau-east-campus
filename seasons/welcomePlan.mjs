@@ -1,13 +1,32 @@
 import {campus,roleNames,spawnNames} from './campus.mjs';
-export const choose=(role,spawn,dorm,meal)=>{
+const dormExists=name=>campus.dorms.some(([id])=>id===name);
+const suggestedDorm=gender=>campus.dorms.find(([,label])=>
+ label===(gender==='female'?'女生公寓':'男生公寓'))?.[0]??campus.dorms[0][0];
+export const choose=(role,spawn,dorm,meal,gender='male')=>{
  if(!Object.hasOwn(roleNames,role))return null;
  const slots=spawnNames(role);
  return {
-  role,spawn:slots.includes(spawn)?spawn:slots[0],
-  dorm:campus.dorms.some(d=>d[0]===dorm)?dorm:campus.dorms[0][0],
+  role,gender:gender==='female'?'female':'male',spawn:slots.includes(spawn)?spawn:slots[0],
+  dorm:dormExists(dorm)?dorm:suggestedDorm(gender),
   meal:campus.meals.includes(meal)?meal:null
  }
 };
+// A page-local avatar preference. Only an explicit dorm choice overrides suggestions.
+export function characterPreferences(){
+ let gender='male',dorm;
+ return {
+  get gender(){return gender},
+  choose(role){return choose(role,undefined,dorm,null,gender)},
+  setGender(plan,value){
+   if(value!=='male'&&value!=='female')return;
+   plan.gender=gender=value;
+   if(plan.role==='fresh'&&!dorm)plan.dorm=suggestedDorm(gender)
+  },
+  setDorm(plan,name){
+   if(plan.role==='fresh'&&dormExists(name))plan.dorm=dorm=name
+  }
+ }
+}
 export function welcomeRoute(plan){
  if(plan?.role!=='fresh')return [];
  return [

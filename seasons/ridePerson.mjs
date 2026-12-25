@@ -4,45 +4,51 @@ import {shell,coat,sub,add,scale,unit} from './rideMesh.mjs';
 import {hand,pedal,tread} from './rideBike.mjs';
 import {art} from './ridePaint.mjs';
 const {sin,cos,hypot,sqrt,max,min}=Math;
-const navy=coat(0x28344a,.043),cloth=coat(0xe6dcc7,.062),seam=0x151c29,jeans=coat(0x38475d,.042);
-const stripe=0xf5f1de,warm=0xe7ae86,hair=0x2e2427,detail=0x8190a6,cyan=coat(0x21514e,.092),leather=coat(0xb6794c,.14);
+const seam=0x151c29,jeans=coat(0x38475d,.042),stripe=0xf5f1de,warm=0xe7ae86;
+const hair=0x2e2427,detail=0x8190a6,leather=coat(0xb6794c,.14);
+const kits={
+ male:{jacket:coat(0x28344a,.043),sleeves:coat(0xe6dcc7,.062),trim:coat(0x21514e,.092),
+  pack:coat(0x21514e,.092),strap:0x1b363e,pocket:0x295e57,base:0x183b40,helmet:0xf6ead6,ridge:0x18685c},
+ female:{jacket:coat(0x853340,.043),sleeves:coat(0xc65347,.062),trim:coat(0x6f2533,.092),
+  pack:coat(0xc28344,.084),strap:0x553833,pocket:0xe2ac6c,base:0x794429,helmet:0xfbead8,ridge:0xaa4142,ponytail:true}
+};
 const sides=[-1,1];
-function lap(){
+function lap({jacket}){
  const m=shell();
  m.ell(jeans,0,.963,.272,.169,.102,.143,16,9);
- m.rod(navy,[0,.977,.271],[0,1.029,.25],.143,.14,16);
+ m.rod(jacket,[0,.977,.271],[0,1.029,.25],.143,.14,16);
  m.rod(stripe,[0,.99,.265],[0,.996,.263],.144,.143,16);
  return m
 }
-function torso(){
+function torso({jacket,sleeves,trim,pack,strap,pocket,base}){
  const m=shell(),{rod,ell,curve,box,patch}=m;
  // Lean from pelvis to shoulders. Backpack is nestled into the curve.
- rod(navy,[0,.991,.264],[0,1.326,.143],.128,.157,18);
- ell(navy,0,1.323,.141,.184,.115,.146,16,9);
+ rod(jacket,[0,.991,.264],[0,1.326,.143],.128,.157,18);
+ ell(jacket,0,1.323,.141,.184,.115,.146,16,9);
  rod(warm,[0,1.373,.129],[0,1.495,.081],.062,.059,12);
- rod(cloth,[0,1.38,.132],[0,1.403,.121],.089,.085,14);
- rod(cyan,[0,1.401,.121],[0,1.427,.109],.091,.087,14);
+ rod(sleeves,[0,1.38,.132],[0,1.403,.121],.089,.085,14);
+ rod(trim,[0,1.401,.121],[0,1.427,.109],.091,.087,14);
  rod(stripe,[0,1.41,.118],[0,1.417,.115],.092,.092,14);
  curve(seam,[0,.998,.135],[0,1.077,.13],[0,1.30,-.022],[0,1.387,.034],.005,12,5);
- ell(cyan,0,1.202,.347,.159,.21,.098,16,11);
- rod(0x183b40,[0,1.008,.415],[0,1.029,.409],.128,.131,14);
- rod(cyan,[0,1.029,.41],[0,1.283,.324],.135,.146,16);
- ell(cyan,0,1.29,.326,.146,.094,.124,14,8);
- ell(0x295e57,0,1.106,.482,.131,.081,.045,16,7);
+ ell(pack,0,1.202,.347,.159,.21,.098,16,11);
+ rod(base,[0,1.008,.415],[0,1.029,.409],.128,.131,14);
+ rod(pack,[0,1.029,.41],[0,1.283,.324],.135,.146,16);
+ ell(pack,0,1.29,.326,.146,.094,.124,14,8);
+ ell(pocket,0,1.106,.482,.131,.081,.045,16,7);
  curve(seam,[-.124,1.126,.487],[-.06,1.149,.529],[.062,1.149,.529],[.124,1.126,.487],.0036,12,5);
  box(leather,.073,1.121,.514,.012,.038,.008);
  patch(0xffffff,[0,1.258,.488],[.113,0,0],[0,.041,-.014],art.bag);
  for(const s of sides){
-  ell(cloth,s*.165,1.326,.147,.08,.092,.092,10,7);
-  curve(0x1b363e,[s*.112,1.32,.347],[s*.173,1.468,.202],[s*.162,1.433,.064],[s*.106,1.316,.012],.021,13);
-  curve(0x1b363e,[s*.106,1.316,.012],[s*.101,1.225,.016],[s*.17,1.117,.237],[s*.119,1.077,.398],.017,11);
+  ell(sleeves,s*.165,1.326,.147,.08,.092,.092,10,7);
+  curve(strap,[s*.112,1.32,.347],[s*.173,1.468,.202],[s*.162,1.433,.064],[s*.106,1.316,.012],.021,13);
+  curve(strap,[s*.106,1.316,.012],[s*.101,1.225,.016],[s*.17,1.117,.237],[s*.119,1.077,.398],.017,11);
   rod(leather,[s*.13,1.19,.327],[s*.128,1.255,.31],.018,.018,7);
   box(detail,s*.065,1.084,.526,.031,.006,.005)
  }
  curve(seam,[-.047,1.36,.323],[-.043,1.447,.331],[.043,1.447,.331],[.047,1.36,.323],.008);
  return m
 }
-function head(){
+function head({trim,helmet,ridge,ponytail}){
  const m=shell(),{ell,rod,curve}=m;
  const x=0,y=1.527,z=.061;
  ell(warm,x,y,z,.093,.125,.102,18,11);
@@ -50,6 +56,19 @@ function head(){
  // Independent hair, eyebrows and ear guards under an ivory vented helmet.
  ell(hair,x,1.552,.102,.107,.119,.103,14,9);
  ell(hair,x,1.602,.064,.111,.084,.111,14,9);
+ if(ponytail){
+  // The tie sits below the helmet rim. Keep the end above the bag handle as the head turns.
+  const root=[0,1.521,.184],tie=[0,1.535,.217],bend=[.008,1.524,.266];
+  const lock=[.025,1.48,.314],tip=[.072,1.443,.377];
+  rod(hair,root,tie,.039,.025,10,false);
+  rod(0xe8ad50,[0,1.532,.211],[.002,1.534,.228],.028,.028,10);
+  rod(hair,tie,bend,.023,.041,10,false);
+  ell(hair,...bend,.042,.043,.045,10,7);
+  rod(hair,bend,lock,.041,.031,10,false);
+  ell(hair,...lock,.032,.033,.033,10,6);
+  rod(hair,lock,tip,.031,.008,9);
+  ell(hair,...tip,.008,.008,.008,7,5)
+ }
  ell(warm,0,1.502,-.042,.014,.019,.014,9,6);
  curve(0x814847,[-.022,1.465,-.046],[-.012,1.46,-.049],[.012,1.46,-.049],[.022,1.465,-.046],.0023,6);
  for(const s of sides){
@@ -57,14 +76,15 @@ function head(){
   ell(0x312532,s*.037,1.525,-.033,.0055,.0075,.0045);
   rod(hair,[s*.021,1.545,-.038],[s*.053,1.547,-.023],.003,.004,6);
   ell(hair,s*.084,1.563,.043,.017,.061,.04);
+  if(ponytail)rod(hair,[s*.087,1.544,.025],[s*.082,1.47,.003],.015,.003,7);
   rod(seam,[s*.093,1.575,.037],[s*.072,1.435,.043],.006,.006,6);
   rod(seam,[s*.092,1.543,.121],[s*.072,1.435,.043],.004,.006,6)
  }
  rod(seam,[-.072,1.435,.043],[.072,1.435,.043],.006,.006,6);
  ell(seam,0,1.592,.059,.120,.071,.15,18,8);
- ell(0xf6ead6,0,1.618,.061,.125,.09,.16,20,10);
- ell(cyan,0,1.591,-.064,.119,.017,.07,15,5);
- ell(0x18685c,0,1.692,.058,.02,.012,.079,12,7);
+ ell(helmet,0,1.618,.061,.125,.09,.16,20,10);
+ ell(trim,0,1.591,-.064,.119,.017,.07,15,5);
+ ell(ridge,0,1.701,.058,.02,.014,.068,12,7);
  for(const s of sides){
   ell(0x41454a,s*.056,1.68,.07,.011,.009,.068,10,6);
   ell(seam,s*.095,1.65,.065,.008,.009,.061,10,5);
@@ -73,15 +93,15 @@ function head(){
  ell(0xbd543d,0,1.588,.212,.026,.008,.007);
  return m
 }
-function sleeve(upper){
+function sleeve(upper,{sleeves,jacket,trim}){
  const m=shell(),{rod,ell}=m;
  const y=upper?.293:.257;
- rod(cloth,[0,0,0],[0,y,0],upper?.071:.053,upper?.053:.037,11);
- ell(cloth,0,.012,0,upper?.069:.053,.058,upper?.069:.053,11,6);
- if(upper)ell(cloth,0,y,0,.054,.046,.054,11,6);
- if(upper)for(const h of [.108,.131])rod(cyan,[0,h,0],[0,h+.01,0],.066,.065,12);
+ rod(sleeves,[0,0,0],[0,y,0],upper?.071:.053,upper?.053:.037,11);
+ ell(sleeves,0,.012,0,upper?.069:.053,.058,upper?.069:.053,11,6);
+ if(upper)ell(sleeves,0,y,0,.054,.046,.054,11,6);
+ if(upper)for(const h of [.108,.131])rod(trim,[0,h,0],[0,h+.01,0],.066,.065,12);
  else{
-  rod(navy,[0,y-.034,0],[0,y+.001,0],.043,.037,11);
+  rod(jacket,[0,y-.034,0],[0,y+.001,0],.043,.037,11);
   rod(stripe,[0,y-.014,0],[0,y-.007,0],.041,.04,11);
   rod(warm,[0,y,0],[0,y+.014,0],.032,.03,11)
  }
@@ -99,14 +119,14 @@ function leg(upper){
  }
  return m
 }
-function shoe(){
+function shoe({trim}){
  const m=shell(),{rod,ell}=m;
  tread(m,[0,-.083,-.039]);
  ell(0xb7b6b1,0,-.059,-.026,.054,.02,.13,14,6);
  ell(0xf8f4e8,0,-.035,-.024,.056,.035,.131,14,6);
  ell(0xfdf9ee,0,-.012,.012,.054,.052,.082,14,6);
- for(let i=0;i<3;i++)rod(cyan,[-.032,.014-i*.004,-.025-i*.014],[.032,.014-i*.004,-.033-i*.014],.003,.003,5);
- rod(cyan,[-.034,-.016,.084],[.034,-.016,.084],.009,.009,7);
+ for(let i=0;i<3;i++)rod(trim,[-.032,.014-i*.004,-.025-i*.014],[.032,.014-i*.004,-.033-i*.014],.003,.003,5);
+ rod(trim,[-.034,-.016,.084],[.034,-.016,.084],.009,.009,7);
  return m
 }
 function grip(){
@@ -133,16 +153,26 @@ function hinge(a,b,pole,r1,r2){
  const out=unit(sub(pole,scale(v,proj)));
  return add(add(a,scale(v,h)),scale(out,sqrt(max(0,r1*r1-h*h))))
 }
-export function rider(T,parent,material){
- const top=new T.Group();
+export function rider(T,parent,material,initial='male'){
+ const top=new T.Group(),wardrobe=new Map();
  parent.add(top);
- function part(shell){
-  const mesh=new T.Mesh(shell.finish(T),material);top.add(mesh);return mesh
+ // Only bake an outfit on first use. The same 15 meshes, joints and material survive every switch.
+ function outfit(id){
+  if(wardrobe.has(id))return wardrobe.get(id);
+  const kit=kits[id];
+  const shapes=[torso(kit),lap(kit),head(kit),shoe(kit),sleeve(true,kit),sleeve(false,kit)].map(s=>s.finish(T));
+  wardrobe.set(id,shapes);return shapes
  }
- const body=part(torso()),hipwear=part(lap()),helmet=part(head());
- const makePair=fn=>{const left=part(fn()),right=left.clone();top.add(right);return [left,right]};
- const thighs=makePair(()=>leg(true)),shins=makePair(()=>leg(false)),feet=makePair(shoe);
- const arms=makePair(()=>sleeve(true)),elbows=makePair(()=>sleeve(false)),hands=makePair(grip);
+ function part(geometry){
+  const mesh=new T.Mesh(geometry,material);top.add(mesh);return mesh
+ }
+ const pair=g=>[part(g),part(g)];
+ let gender=initial;
+ const shapes=outfit(gender);
+ const body=part(shapes[0]),hipwear=part(shapes[1]),helmet=part(shapes[2]);
+ const thighs=pair(leg(true).finish(T)),shins=pair(leg(false).finish(T)),feet=pair(shapes[3]);
+ const arms=pair(shapes[4]),elbows=pair(shapes[5]),hands=pair(grip().finish(T));
+ const pieces=[[body],[hipwear],[helmet],feet,arms,elbows];
  hands[0].scale.x=-1;
  const up=new T.Vector3(0,1,0),vec=new T.Vector3();
  function span(part,p,q,length){
@@ -150,7 +180,12 @@ export function rider(T,parent,material){
   part.scale.y=vec.length()/length;
   part.quaternion.setFromUnitVectors(up,vec.normalize())
  }
- return function pose(state,steerPoint,pov){
+ return function pose(state,steerPoint,pov,next=gender){
+  if(next!==gender){
+   const shapes=outfit(next);
+   for(const [i,meshes] of pieces.entries())for(const mesh of meshes)mesh.geometry=shapes[i];
+   gender=next
+  }
   body.visible=helmet.visible=!pov;
   const shift=sin(2*state.pedal)*.006,sway=sin(state.pedal)*.007;
   helmet.rotation.y=-state.steer*.28;

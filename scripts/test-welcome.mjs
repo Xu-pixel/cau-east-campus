@@ -8,6 +8,7 @@ import {mkdirSync,readFileSync,writeFileSync,unlinkSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {campus} from '../seasons/campus.mjs';
+import {streets,groves} from '../seasons/streetViews.mjs';
 
 const out=resolve('artifacts/checks/welcome');
 mkdirSync(out,{recursive:true});
@@ -16,7 +17,7 @@ const source=readFileSync('seasons/app.mjs','utf8').replace('/* DEV */',`
  let testClock=performance.now();
  window.state=()=>({position:[...p],dest:journey.target,done:journey.journal?.done,path:path.length,paused,
     menu:journey.menu,role:journey.plan?.role,walk,air:flight.height,ride:ride.kind,pov:ride.pov,
-    speed:ride.speed,mesh:mesh?.count,title:document.title});
+    speed:ride.speed,mesh:mesh?.count,title:document.title,gender:ride.gender});
  window.runLeg=()=>{
   const previous=journey.journal?.step;
   let distance=0,climb=0;
@@ -60,12 +61,22 @@ try{
  const set=async(gate,dorm,meal)=>{
   if(!await page.isVisible('[data-role="fresh"]'))await press('i');
   await click('[data-role="fresh"]');
+  await click('[data-gender="female"]');
   await click('[data-spawn="'+gate+'"]');
   await page.selectOption('#aDorm',dorm);await page.selectOption('#aMeal',meal);
   await click('#aStart');
   await wait(()=>window.state?.().mesh&&window.state().role==='fresh'&&!document.querySelector('#journey').hidden);
   assert.equal((await snap()).dest,campus.checkIn)
  };
+ await click('[data-role="fresh"]');
+ assert.equal(await page.inputValue('#aDorm'),'三号公寓');
+ await click('[data-gender="female"]');
+ assert.equal(await page.inputValue('#aDorm'),'一号公寓');
+ await page.selectOption('#aDorm','二号公寓');
+ await press('i'); // Keyboard shortcuts must stay inside the welcome overlay.
+ await click('[data-gender="male"]');
+ assert.equal(await page.inputValue('#aDorm'),'二号公寓');
+ await click('[data-back="roles"]');
  const audit=[];
  for(let i=0;i<campus.gates.length;i++){
   const gate=campus.gates[i],dorm=campus.dorms[i%campus.dorms.length][0];
@@ -93,8 +104,8 @@ try{
  }
  await set('东南门','一号公寓','');
  await press('j');await page.selectOption('#jStation','arena');await click('#jMount');
- assert.equal((await snap()).ride,'bike');
- await press('v');assert((await snap()).pov);
+ assert.equal((await snap()).ride,'bike');assert.equal((await snap()).gender,'female');
+ await press('v');assert((await snap()).pov);assert.equal((await snap()).gender,'female');
  await click('#jLead');assert.equal((await snap()).ride,null);
  assert.deepEqual((await leg()).done,[campus.checkIn]);
  await press('r');await leg();
@@ -104,6 +115,20 @@ try{
  await click('#aGoMap');
  const map=await snap();assert(map.path>0&&map.done===undefined);
  assert.equal((await leg()).path,0);assert((await snap()).position[0]>170);
+ // These ten links must leave every older camera ID intact. Walk to the
+ // other end and back, including the busiest rows of parked vehicles.
+ for(const [j,[name,[x,,z],end]] of [...streets,...groves].entries()){
+  const id=281+j;
+  await page.evaluate(n=>{location.hash=String(n)},id);
+  await page.waitForFunction(label=>document.title.includes(label),name,{timeout:10000});
+  for(const [u,v] of [end,[x,z]]){
+   await press('r');
+   const result=await leg();
+   assert(result.distance>10&&result.path===0,name+' path '+JSON.stringify(result));
+   assert(Math.hypot(result.position[0]-u,result.position[1]-v)<.13,name+' endpoint')
+  }
+ }
+ console.log('Street and grove views 281–290 plus 20 local walks OK.');
  assert.deepEqual(errors,[]);
  writeFileSync(resolve(out,'walks.json'),JSON.stringify(audit,null,2));
  console.log(audit.length,'complete legs. Resume, restart, vehicle handoff, arbitrary meal, quick map and ICB OK.')

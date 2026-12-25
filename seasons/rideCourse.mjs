@@ -1,5 +1,6 @@
 // Coordinates in site metres. Positive heading turns from north towards east.
 // Only the parking footprints join the walking grid, never a moving vehicle.
+import {parkingSpaces,parkingBounds} from './parkingPlan.mjs';
 const {PI,sin,cos,abs,max,min,hypot,atan2,floor}=Math;
 const right=PI/2;
 function row(x,z,yaw,count,spacing=.8){
@@ -38,12 +39,8 @@ export const rideStations=[
   car(230.25,257.44,right)
  ])
 ];
-export const parking=rideStations.flatMap(r=>r.parked);
-const occupied=parking.map(({kind,x,z,yaw})=>{
- const car=kind==='car',a=car?1.018:.302,b=car?2.16:.891;
- const w=abs(cos(yaw))*a+abs(sin(yaw))*b,d=abs(sin(yaw))*a+abs(cos(yaw))*b;
- return [x-w,z-d,x+w,z+d]
-});
+export const parking=[...rideStations.flatMap(r=>r.parked),...parkingSpaces];
+const occupied=parking.map(parkingBounds);
 const tagged=new WeakSet();
 export function withRideParking(data){
  if(tagged.has(data))return data;

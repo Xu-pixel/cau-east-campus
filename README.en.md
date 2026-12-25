@@ -9,6 +9,8 @@ Choose a role on the home screen, or select **直接漫游** to start at the lib
 - **Alumni (我是校友)** — Start at a familiar landmark such as the old gate, Alumni House or the centennial bell.
 - **Map only (只看地图)** — Plan a walk while the 3D scene loads. Search by name, pinyin or abbreviation, choose two places and check walking distance and time. Swap endpoints, drag to pan or pinch to zoom.
 
+After choosing a role, select a **male (男生)** or **female (女生)** character. New students get a suggested residence. A manual selection takes precedence when you switch characters. The rider’s hair, jacket and backpack change in the 3D view. See [character options](docs/characters.md).
+
 See the [first-day and transport guide](docs/first-day.md) and [campus entrances and landmarks](docs/campus-index.md).
 
 If WebGPU cannot initialize, the site switches to WebGL 2 and keeps the scene and viewpoint. A manual switch also appears after 12 seconds on the loading screen.
@@ -29,6 +31,12 @@ If WebGPU cannot initialize, the site switches to WebGL 2 and keeps the scene an
 
 On mobile, use the lower-left joystick to move, swipe to look around and pinch to zoom. Tap 出行 to choose a vehicle. Steer on the left, look around on the right and hold 刹车 to slow down.
 
+## Winter walks and graphics
+
+Open `/?light=3#281` for a winter view outside the College of Economics and Management. Press **C** and choose 路旁与车架 (streets) or 林下与草坪 (groves). Press **R** to walk to the other end and again to return. Try `#283` for a parking row or `#289` for the winter grass and leaf litter south of the gym. [Parked vehicles](docs/parking.md) are scenery. Press **J** to choose a ride.
+
+**C → 镜头与画质** offers Auto, Smooth, High and Film. Auto adjusts to sustained frame rates in motion. It starts on Smooth for touch devices and WebGL 2, and High for desktop WebGPU. To keep distant objects sharp, reduce or disable [grass density](docs/ground-cover.md) independently. The browser saves these graphics settings per origin. Select 恢复默认 to clear them. See [graphics and performance](docs/graphics.md).
+
 ## Quick start
 
 Install Bun 1.5.0 or later, run `bun run dev` from the repository root and open the URL printed in the terminal.
@@ -42,7 +50,8 @@ Walking routes combine road geometry with manually adjusted steps and obstacles.
 | `bun run campus:bake` | Rebuild the navigation mesh and map overview after changing roads, buildings or obstacles, then sync campus data. |
 | `bun run campus:sync` | Update entry routes and the landmark index from `seasons/campus-manifest.json`. |
 | `bun run campus:check` | Check the manifest, routes, index and navigation data for drift. |
-| `bun run test:welcome` | Exercise role selection, first-day walking tasks and transport controls in a browser. |
+| `bun run test:welcome` | Exercise characters, first-day tasks, transport and the new round-trip walks in a browser. |
+| `bun run test:graphics` | After building, check graphics levels, grass, persistence, touch layout and sustained low frame rates. |
 
 ## Assets
 

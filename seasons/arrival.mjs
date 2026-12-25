@@ -1,12 +1,13 @@
 import {paintCampus} from './campusArt.mjs';
 import {shield,wordmark} from './cauMarks.mjs';
 import {campus,roleNames,localName,dormLabel,spawnNames} from './campus.mjs';
-import {choose} from './welcomePlan.mjs';
+import {characterPreferences} from './welcomePlan.mjs';
 import {icon} from './journeyIcons.mjs';
 
 let root,background,section,showQuickMap,ready,api,pending,choice,shown=false,returning=false,cleanup,stage;
 // The free map has its own itinerary. Previewing a role must never overwrite it.
 const freeRoute={};
+const character=characterPreferences();
 let launch3D;
 const $=id=>document.getElementById(id);
 const mark=`<div class="a-brand"><svg viewBox="0 0 8000 10000" aria-hidden="true"><path d="${shield}"/></svg><svg viewBox="0 0 10000 2307" role="img" aria-label="中国农业大学"><path d="${wordmark}"/></svg></div>`;
@@ -31,7 +32,7 @@ function chooseRole(){
  <div class="a-roles">${Object.entries(roleNames).map(([k,title])=>`<button data-role="${k}"><span class="a-role-icon">${icon(k)}</span><span><b>${title}</b><small>${captions[k]}</small></span>${icon('next')}</button>`).join('')}</div>
  <div class="a-links"><button id="quickCampus">${icon('map')}只看地图</button><i></i>
  <button id="freeCampus">${icon(returning?'back':'enter')}${returning?'返回漫游':'直接漫游'}</button></div>`);
- for(const b of section.querySelectorAll('[data-role]'))b.onclick=()=>{choice=choose(b.dataset.role);setup()};
+ for(const b of section.querySelectorAll('[data-role]'))b.onclick=()=>{choice=character.choose(b.dataset.role);setup()};
  $('quickCampus').onclick=()=>openAtlas();
  $('freeCampus').onclick=()=>accept(returning?{resume:true}:{classic:true})
 }
@@ -53,13 +54,28 @@ function scene(name,body,returnFocus){
 function options(names,selected,caption=n=>n){
  return names.map(n=>`<option ${n===selected?'selected':''} value="${n}">${caption(n)}</option>`).join('')
 }
+function avatar(gender){
+ const female=gender==='female',color=female?'#974447':'#253951';
+ const hair=female?'M6 17C2 3 14 2 16 3Q28 2 26 16L28 25H4ZM24 12Q35 12 29 24L25 20Z':'M6 17Q1 5 12 4L11 2Q29 2 26 17Z';
+ const fringe=female?'M7 15Q6 2 17 5Q27 5 25 15Q19 12 17 8Q13 14 7 15':'M6 14Q6 4 15 5Q26 3 26 14L18 10L19 13L13 11Z';
+ return `<button type="button" data-gender="${gender}" aria-pressed="${choice.gender===gender}">
+ <svg viewBox="0 0 32 32" aria-hidden="true" stroke="none">
+  <circle cx="16" cy="16" r="16" fill="${female?'#f4dacc':'#cfe4df'}"/>
+  <path fill="#352a29" d="${hair}"/><path fill="${color}" d="M3 32Q3 22 16 22Q29 22 29 32"/>
+  <path fill="#f9efdc" d="M11 23L16 29L21 23"/><rect x="13" y="20" width="6" height="5" rx="2" fill="#dfa37f"/>
+  <ellipse cx="16" cy="15" rx="8.5" ry="8.8" fill="#f7c89f"/><path fill="#352a29" d="${fringe}"/>
+  <path d="M13 15v1m6-1v1" stroke="#332826" stroke-linecap="round"/>
+  <path d="M14 19q2 1.7 4 0" stroke="#934b42" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+ </svg>${female?'女生':'男生'}</button>`
+}
 function setup(){
  const {role,spawn,dorm,meal}=choice,isFresh=role==='fresh',isAlum=role==='alum';
  const gates=campus.gates;
  const extra=isFresh?[]:spawnNames(role).filter(n=>!gates.includes(n));
  const tile=n=>`<button data-spawn="${n}" aria-pressed="${n===spawn}">${dormLabel(n)}</button>`;
- scene('setup',`${top(roleNames[role],'roles')}
+ scene('setup',`<div class="a-setup-header">${top(roleNames[role],'roles')}
  <h1>${isFresh?'从哪个门进校？':isAlum?'想先去哪儿？':'选择出生点'}</h1>
+ <div class="a-avatars" role="group" aria-label="选择漫游角色">${avatar('male')}${avatar('female')}</div></div>
  <div class="a-pick" role="group" aria-label="选择出发位置">
  ${isAlum?`<div class="a-row-title">记忆里的校园</div><div class="a-tile a-favs">${campus.alumni.map(tile).join('')}</div>`:''}
  ${isFresh?'':'<div class="a-row-title">校门</div>'}
@@ -77,8 +93,21 @@ function setup(){
   choice.spawn=b.dataset.spawn;
   for(const t of section.querySelectorAll('[data-spawn]'))t.setAttribute('aria-pressed',String(b===t))
  };
+ const avatars=section.querySelectorAll('[data-gender]');
+ for(const b of avatars){
+  b.onclick=()=>{
+   character.setGender(choice,b.dataset.gender);
+   for(const t of avatars)t.setAttribute('aria-pressed',String(t===b));
+   if(isFresh)$('aDorm').value=choice.dorm
+  };
+  b.onkeydown=e=>{
+   if(!['ArrowLeft','ArrowRight'].includes(e.key))return;
+   e.preventDefault();
+   const next=avatars[e.key==='ArrowLeft'?0:1];next.focus();next.click()
+  }
+ }
  if(isFresh){
-  $('aDorm').onchange=e=>{choice.dorm=e.target.value};
+  $('aDorm').onchange=e=>character.setDorm(choice,e.target.value);
   $('aMeal').onchange=e=>{choice.meal=e.target.value||null}
  }
  $('aStart').onclick=()=>accept({...choice});
@@ -95,6 +124,7 @@ async function openAtlas(plan){
  }catch(error){slot.textContent='步行地图暂不可用，进入校园后可按 M 打开地图。';console.warn(error)}
 }
 function accept(plan){
+ if(plan.classic)plan.gender=character.gender;
  if(launch3D){
   const load=launch3D;launch3D=null;load()
  }
@@ -155,11 +185,15 @@ function create(){
 function inert(on){
  for(const node of [$('view'),$('hud'),$('loader')])node.inert=on
 }
-function enter(plan){
- if(!shown)return;
+// A same-document scene link can arrive before a pending entry has loaded.
+export function dismissWelcome(){
+ if(!shown)return false;
  cleanup?.();cleanup=null;
  pending=null;shown=false;root.hidden=true;inert(false);
- api(plan)
+ return true
+}
+function enter(plan){
+ if(dismissWelcome())api(plan)
 }
 export function openWelcome(reopen=false){
  if(!root)create();
@@ -169,7 +203,12 @@ export function openWelcome(reopen=false){
 // Explicit map links do not request the renderer, geometry, material
 // bundle or sky until the visitor chooses to enter the 3D campus.
 export function openMapOnly(load){
- launch3D=load;
+ function onHash(){
+  if(!/^#(?:\d+|photo-\d+|bridge|lamps|pavers)$/.test(location.hash))return;
+  const begin=launch3D;launch3D=null;begin()
+ }
+ launch3D=()=>{removeEventListener('hashchange',onHash);load()};
+ addEventListener('hashchange',onHash);
  openWelcome();openAtlas()
 }
 export function campusReady(cb){

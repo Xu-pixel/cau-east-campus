@@ -27,6 +27,7 @@
     "test:walk": "bun scripts/test-walk.mjs",
     "test:travel": "bun scripts/test-travel.mjs",
     "test:welcome": "bun scripts/test-welcome.mjs",
+    "test:graphics": "bun scripts/test-graphics.mjs",
     "test:facade": "bun scripts/test-facade.mjs",
     "test:leaves": "bun scripts/test-leaves.mjs",
     "test:snow": "bun test scripts/nature.test.mjs scripts/snow.test.mjs && bun scripts/test-light.mjs snow",

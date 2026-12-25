@@ -315,7 +315,7 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
   cam.aspect=output.width/output.height;cam.updateProjectionMatrix();
   renderer.setSize(output.width,output.height,false);
   const {width:w,height:h}=effects;
-  const scale=fine?.64:quality==='auto'?.52:.41;
+  const scale=fine?.64:quality==='auto'?.52:quality==='eco'?.35:.41;
   const current=renderer.getRenderTarget();
   try{
    for(const rt of [liquid,facade]){
@@ -446,8 +446,8 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
   visibility.select(cam,cam.position,true,0);
   const cold=calendar[0]===3||calendar[2]===3;
   garden.prepare(cam,mode===2||calendar[2]===3,cold);
-  branches.prepare(cam,mode===2?0:cold?5.3:quality==='smooth'?6.5:quality==='auto'?8.2:9.5,
-   quality==='smooth'?330:quality==='auto'?590:800,cold);
+  branches.prepare(cam,mode===2?0:quality==='eco'?4.3:cold?5.3:quality==='smooth'?6.5:quality==='auto'?8.2:9.5,
+   quality==='eco'?210:quality==='smooth'?330:quality==='auto'?590:800,cold);
   drawPerspective(renderer,target,scene,cam);
   post.render();frames++;cut=false;
   // A slow native frame may span multiple RAFs. Avoid building a queue
@@ -530,7 +530,7 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
   setWear(v){patina.value=Math.min(1.4,Math.max(0,v));cut=true},
   resetExposure(){exposure.value=envExposure},
   get exposure(){return exposure.value},set exposure(value){exposure.value=value},
-  discontinuity(){cut=true},setQuality(q){quality=q;resize()},
+  discontinuity(){cut=true},setQuality(q){if(q!==quality){quality=q;resize()}},
   async ready(){await device.queue.onSubmittedWorkDone();if(error)throw Error(error.message.slice(0,320))}
  }
 }

@@ -50,6 +50,12 @@ try{
  assert(total<4000000);
  console.log(ms+' ms to interact at 8 Mbit/s, boot resources including first GI slot',total,'bytes');
  assert.equal(await p.getAttribute('#view','data-detail'),'loading');
+ if(!snow){
+  // The landing page owns keyboard input until the visitor chooses a route.
+  await p.click('#freeCampus');
+  await p.locator('#arrival').waitFor({state:'hidden'});
+  assert.equal(await p.getAttribute('#view','data-detail'),'loading')
+ }
  await p.keyboard.press('v');
  await p.waitForFunction(()=>document.getElementById('fly').getAttribute('aria-pressed')==='true');
  await p.keyboard.press('v');

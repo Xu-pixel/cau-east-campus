@@ -1,6 +1,6 @@
 // One scene and history size per viewport and quality preset. The smaller
 // reflection and bloom buffers keep their own fixed cost at high DPR.
-const effectsBudget={smooth:1_280_000,auto:1_920_000,fine:2_560_000};
+const effectsBudget={eco:720_000,smooth:1_280_000,auto:1_920_000,fine:2_560_000};
 const sceneBudget=5_250_000;
 
 export function resolutionPlan(width,height,dpr,quality,maxDimension){
@@ -10,6 +10,6 @@ export function resolutionPlan(width,height,dpr,quality,maxDimension){
   return {width:Math.max(4,Math.round(w*scale)),height:Math.max(4,Math.round(h*scale))}
  };
  const effects=fit(effectsBudget[quality]);
- const output=quality==='smooth'?effects:fit(sceneBudget);
+ const output=quality==='smooth'||quality==='eco'?effects:fit(sceneBudget);
  return {output,effects}
 }

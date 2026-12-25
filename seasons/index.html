@@ -109,7 +109,19 @@ input[type=range]{min-width:0;width:100%;height:20px}
 .settings label{display:flex;gap:7px;align-items:center;font-size:13px;cursor:pointer}
 #more{margin-top:6px;color:var(--dim)}
 kbd{font:600 12px "Segoe UI","Microsoft YaHei",sans-serif;padding:2px 6px;border-radius:5px;background:#ffffff1c}
-#quality{font:inherit;margin-left:auto;border:1px solid #ffffff36;padding:5px 9px;color:inherit;background:#33383e;border-radius:8px}
+#advanced{margin:5px 0;padding:0}
+#advanced summary{min-height:40px;gap:8px}
+#qualitySummary{margin-left:auto;color:#ffdcaa;font-size:12px;letter-spacing:.03em}
+#qualityControls{background:#ffffff09;border-radius:11px;margin:2px 0 4px;padding:9px 11px}
+#qualityControls .row{min-height:37px;gap:8px;font-size:13px}
+#qualityControls select{width:52%;min-height:33px;font:inherit;color:#fff;border:1px solid #ffffff32;border-radius:8px;background:#383e48;padding:4px 8px;cursor:pointer}
+#qualityControls select:hover{background:#434a55}
+#qualityState,#performanceReadout,#heightReadout,#device{font-size:12px;line-height:1.6;display:block;text-align:left;letter-spacing:0}
+#qualityState{color:#f7e5ca;margin-top:6px}
+#performanceReadout{font-variant-numeric:tabular-nums;color:#dbe8f1;text-wrap:balance;margin-top:3px}
+#device,#heightReadout{color:#c0c6ce;overflow-wrap:anywhere;margin:0 6px 3px}
+#advanced .settings{margin-bottom:4px}
+@media(pointer:coarse){#qualityControls .row{min-height:46px}#qualityControls select{min-height:41px}#advanced summary{min-height:46px}}
 #travel,#altimeter{pointer-events:auto;position:absolute;display:flex;align-items:center;border-radius:25px;border:1px solid #ffffff4d;background:#131b23bf;box-shadow:0 5px 22px #0a071224;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
 #travel{top:max(18px,env(safe-area-inset-top));left:var(--left);padding:3px;gap:3px}
 #travel button{padding:0 12px;min-height:37px;border-radius:20px;gap:8px;font-weight:500}
@@ -426,6 +438,22 @@ dl div{display:flex;justify-content:space-between;align-items:center;border-top:
 .a-paper{position:relative;isolation:isolate;display:flex;flex-direction:column;min-height:0;min-width:0;box-shadow:-6px 0 36px #042e2c0a}
 #aStage{margin:auto 0;overflow-y:auto;overscroll-behavior:contain;padding:clamp(23px,4dvh,52px) max(calc((100% - 446px)/2),9%);width:100%;scrollbar-width:thin}
 #arrival h1{font-size:clamp(27px,2.25vw,42px);line-height:1.3;margin:0 0 clamp(18px,3.65dvh,36px);letter-spacing:.045em;font-weight:700;text-wrap:balance;outline:none}
+#arrival .a-setup-header{display:grid;grid-template-columns:auto 1fr;grid-template-areas:"back avatar" "title title";align-items:center;row-gap:clamp(5px,1.55dvh,16px)}
+#arrival .a-setup-header .a-back{grid-area:back;margin:0 0 0 -7px}
+#arrival .a-setup-header h1{grid-area:title}
+#arrival .a-avatars{grid-area:avatar;justify-self:end;display:flex;padding:3px;gap:3px;background:#edece4;border-radius:30px;box-shadow:inset 0 0 0 1px #21413613}
+#arrival .a-avatars button{display:flex;align-items:center;justify-content:center;padding:0 14px 0 9px;min-height:43px;gap:7px;border-radius:24px;font-size:14px;font-weight:600;color:#505f58;letter-spacing:.04em;background:transparent}
+#arrival .a-avatars button[aria-pressed=true]{background:var(--accent);color:white;box-shadow:0 1px 3px #103c2b32}
+#arrival .a-avatars svg{width:27px;height:27px;border-radius:50%;stroke:none;overflow:hidden}
+@media(max-width:800px) and (min-height:651px),(max-aspect-ratio:9/10){
+ #arrival[data-stage=setup] .a-paper{max-height:86dvh}
+}
+@media(hover:hover){#arrival .a-avatars button[aria-pressed=false]:hover{background:#fffdf6}}
+@media(max-width:420px),(max-height:540px){
+ #arrival .a-avatars button{font-size:13px;gap:5px;padding:0 10px 0 7px;min-height:40px}
+ #arrival .a-avatars svg{width:24px;height:24px}
+ #arrival .a-setup-header{row-gap:5px}
+}
 .a-small{display:flex;align-items:center;gap:12px;font-size:13px;letter-spacing:.21em;color:var(--accent);font-weight:600;margin-bottom:11px}
 .a-small:before{content:"";width:24px;height:3px;background:#ca823a}
 .a-roles{display:grid;gap:clamp(10px,1.65dvh,20px)}
@@ -702,7 +730,7 @@ dl div{display:flex;justify-content:space-between;align-items:center;border-top:
  #jButtons{margin-top:10px}
 }
 @media(prefers-reduced-motion:reduce){#vehicleMenu button:active,#hud button:active{transform:none}}
-@media(max-height:680px){
+@media(max-height:749px){
  #arrival[data-stage=setup] .a-cta{position:sticky;bottom:0;z-index:1;padding:7px 0 5px;margin-bottom:0;background:var(--paper);box-shadow:0 -7px 12px -7px #163c3421}
  #arrival[data-stage=setup] #aStage{scroll-padding-bottom:73px}
  #arrival[data-stage=setup] .a-back{margin-bottom:3px;min-height:38px}
@@ -797,6 +825,19 @@ dl div{display:flex;justify-content:space-between;align-items:center;border-top:
   </div>
   <div id="calendarLink"><button id="openSky">季节与天气 <kbd>L</kbd></button><button id="meadow">水渠草坪 <kbd>B</kbd></button></div>
   <div id="assetStatus"><span id="detailInfo" role="status"></span><button id="retryDetail" hidden>重新加载材质</button><button id="retryLight" hidden>重新加载光照</button></div>
+  <details id="advanced">
+   <summary>镜头与画质<span id="qualitySummary"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+   <div id="qualityControls">
+    <div class="row"><label for="quality">漫游画质</label><select id="quality" aria-describedby="qualityState"><option value="auto">自动（推荐）</option><option value="smooth">流畅</option><option value="high">高清</option><option value="fine">电影</option></select></div>
+    <div class="row"><label for="groundDensity">草丛密度</label><select id="groundDensity"><option value="auto">跟随画质</option><option value="off">关闭</option><option value="light">稀疏</option><option value="natural">自然</option><option value="dense">茂密</option></select></div>
+    <small id="qualityState" role="status"></small>
+    <small id="performanceReadout" hidden></small>
+   </div>
+   <div id="sliders"></div>
+   <div id="device"></div>
+   <small id="heightReadout" title="相对图书馆广场，前方八米的地形纵坡。路缘和台阶只计入脚下高度。"></small>
+   <div class="row settings"><label for="lock"><input type="checkbox" id="lock">锁定曝光</label><button id="defaults">恢复默认</button></div>
+  </details>
   <details id="quickViews"><summary>经典光照预设<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
   <div id="light" role="group" aria-label="光照和材质">
    <button data-mode="0" aria-pressed="true">晴日</button>
@@ -814,15 +855,6 @@ dl div{display:flex;justify-content:space-between;align-items:center;border-top:
   <div id="places" role="group" aria-label="视角">
   <button id="location" title="地图传送与步行（M）" aria-controls="mapBox" aria-expanded="false">校园地图</button>
   </div>
-  <details id="advanced">
-   <summary>镜头与画质<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
-   <div id="sliders"></div>
-   <div class="row settings"><label for="quality">漫游画质</label><select id="quality"><option value="auto">高画质</option><option value="smooth">标准</option><option value="fine" selected>电影</option></select></div>
-   <div id="device" style="font:12px/1.5 'Segoe UI',sans-serif;opacity:.76;overflow-wrap:anywhere"></div>
-   <small id="performanceReadout" hidden></small>
-   <small id="heightReadout" title="相对图书馆广场，前方八米的地形纵坡。路缘和台阶只计入脚下高度。"></small>
-   <div class="row settings"><label for="lock"><input type="checkbox" id="lock">锁定曝光</label><button id="defaults">恢复默认</button></div>
-  </details>
   <div class="row" id="more">
    <button id="lockmouse" title="Esc 释放鼠标">鼠标环视 <kbd>P</kbd></button>
    <button id="info" aria-haspopup="dialog">操作说明</button>
