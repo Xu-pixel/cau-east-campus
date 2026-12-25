@@ -26,7 +26,9 @@ async function render(folder,tag){
   if(['warning','error'].includes(m.type()))console.log(tag,m.type(),m.text().slice(0,300))
  });
  try{
-  await p.goto('http://127.0.0.1:'+server.port+'/?renderer=webgl&light=3#1');
+  // Low-core runners default to laptop mode, which waits for a manual
+  // texture upgrade. Request full textures on both sides of the comparison.
+  await p.goto('http://127.0.0.1:'+server.port+'/?renderer=webgl&device=desktop&light=3#1');
   await p.waitForSelector('#loader[hidden]',{state:'attached',timeout:180000});
   console.log(tag,'First frame');
   if(await p.locator('#detailInfo').count()){
