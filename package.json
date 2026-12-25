@@ -26,6 +26,7 @@
     "test:photos": "bun scripts/test-photos.mjs",
     "test:walk": "bun scripts/test-walk.mjs",
     "test:travel": "bun scripts/test-travel.mjs",
+    "test:entry": "bun scripts/test-entry.mjs",
     "test:welcome": "bun scripts/test-welcome.mjs",
     "test:graphics": "bun scripts/test-graphics.mjs",
     "test:facade": "bun scripts/test-facade.mjs",

@@ -424,7 +424,7 @@ dl div{display:flex;justify-content:space-between;align-items:center;border-top:
 }
 #arrival :focus-visible{outline:3px solid #3e8d79;outline-offset:3px}
 #arrival button{transition:background-color .16s,color .15s,box-shadow .16s,border-color .16s,scale .15s}
-#arrival button:active{scale:.96}
+#arrival button:active{transform:none;scale:.96}
 #arrival svg{width:20px;height:20px;stroke-width:1.8}
 #arrival .a-poster{position:relative;min-width:0;overflow:hidden;isolation:isolate;background:#98cfc8}
 #aPrint{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
@@ -609,6 +609,41 @@ dl div{display:flex;justify-content:space-between;align-items:center;border-top:
 #arrival .a-name small{color:#30675e;transform:none;font-size:clamp(9px,calc(var(--poster-title) * .186),15px);letter-spacing:.28em}
 #arrival .a-short .a-name{display:none}
 #arrival .a-short .a-brand{top:6px}
+/* Choose a renderer before loading any 3D assets. */
+#arrival[data-stage=devices] .a-footer{display:none}
+#arrival .a-devices [data-device=desktop] .a-role-icon{background:#e1edf0;color:#286980}
+#arrival .a-devices button:has(.a-suggest){background:#f2faf0;box-shadow:0 4px 12px #123e2d08,0 0 0 1.5px #53937b}
+.a-suggest{display:inline-block;vertical-align:2px;margin-left:9px;padding:2px 8px;border-radius:12px;font-size:12px;line-height:1.5;font-weight:600;background:var(--accent);color:white}
+#arrival[data-stage=devices] .a-links{border-top:1px solid var(--border);padding-top:clamp(8px,1.7dvh,16px)}
+#arrival[data-stage=devices] #quickCampus{width:100%;border-radius:12px}
+#arrival[data-stage=devices] #quickCampus span{font-size:13px;font-weight:400;color:var(--muted);border-left:1px solid #cad6c9;padding-left:12px;margin-left:4px}
+#arrival .a-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:clamp(18px,3.65dvh,36px)}
+#arrival .a-heading h1{margin:0}
+#aSwitchDevice{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:44px;flex:none;padding:0 8px;border-radius:12px;color:var(--accent);text-decoration:none;font-size:14px;font-weight:600}
+#arrival #aSwitchDevice svg{width:17px;height:17px}
+@media(hover:hover){
+ #aSwitchDevice:hover{background:#e6f0e6}
+ #arrival .a-devices button:has(.a-suggest):hover{background:#e4f3e5;box-shadow:0 6px 22px #123e2d13,0 0 0 1.5px var(--accent)}
+}
+@media(max-width:800px),(max-aspect-ratio:9/10){
+ #arrival[data-stage=devices] #aStage{padding-top:clamp(18px,3dvh,28px);padding-bottom:max(16px,env(safe-area-inset-bottom))}
+ #arrival[data-stage=devices] .a-links{margin-top:16px;padding-top:10px}
+ #arrival .a-devices button{min-height:76px}
+ #arrival .a-heading{margin-bottom:8px}
+ #aSwitchDevice{font-size:13px}
+ .a-suggest{font-size:11px;vertical-align:1px}
+}
+@media(max-height:650px){
+ #arrival[data-stage=devices] #aStage{padding-block:12px max(8px,env(safe-area-inset-bottom))}
+ #arrival[data-stage=devices] .a-links{margin-top:10px;padding-top:4px}
+ #arrival[data-stage=devices] #quickCampus span{font-size:12px}
+ #arrival .a-devices button{min-height:62px}
+ #arrival .a-heading{margin-bottom:4px}
+}
+@media(max-height:475px) and (orientation:landscape){
+ #arrival[data-stage=devices] .a-paper{max-height:100dvh}
+ #arrival[data-stage=devices] #aStage{padding-right:max(6%,env(safe-area-inset-right))}
+}
 /* On-foot tasks and transport share the top controls on every screen. */
 #arrival h1[tabindex]:focus-visible{outline:none}
 #journey,#rideRail{position:absolute;pointer-events:auto;left:var(--left);color:#193f36;background:#fffff8f5;border:1px solid #fff8;

@@ -2,18 +2,20 @@
 
 [Explore the campus](https://cau.touchfish.space/) · [Alternate site](https://cau-3d.vercel.app/) · [Campus map](docs/reference/east-campus-plan.png) · [Photo viewpoints](docs/photo-walk.md) · [简体中文](README.md)
 
-Choose a role on the home screen, or select **直接漫游** to start at the library in daylight. In 3D, press **T** for a one-minute tour. Use `/?start=snow` for the snow path, `/?start=food` for the College of Food Science, or `/?start=market` for the shopping street. Existing scene links and numbered viewpoints still open directly.
+Choose a device before picking a role. **Mobile (我是手机端)** starts WebGL 2 directly. **Desktop (我是电脑端)** tries WebGPU first. You can ignore the recommendation or use **切换设备** on the role screen to choose again. The 3D scene only starts after a device selection.
+
+Select **直接漫游** to start at the library in daylight. In 3D, press **T** for a one-minute tour. Use `/?start=snow` for the snow path, `/?start=food` for the College of Food Science, or `/?start=market` for the shopping street. Existing scene links and numbered viewpoints still open directly.
 
 - **New student (我是新生)** — Choose one of seven gates, check in at the central gym, find your dorm and visit a dining hall. Pick where to eat now or after moving in. This is a simulated itinerary. Follow university notices for actual check-in arrangements.
 - **Returning student (我是老生)** — Start at a gate, the men's or women's residence hall, or Dorm 2.
 - **Alumni (我是校友)** — Start at a familiar landmark such as the old gate, Alumni House or the centennial bell.
-- **Map only (只看地图)** — Plan a walk while the 3D scene loads. Search by name, pinyin or abbreviation, choose two places and check walking distance and time. Swap endpoints, drag to pan or pinch to zoom.
+- **Map only (只看地图)** — Plan a walk from the device screen or `/?map=1` without loading 3D. Search by name, pinyin or abbreviation, choose two places and check walking distance and time. Swap endpoints, drag to pan or pinch to zoom.
 
 After choosing a role, select a **male (男生)** or **female (女生)** character. New students get a suggested residence. A manual selection takes precedence when you switch characters. The rider’s hair, jacket and backpack change in the 3D view. See [character options](docs/characters.md).
 
 See the [first-day and transport guide](docs/first-day.md) and [campus entrances and landmarks](docs/campus-index.md).
 
-If WebGPU cannot initialize, the site switches to WebGL 2 and keeps the scene and viewpoint. A manual switch also appears after 12 seconds on the loading screen.
+If WebGPU cannot initialize, the site switches to WebGL 2 and keeps the scene and viewpoint. Use `/?renderer=webgl` to open the role screen directly in mobile mode.
 
 ## Controls
 
@@ -50,6 +52,7 @@ Walking routes combine road geometry with manually adjusted steps and obstacles.
 | `bun run campus:bake` | Rebuild the navigation mesh and map overview after changing roads, buildings or obstacles, then sync campus data. |
 | `bun run campus:sync` | Update entry routes and the landmark index from `seasons/campus-manifest.json`. |
 | `bun run campus:check` | Check the manifest, routes, index and navigation data for drift. |
+| `bun run test:entry` | Check the device picker, map-only navigation, renderer selection and direct links. |
 | `bun run test:welcome` | Exercise characters, first-day tasks, transport and the new round-trip walks in a browser. |
 | `bun run test:graphics` | After building, check graphics levels, grass, persistence, touch layout and sustained low frame rates. |
 

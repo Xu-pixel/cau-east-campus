@@ -8,7 +8,7 @@ let root,background,section,showQuickMap,ready,api,pending,choice,shown=false,re
 // The free map has its own itinerary. Previewing a role must never overwrite it.
 const freeRoute={};
 const character=characterPreferences();
-let launch3D;
+let launch3D,device;
 const $=id=>document.getElementById(id);
 const mark=`<div class="a-brand"><svg viewBox="0 0 8000 10000" aria-hidden="true"><path d="${shield}"/></svg><svg viewBox="0 0 10000 2307" role="img" aria-label="中国农业大学"><path d="${wordmark}"/></svg></div>`;
 const captions={
@@ -22,13 +22,39 @@ export function needWelcome(url){
 }
 export const inWelcome=()=>shown;
 function top(title,back){
- const destination=back==='setup'?'出发设置':'身份选择';
+ const destination={setup:'出发设置',roles:'身份选择',devices:'设备选择',atlas:'地图'}[back];
  const label=title.startsWith('返回')?'返回'+destination:title+'，返回'+destination;
  return `<button class="a-back" data-back="${back}" aria-label="${label}">${icon('back')}${title}</button>`
 }
+const devices={
+ mobile:['手机端','手机或平板，优先流畅'],
+ desktop:['电脑端','台式机或笔记本，优先画质']
+};
+const suggestedDevice=()=>matchMedia('(pointer: coarse)').matches?'mobile':'desktop';
+function chooseDevice(route){
+ const suggested=suggestedDevice();
+ const cards=Object.entries(devices).map(([id,[title,description]])=>{
+  const badge=id===suggested?'<span class="a-suggest">推荐</span>':'';
+  return `<button type="button" data-device="${id}"><span class="a-role-icon">${icon(id)}</span>
+   <span><b>我是${title}</b>${badge}<small>${description}</small></span>${icon('next')}</button>`
+ }).join('');
+ scene('devices',`${route?top('返回地图','atlas'):'<span class="a-small">校园漫游</span>'}
+ <h1>你在用什么设备？</h1>
+ <div class="a-roles a-devices">${cards}</div>
+ ${route?`<div class="a-depart">${icon('pick')}<span id="aRoute"></span></div>`:
+ `<div class="a-links"><button id="quickCampus">${icon('map')}只看地图<span>无需加载三维场景</span></button></div>`}`);
+ if(route)$('aRoute').textContent=route.from+' → '+route.to;
+ for(const b of section.querySelectorAll('[data-device]'))b.onclick=()=>{
+  if(!launch3D)return;
+  launch3D(b.dataset.device);
+  if(route)accept(route);else chooseRole()
+ };
+ if(!route)$('quickCampus').onclick=()=>openAtlas()
+}
 function chooseRole(){
  choice=null;
- scene('roles',`<div class="a-heading"><span class="a-small">校园漫游</span><h1>从这里出发</h1></div>
+ const change=device&&!returning?`<a id="aSwitchDevice" href="/" aria-label="切换设备，当前为${devices[device][0]}">${icon(device)}切换设备</a>`:'';
+ scene('roles',`<span class="a-small">校园漫游</span><div class="a-heading"><h1>从这里出发</h1>${change}</div>
  <div class="a-roles">${Object.entries(roleNames).map(([k,title])=>`<button data-role="${k}"><span class="a-role-icon">${icon(k)}</span><span><b>${title}</b><small>${captions[k]}</small></span>${icon('next')}</button>`).join('')}</div>
  <div class="a-links"><button id="quickCampus">${icon('map')}只看地图</button><i></i>
  <button id="freeCampus">${icon(returning?'back':'enter')}${returning?'返回漫游':'直接漫游'}</button></div>`);
@@ -46,8 +72,11 @@ function scene(name,body,returnFocus){
  if(first){first.tabIndex=-1;first.focus({preventScroll:true})}
  const back=section.querySelector('.a-back');
  if(back)back.onclick=()=>{
-  if(back.dataset.back==='setup')setup();else chooseRole();
-  section.querySelector(returnFocus)?.focus()
+  if(back.dataset.back==='setup')setup();
+  else if(back.dataset.back==='devices')chooseDevice();
+  else if(back.dataset.back==='atlas'){openAtlas();return}
+  else chooseRole();
+  if(returnFocus)section.querySelector(returnFocus)?.focus()
  };
  report()
 }
@@ -114,7 +143,7 @@ function setup(){
  $('aPlanMap').onclick=()=>openAtlas(choice)
 }
 async function openAtlas(plan){
- const back=plan?'setup':'roles';
+ const back=plan?'setup':launch3D&&!device?'devices':'roles';
  scene('atlas',`${top('返回',back)}<h1>校园地图</h1><div id="aAtlas">正在展开地图…</div>`,plan?'#aPlanMap':'#quickCampus');
  const slot=$('aAtlas');
  try{
@@ -124,10 +153,9 @@ async function openAtlas(plan){
  }catch(error){slot.textContent='步行地图暂不可用，进入校园后可按 M 打开地图。';console.warn(error)}
 }
 function accept(plan){
+ if(launch3D&&!device){chooseDevice(plan);return}
  if(plan.classic)plan.gender=character.gender;
- if(launch3D){
-  const load=launch3D;launch3D=null;load()
- }
+ if(launch3D)launch3D(device);
  if(ready){enter(plan);return}
  const back=choice?'setup':'roles';
  scene('wait',`${top('返回选择',back)}
@@ -155,7 +183,7 @@ function report(){
 }
 function create(){
  root=document.createElement('section');
- root.id='arrival';root.hidden=true;root.setAttribute('aria-label','选择身份与出发地点');
+ root.id='arrival';root.hidden=true;root.setAttribute('aria-label','校园漫游入口');
  root.innerHTML=`<div class="a-poster"><canvas id="aPrint" aria-hidden="true"></canvas>${mark}
  <div class="a-name">东校区漫游<small>EAST CAMPUS · BEIJING</small></div>
  <span class="a-note">${icon('pick')}老校门</span></div>
@@ -195,21 +223,35 @@ export function dismissWelcome(){
 function enter(plan){
  if(dismissWelcome())api(plan)
 }
-export function openWelcome(reopen=false){
+function showWelcome(reopen){
  if(!root)create();
- returning=reopen;shown=true;inert(true);root.hidden=false;
- chooseRole()
+ returning=reopen;shown=true;inert(true);root.hidden=false
 }
-// Explicit map links do not request the renderer, geometry, material
-// bundle or sky until the visitor chooses to enter the 3D campus.
-export function openMapOnly(load){
+export function openWelcome(reopen=false){
+ showWelcome(reopen);chooseRole()
+}
+// The device screen and its map stay independent of the 3D scene. Explicit
+// renderer links already express a choice, including the WebGPU fallback.
+export function openEntrance(load,preset,mapOnly){
+ showWelcome(false);
+ device=preset;
  function onHash(){
   if(!/^#(?:\d+|photo-\d+|bridge|lamps|pavers)$/.test(location.hash))return;
-  const begin=launch3D;launch3D=null;begin()
+  launch3D(device||suggestedDevice())
  }
- launch3D=()=>{removeEventListener('hashchange',onHash);load()};
+ launch3D=mode=>{
+  removeEventListener('hashchange',onHash);
+  launch3D=null;device=mode;
+  if(mode==='mobile'){
+   $('aRetry').href=$('aLite').href;
+   $('aLite').hidden=true
+  }
+  load(mode)
+ };
  addEventListener('hashchange',onHash);
- openWelcome();openAtlas()
+ if(mapOnly)openAtlas();
+ else if(device){launch3D(device);chooseRole()}
+ else chooseDevice()
 }
 export function campusReady(cb){
  api=cb;ready=true;

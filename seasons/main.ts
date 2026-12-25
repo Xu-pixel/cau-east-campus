@@ -1,4 +1,4 @@
-import {needWelcome,openWelcome,openMapOnly} from './arrival.mjs'
+import {needWelcome,openEntrance} from './arrival.mjs'
 import {startLoader,previewLoader,advance,fail} from './loader.mjs'
 import starterURL from './assets/starter.bin'
 import {download} from './download.mjs'
@@ -10,19 +10,9 @@ document.getElementById('university')!.setAttribute('d',wordmark)
 
 const status = document.querySelector<HTMLElement>('#status')!
 const url = new URL(location.href)
-const webgl = url.searchParams.get('renderer') === 'webgl' || url.pathname === '/webgl.html' || !Reflect.get(navigator, 'gpu')
-const fallback = document.querySelector<HTMLAnchorElement>('#fallback')!
-const retry = document.querySelector<HTMLAnchorElement>('#retry')!
-retry.href = location.href
-url.searchParams.set('renderer','webgl')
-fallback.href = url.href
-if (webgl) fallback.remove()
-else if (url.searchParams.get('preview') !== 'loader') {
-  setTimeout(()=>{
-    const loader=document.getElementById('loader')!
-    if (!loader.hidden && !loader.classList.contains('opening')) fallback.hidden=false
-  },12000)
-}
+const renderer = url.searchParams.get('renderer')
+const preset = renderer === 'webgl' || url.pathname === '/webgl.html' ? 'mobile'
+  : renderer === 'webgpu' ? 'desktop' : undefined
 
 async function starter(){
   const bytes = await download(starterURL,'high',35000,(received:number,total:number)=>{
@@ -45,15 +35,15 @@ async function starter(){
 }
 
 // Keep Vite's preload lists scoped to the active renderer.
-async function preloadRenderer(){
+async function preloadRenderer(webgl:boolean){
   if(webgl) await import('./webgl/engine.mjs')
   else await import('./engine.mjs')
 }
 
-async function launch() {
+async function launch(webgl:boolean) {
   const [app,preview] = await Promise.all([
     import('./app.mjs'), starter(),
-    preloadRenderer()
+    preloadRenderer(webgl)
   ])
   advance(26)
   status.textContent = '正在初始化渲染器'
@@ -66,17 +56,27 @@ async function launch() {
     location.replace(next.href)
   })
 }
-const beginScene = () => {
+function beginScene(device?:'mobile'|'desktop') {
+  // Wait for the device choice before importing a renderer or starting its timeout.
+  const webgl = device === 'mobile' || !Reflect.get(navigator, 'gpu')
+  const fallback = document.querySelector<HTMLAnchorElement>('#fallback')!
+  const glURL = new URL(location.href)
+  glURL.searchParams.set('renderer','webgl')
+  fallback.href = glURL.href
+  document.querySelector<HTMLAnchorElement>('#retry')!.href = webgl ? glURL.href : location.href
+  if (webgl) fallback.remove()
+  else if (url.searchParams.get('preview') !== 'loader') {
+    setTimeout(()=>{
+      const loader=document.getElementById('loader')!
+      if (!loader.hidden && !loader.classList.contains('opening')) fallback.hidden=false
+    },12000)
+  }
   startLoader()
   if (url.searchParams.get('preview') === 'loader') {
     previewLoader()
-  } else launch().catch(error => {
+  } else launch(webgl).catch(error => {
     fail(error, '校园资源加载失败，请重新加载。')
   })
 }
-if (needWelcome(url) && url.searchParams.get('map') === '1') {
-  openMapOnly(beginScene)
-} else {
-  if (needWelcome(url))openWelcome()
-  beginScene()
-}
+if (needWelcome(url)) openEntrance(beginScene, preset, url.searchParams.get('map') === '1')
+else beginScene(preset)
