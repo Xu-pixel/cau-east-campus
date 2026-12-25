@@ -11,6 +11,7 @@ let fillMotion,numberMotion,from=0,target=0;
 // The progress fill and the number travel on the same compositor timeline.
 // Resume from the displayed value if a download finishes ahead of schedule.
 export function advance(percent,duration=240,asset){
+  if(loader.classList.contains('graphicsLost'))return;
   if(asset)document.getElementById('status').textContent='正在加载'+asset;
   if(percent<=target)return;
   const elapsed=fillMotion?.effect.getComputedTiming().progress??1;
@@ -96,6 +97,7 @@ function dispose(){
 }
 
 export async function hideLoader(onHidden){
+  if(loader.classList.contains('graphicsLost'))return;
   advance(100,140);
   // The render loop has already painted the first frame behind both leaves.
   // Only wait for the covers, never for the looping wheat or progress indicator.
@@ -109,6 +111,7 @@ export async function hideLoader(onHidden){
 }
 
 export function fail(error,message){
+  if(loader.classList.contains('graphicsLost'))return;
   loader.classList.remove('opening');
   dispose();
   loader.hidden=false;
@@ -117,6 +120,7 @@ export function fail(error,message){
     ? message||error.message||'请开启浏览器图形加速后重试。'
     : '网络已断开，请恢复连接后重试。';
   document.getElementById('retry').hidden=false;
+  document.getElementById('recoverMap').hidden=false;
   const fallback=document.getElementById('fallback');
   if(fallback)fallback.hidden=false;
   console.error(error);

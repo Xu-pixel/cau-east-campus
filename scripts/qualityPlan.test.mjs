@@ -1,19 +1,40 @@
 import {test} from 'bun:test';
 import assert from 'node:assert/strict';
-import {graphicsOptions,qualityPlan} from '../seasons/qualityPlan.mjs';
+import {graphicsOptions,qualityPlan,qualityChoices,recommendDevice,suggestMap} from '../seasons/qualityPlan.mjs';
 import {resolutionPlan} from '../seasons/resolution.mjs';
+
+test('a direct lightweight map stays available in memory-limited and in-app browsers',()=>{
+ assert(suggestMap(4));assert(!suggestMap(8));assert(!suggestMap(undefined));
+ assert(suggestMap(8,'Mobile MicroMessenger/8.0'));
+ assert(suggestMap(undefined,'Mobile QQ/9.1'));
+ assert(!suggestMap(8,'Chrome/157 Edg/157'))
+});
 
 test('a clean launch and invalid saved fields keep conservative defaults',()=>{
  assert.deepEqual(graphicsOptions(),{quality:'auto',ground:'auto'});
- assert.deepEqual(graphicsOptions({quality:'eco',ground:'__proto__',role:'fresh'}),graphicsOptions());
- const desktop=qualityPlan(),mobile=qualityPlan({touch:true}),gl=qualityPlan({webgl:true});
+ assert.deepEqual(graphicsOptions({quality:'oops',ground:'__proto__',role:'fresh'}),graphicsOptions());
+ assert.deepEqual(graphicsOptions({quality:'eco',ground:'dense',role:'fresh'}),{quality:'eco',ground:'dense'});
+ assert.deepEqual(qualityChoices.map(x=>x.id),['auto','eco','smooth','high','fine']);
+ const desktop=qualityPlan({device:'desktop'}),mobile=qualityPlan({touch:true}),gl=qualityPlan({webgl:true});
  assert.equal(desktop.level.id,'high');
  assert.equal(desktop.level.preset,'auto');
  assert.equal(desktop.ground,2);
- for(const plan of [mobile,gl]){
+ for(const plan of [mobile,gl,qualityPlan({device:'mobile'}),qualityPlan({device:'laptop'})]){
   assert.equal(plan.level.preset,'smooth');assert.equal(plan.ground,1);
   for(let i=0;i<90;i++)assert.equal(plan.sample(120,i*1000),false)
  }
+});
+
+test('recommendations stay optional and do not treat the 8 GB reporting cap as low memory',()=>{
+ assert.equal(recommendDevice(), 'desktop');
+ assert.equal(recommendDevice({memory:8,threads:12}),'desktop');
+ assert.equal(recommendDevice({memory:8,threads:4}),'laptop');
+ assert.equal(recommendDevice({memory:4,threads:12}),'laptop');
+ assert.equal(recommendDevice({memory:8,threads:12,touch:true}),'mobile');
+ const overridden=qualityPlan({device:'laptop',webgl:true,options:{quality:'fine'}});
+ assert.equal(overridden.level.id,'fine');
+ overridden.select(null,true);
+ assert.equal(overridden.level.id,'smooth')
 });
 
 test('two slow windows lower quality, a pause or stray missed frame does not',()=>{
@@ -54,7 +75,7 @@ test('manual tiers stay fixed, density overrides never reset the scene budget',(
   assert.equal(plan.ground,count);assert.equal(plan.level.id,'smooth')
  }
  plan.select(undefined,true);assert.equal(plan.ground,2);
- for(const [level,density] of [['smooth',1],['high',2],['fine',3]]){
+ for(const [level,density] of [['eco',1],['smooth',1],['high',2],['fine',3]]){
   plan.select({quality:level,ground:'auto'});
   assert.equal(plan.ground,density);
   for(let i=0;i<25;i++)assert.equal(plan.sample(i<7?12:60,5000+i*1000),false);

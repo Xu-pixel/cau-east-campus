@@ -24,7 +24,8 @@ test('campus worker streams full geometry and usable navigation data',async()=>{
       batches++;
       for(const mesh of data.meshes){
        const n=mesh.position.length/3;
-       assert(mesh.normal instanceof Float32Array && mesh.normal.length===3*n);
+       assert(mesh.normal instanceof Int8Array && mesh.normal.length===4*n);
+       for(let i=0;i<n;i+=1024)assert.equal(mesh.normal[i*4+3],0);
        assert(mesh.uv instanceof Uint16Array && mesh.uv.length===2*n);
        assert.equal(mesh.color.length,4*n);
        trees||=mesh.tree;

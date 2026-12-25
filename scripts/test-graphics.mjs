@@ -32,7 +32,8 @@ try{
   }));
   async function ready(){
    await p.waitForSelector('#loader[hidden]',{state:'attached',timeout:160000});
-   await p.waitForSelector('#view[data-detail="ready"]',{state:'attached',timeout:120000})
+   const expected=mobile?'preview':'ready';
+   await p.waitForFunction(value=>document.querySelector('#view').dataset.detail===value,expected,{timeout:120000})
   }
   async function panel(){
    if(mobile)await p.tap('#camera');else await p.keyboard.press('c');
@@ -59,12 +60,21 @@ try{
    assert.equal(initial.level,gl?'smooth':'high');
    assert.equal(initial.ground,gl?1:2);
    assert.equal(await input('quality'),'auto');
+   if(mobile){
+    await p.tap('#qualityToggle');
+    const load=p.locator('#upgradeTextures');
+    await load.waitFor({state:'visible'});
+    await load.tap();
+    await p.waitForSelector('#view[data-detail="ready"][data-draw="full"]',{timeout:120000});
+    assert(!await load.isVisible());
+    await p.tap('#qualityToggle')
+   }
    await panel();await image('auto');
    for(const [i,value] of ['off','light','natural','dense'].entries()){
     await select('groundDensity',value);
     assert.equal((await get()).ground,i)
    }
-   for(const [quality,density] of [['smooth',1],['high',2],['fine',3]]){
+   for(const [quality,density] of [['eco',1],['smooth',1],['high',2],['fine',3]]){
     await select('quality',quality);
     assert.equal((await get()).level,quality);
     assert.equal((await get()).ground,3);

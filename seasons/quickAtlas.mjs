@@ -3,6 +3,9 @@ import {campus,localName} from './campus.mjs';
 import {matches,directory} from './placeSearch.mjs';
 import {icon} from './journeyIcons.mjs';
 import {pathLength,loadPaths} from './paths.mjs';
+import {drawBoundary} from './mapBoundary.mjs';
+import {crosses} from './mapLabels.mjs';
+import {pinchButtons} from './pinchButtons.mjs';
 const pins=sketch.pins,rows=directory(pins,campus.gates.map(n=>[n]));
 const door=name=>pins.find(([t])=>t===name).slice(3,5);
 const {min,max,abs,hypot}=Math,clamp=(x,l,h)=>min(h,max(l,x));
@@ -17,8 +20,8 @@ export function showQuickMap(slot,plan,launch,freeRoute={}){
  `<div class="a-fields">${field('aFrom',from,'路线起点')}${field('aTo',to,'路线终点')}<button id="aSwap" aria-label="交换起终点">${icon('swap')}</button></div>`}
  <div id="aResult" role="status">正在规划步行路线…</div>
  <button class="a-action" id="aGoMap">${plan?'确认出发':'进入三维'}${icon('arrow')}</button>
- <p class="a-disclaimer">${plan?'地图上的位置和距离来自校园模型。':'点选地标可更换终点。支持拖动、滚轮缩放和双指缩放。'}${plan?.role==='fresh'&&!plan.meal?'入住后任选一个食堂。':''}</p></div>
- <div class="a-plot"><canvas id="aCanvas" aria-label="东校区步行路线图"></canvas><div class="a-map-info">东校区　·　模拟路线</div><div class="a-map-btn">${['plus','minus','view'].map((s,i)=>`<button data-zoom="${i}" aria-label="${['放大','缩小','查看全程'][i]}">${icon(s)}</button>`).join('')}</div></div>`;
+ <p class="a-disclaimer">${plan?'图中位置与距离来自校园模型。':'模拟路线。点选地标可更换终点，支持拖动和缩放。'}${plan?.role==='fresh'&&!plan.meal?'入住后任选一个食堂。':''}</p></div>
+ <div class="a-plot"><canvas id="aCanvas" aria-label="东校区步行路线图"></canvas><div class="a-map-info mapLegend"><i></i>校界<i></i>家属区分界</div><div class="a-map-btn">${['plus','minus','view'].map((s,i)=>`<button data-zoom="${i}" aria-label="${['放大','缩小','查看全程'][i]}">${icon(s)}</button>`).join('')}</div></div>`;
  const canvas=$('aCanvas'),g=canvas.getContext('2d'),result=$('aResult');
  function calculate(){
   trail=[];
@@ -38,7 +41,11 @@ export function showQuickMap(slot,plan,launch,freeRoute={}){
   const pts=[...names.map(door),...trail.flat()];
   const xs=pts.map(p=>p[0]),zs=pts.map(p=>p[1]);
   cx=(min(...xs)+max(...xs))*.5;cz=(min(...zs)+max(...zs))*.5;
-  zoom=clamp(min((w-123)/max(150,max(...xs)-min(...xs)),(h-112)/max(125,max(...zs)-min(...zs))),.12,4.2);draw()
+  // Leave a neighbourhood around a single stop. On a short walk the
+  // approach and the last turn should occupy a useful part of the map.
+  const single=names.every(n=>n===names[0]);
+  const dx=max(single?150:82,max(...xs)-min(...xs)),dz=max(single?125:72,max(...zs)-min(...zs));
+  zoom=clamp(min((w-min(134,w*.48))/dx,(h-min(112,h*.54))/dz),.12,4.2);draw()
  }
  function draw(){
   if(!w||!h)return;
@@ -57,12 +64,24 @@ export function showQuickMap(slot,plan,launch,freeRoute={}){
   for(const box of sketch.buildings){rect(box,'#bdc1ac',2);rect(box,['#c99b84','#c7846e','#abb6ad','#d1b78e'][box[4]]||'#d4b290')}
   const oval=(x,z,u,v,r,color)=>{g.fillStyle=color;g.beginPath();g.roundRect(X(x),Z(z),u*zoom,v*zoom,r*zoom);g.fill()};
   oval(105,51,93,176,46,'#cb8f72');oval(115,61,73,156,36,'#82b37d');
+  g.save();g.translate(X(0),Z(0));g.scale(zoom,zoom);
+  drawBoundary(g,sketch,zoom);g.restore();
   trail.forEach((t,i)=>{line(t,8,'#fffdf4');line(t,4.5,['#128259','#336aa2','#aa5637'][i])});
+  // Screen-space segments match the white 8 px stroke, regardless of
+  // zoom or device pixel ratio. Avoid joining separate legs implicitly.
+  const segments=[];
+  for(const leg of trail){
+   const p=leg.map(([x,z])=>[X(x),Z(z)]);
+   for(let i=1;i<p.length;i++)segments.push([p[i-1],p[i]])
+  }
   const circle=(x,z,size,color)=>{g.fillStyle=color;g.beginPath();g.arc(x,z,size,0,Math.PI*2);g.fill()};
+  const labels=[],markers=[];
+  const compact=w<336||h<275;
+  const font=picked=>(picked?(compact?'bold 12':'bold 13'):'12')+'px "Microsoft YaHei UI", sans-serif';
   const primary=new Set(names),stops=Array.from(primary,n=>pins.find(a=>a[0]===n));
   const ordered=[...stops,...pins.filter(a=>!primary.has(a[0])).sort((a,b)=>a[5]-b[5])];
   // Reserve all stops before placing any text, including stops drawn later.
-  boxes=[[w-34,h-82,64,165],[82,h-20,170,48],[29,33,49,69]];
+  boxes=[[w-34,h-78,48,136],[87,h-25,154,32],[25,27,24,44]];
   for(const [,,,x,z] of stops)boxes.push([X(x),Z(z),14,14]);
   g.textAlign='center';g.textBaseline='middle';
   for(const [name,mx,mz,ax,az,level] of ordered){
@@ -71,33 +90,56 @@ export function showQuickMap(slot,plan,launch,freeRoute={}){
    const x=X(picked?ax:mx),z=Z(picked?az:mz);
    if(x<0||x>w||z<0||z>h)continue;
    const title=picked?localName(name):name;
-   g.font=(picked?'bold 13':'12')+'px "Microsoft YaHei UI", sans-serif';
-   const width=g.measureText(title).width+14,height=picked?26:21;
+   g.font=font(picked);
+   const width=g.measureText(title).width+(compact?12:14),height=picked?(compact?22:26):21;
    const blocked=(x,z)=>boxes.some(([u,v,a,b])=>abs(x-u)<(a+width)/2+3&&abs(z-v)<(b+height)/2+3);
    const color=picked?(name===names[0]?'#096747':name===names.at(-1)?'#ac4830':'#275485'):'#485e52';
-   let pos,best=Infinity;
-   // A short side leader is preferable to dropping a label at the edge.
+   if(picked)markers.push([x,z,color]);
+   let pos,best=Infinity,fallback;
+   // Side labels still identify a door on a vertical leg. Only a
+   // selected stop can use the fallback when all clear slots are full.
    const side=width/2+12;
+   const offsets=picked?[0,34,-34,side,-side,84,-84,114,-114]:[0,side,-side];
+   function consider(u,v){
+    const distance=hypot(u-x,v-z);
+    if(distance>=best||blocked(u,v))return;
+    if(segments.some(([a,b])=>crosses(u,v,width/2+5,height/2+5,a,b))){
+     if(picked&&(!fallback||distance<fallback[2]))fallback=[u,v,distance];
+     return
+    }
+    pos=[u,v];best=distance
+   }
    for(const dy of picked?[-26,26,0,-40,40,-57,57,-86,86]:[0,18,-18]){
     if(abs(dy)>=best)continue;
-    for(const dx of picked?[0,34,-34,side,-side,84,-84,114,-114]:[0]){
-     const u=clamp(x+dx,width/2+2,w-width/2-2),v=z+dy;
-     if(v<=height/2||v>=h-height/2)continue;
-     const distance=hypot(u-x,dy);
-     if(distance>=best||blocked(u,v))continue;
-     pos=[u,v];best=distance
-    }
-    if(pos&&(!picked||best<=26))break
+    const v=z+dy;
+    if(v<height/2+3||v>h-height/2-3)continue;
+    for(const dx of offsets)consider(clamp(x+dx,width/2+3,w-width/2-3),v);
+    if(best<=(picked?26:0))break
    }
-   if(picked){circle(x,z,7,'#fff');circle(x,z,4.5,color)}
+   // A very small screen can put several registration stops in the
+   // same corner. Probe the remaining nearby space for those stops only.
+   if(picked&&!pos){
+    const r=width*.5+3,t=height*.5+3;
+    for(let v=max(t,z-140);v<=min(h-t,z+140);v+=6)
+     for(let u=max(r,x-152);u<=min(w-r,x+152);u+=7)consider(u,v)
+   }
+   pos??=fallback;
    if(!pos)continue;
    const [u,v]=pos;boxes.push([u,v,width,height,name]);
-   if(picked){
-    g.strokeStyle=color;g.lineWidth=1.4;g.beginPath();g.moveTo(x,z);g.lineTo(u,v);g.stroke()
+   labels.push({title,u,v,width,height,picked,color});
+   if(picked||abs(u-x)>width*.5||abs(v-z)>height*.5){
+    g.strokeStyle=picked?color:'#426256a8';g.lineWidth=picked?1.4:1;
+    g.beginPath();g.moveTo(x,z);g.lineTo(u,v);g.stroke()
    }
+  }
+  // Leaders sit below the text. Render all stop dots last so no
+  // subsequent label or leader can paint over their white rings.
+  for(const {title,u,v,width,height,picked,color} of labels){
+   g.font=font(picked);
    g.fillStyle=picked?color:'#fffdf4eb';g.beginPath();g.roundRect(u-width/2,v-height/2,width,height,7);g.fill();
    g.fillStyle=picked?'#fff':color;g.fillText(title,u,v+1)
   }
+  for(const [x,z,color] of markers){circle(x,z,7,'#fff');circle(x,z,4.5,color)}
   g.fillStyle='#244d3d';g.font='bold 14px sans-serif';g.fillText('N',25,17);
   g.beginPath();g.moveTo(25,29);g.lineTo(18,45);g.lineTo(25,41);g.lineTo(32,45);g.fill()
  }
@@ -185,6 +227,7 @@ export function showQuickMap(slot,plan,launch,freeRoute={}){
   $('aSwap').onclick=()=>{const old=from;from=to;select('to',old)}
  }
  $('aGoMap').onclick=()=>launch(from,to);
+ pinchButtons([canvas],slot.querySelectorAll('.a-map-btn button,#aSwap'));
  calculate();loadPaths().then(m=>{if(dead)return;mesh=m;calculate()}).catch(()=>{if(!dead)result.textContent='在三维场景内继续规划路线'});
  return ()=>{dead=true;observer.disconnect()}
 }

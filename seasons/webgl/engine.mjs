@@ -1,4 +1,5 @@
 import {arrivalFrag} from './arrival.mjs';
+import {receiverDepthScale} from './sharedLight.mjs';
 import {skyRig} from '../daylight.mjs';
 import {placeShadow,shadowReceivers} from '../shadowGrid.mjs';
 import {prepareLampMap} from '../lampField.mjs';
@@ -10,6 +11,9 @@ import * as T from 'three';
 import {fieldTexture} from '../field.mjs';
 import * as S from './shaders.mjs';
 import {materialBank} from '../materials.mjs';
+import {renderBudget} from '../resolution.mjs';
+import {frameTargets,replaceTextures,releaseUploadedPixels,detailProgram} from '../renderResources.mjs';
+import {probeHDR} from './hdr.mjs';
 import {boxwoodTexture} from '../../grade/plantTextures.mjs';
 import {makeSurfaceTexture,barkTexture} from '../../grade/surface.mjs';
 import {winterPlantTexture} from '../../grade/winterBotany.mjs';
@@ -36,31 +40,40 @@ function textSigns(data,scene,U){
  `,{label:{value:atlas},uMode:U.uMode},{side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));
  scene.add(mesh);return mesh
 }
-export async function init(canvas,qualityPreset,starter,lightChange,advance){
+export async function init(canvas,qualityPreset,starter,lightChange,advance,options={}){
+ const budget=renderBudget(options),compact=budget.id!=='desktop';
  const gl=new T.WebGLRenderer({canvas,powerPreference:'high-performance',antialias:false,alpha:false,stencil:false});
- if(!gl.extensions.has('EXT_color_buffer_float'))throw Error('此设备无法创建 HDR 缓冲区，请启用浏览器图形加速。');
  const ctx=gl.getContext(), ext=ctx.getExtension('WEBGL_debug_renderer_info');
  const adapter=ext&&ctx.getParameter(ext.UNMASKED_RENDERER_WEBGL);
  const gpu=adapter||'WebGL 2';
  const dedicated=/NVIDIA|Radeon RX|Intel.*Arc/i.test(gpu);
+ const maxDimension=min(gl.capabilities.maxTextureSize,ctx.getParameter(ctx.MAX_RENDERBUFFER_SIZE));
+ // Only the D3D11 fast path needs a third, full-float attachment. Prefer
+ // direct MRT on memory-limited devices even when the adapter supports both.
+ const windows=/Direct3D11|D3D11/i.test(gpu)||(!adapter&&/^Win/i.test(navigator.userAgentData?.platform||navigator.platform));
+ let usePacked;
+ try{usePacked=probeHDR(T,gl,windows&&!compact)}
+ catch(error){gl.dispose();throw error}
+ Object.assign(canvas.dataset,{renderBudget:budget.id,hdrPath:usePacked?'packed':'mrt',retiredTextures:'0',releasedDetailBytes:'0'});
  gl.setClearColor(0,0);gl.autoClear=true;
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(56,1,.2,830);
- const rt=(w,h,opts={})=>new T.WebGLRenderTarget(w,h,{type:T.HalfFloatType,depthBuffer:false,...opts});
- const mips={type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter};
- const skyMap=new T.WebGLCubeRenderTarget(1024,{...mips,depthBuffer:false}),envMap=new T.WebGLCubeRenderTarget(1024,{...mips});
- const sunSize=2048,wideSize=2048;
- const sunRT=new T.WebGLRenderTarget(sunSize,sunSize,{type:T.HalfFloatType,depthTexture:new T.DepthTexture(sunSize,sunSize,T.UnsignedIntType)});
+ const rt=(w,h,opts={})=>new T.WebGLRenderTarget(w,h,{type:T.HalfFloatType,internalFormat:'RGBA16F',depthBuffer:false,...opts});
+ const mips={type:T.HalfFloatType,internalFormat:'RGBA16F',generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter};
+ const skyMap=new T.WebGLCubeRenderTarget(budget.sky,{...mips,depthBuffer:false}),envMap=new T.WebGLCubeRenderTarget(budget.city,{...mips});
+ const sunSize=budget.shadow,wideSize=budget.shadow;
+ // Both sun passes sample depthTexture only. The colour attachment can use RGBA8.
+ const sunRT=new T.WebGLRenderTarget(sunSize,sunSize,{type:T.UnsignedByteType,depthTexture:new T.DepthTexture(sunSize,sunSize,T.UnsignedIntType)});
  const wideRT=new T.WebGLRenderTarget(wideSize,wideSize,{type:T.UnsignedByteType,depthTexture:new T.DepthTexture(wideSize,wideSize,T.UnsignedIntType)});
  function buffers(){
   const mirrorRT=rt(4,4,{...mips,depthBuffer:true}),facadeRT=rt(4,4,{...mips,depthBuffer:true});
- const frame=rt(4,4,{depthBuffer:true,count:2,...mips});
- frame.textures[1].generateMipmaps=false;frame.textures[1].minFilter=T.NearestFilter;frame.textures[1].magFilter=T.NearestFilter;
+  const frame=rt(4,4,{depthBuffer:true,count:2,...mips});
+  frame.textures[1].generateMipmaps=false;frame.textures[1].minFilter=T.NearestFilter;frame.textures[1].magFilter=T.NearestFilter;
   return {mirrorRT,facadeRT,frame,giRT:rt(4,4),last:rt(4,4),next:rt(4,4)}
  }
- // Separate buffers for stills and two travel resolutions. WebGL allocates
- // storage only on first use. Changing gears doesn't resize a live texture.
- const study=buffers(),motion=buffers(),economy=buffers();
- let {mirrorRT,facadeRT,frame,giRT,last,next}=study;
+ // A single set covers both low presets, captures and the film preset.
+ // Only desktop high benefits from retaining a warm second set during motion.
+ const targets=frameTargets(buffers,compact);
+ let {mirrorRT,facadeRT,frame,giRT,last,next}=targets.base;
  let expA=rt(1,1),expB=rt(1,1);
  advance?.(30);
  const labelStatus=document.getElementById('status');
@@ -73,12 +86,7 @@ export async function init(canvas,qualityPreset,starter,lightChange,advance){
  // the nested noise loops intact instead of expanding every sample at link.
  const U=wrap({uCloudSteps:33,uCloudLayers:5,uCloudDetail:6,uSurveyKey:new T.Vector3(),uMaterials:surfaces,uCracks:cracks,uBark:null,uShrub:null,uField:null,uMode:0,uSeason:0,uWinter:false,uDormMirror:false,uWinterPlants:null,uPass:0,uFast:false,uRibPhase:new T.Vector3(),uWideVP:new T.Matrix4(),uWideShadow:null,uSky:skyMap.texture,uCity:null,uShadow:null,uRadiance:null,uSurface:null,uLeaves:null,uGround:null,uSunVP:new T.Matrix4(),uMirrorVP:new T.Matrix4(),uGlassVP:new T.Matrix4(),uFacade:null,uScreenGlass:false,uSun:new T.Vector3(),uMirror:null});
  U.uMirrorY={value:-1};
- // D3D11 may recompile a second expensive variant when an MRT is first
- // bound. Use one colour target for opaque geometry on that backend.
- // Some Windows browsers hide the adapter. In that case also avoid
- // driver work on the first MRT draw after the preview.
- const usePacked=/Direct3D11|D3D11/i.test(gpu)||
-  (!adapter&&/^Win/i.test(navigator.userAgentData?.platform||navigator.platform));
+ U.uReceiverScale={value:new T.Vector2()};
  const opaque=fragment=>mat(S.objVert,fragment,U,{side:T.DoubleSide,defines:usePacked?{PACKED_FRAME:1}:{}});
  const primary=opaque(S.objFrag),arrival=starter?opaque(arrivalFrag):primary;
  const depth=mat(S.objVert,S.depthFrag,U,{side:T.DoubleSide});
@@ -141,13 +149,12 @@ export async function init(canvas,qualityPreset,starter,lightChange,advance){
  let aura=new T.Mesh(auraG,mat(S.auraV,S.auraF,{}, {transparent:true,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor,blendEquation:T.AddEquation,depthWrite:false}));aura.renderOrder=10;scene.add(aura);
  function pass(shader,target){gl.setRenderTarget(target);panel.material=shader;gl.render(screen,screenCam)}
  const packed=usePacked?rt(4,4,{
-  type:T.FloatType,minFilter:T.NearestFilter,magFilter:T.NearestFilter,depthBuffer:true,
+  type:T.FloatType,internalFormat:'RGBA32F',minFilter:T.NearestFilter,magFilter:T.NearestFilter,depthBuffer:true,
   depthTexture:new T.DepthTexture(4,4,T.UnsignedIntType)
  }):null;
  const unpack=packed?mat(S.quadVert,S.unpackFrame,wrap({source:packed.texture,hardwareDepth:packed.depthTexture}),{depthFunc:T.AlwaysDepth}):null;
  const drawn=[];
  function drawPacked(){
-  packed.setSize(frame.width,frame.height);
   const mask=cam.layers.mask,clear=gl.autoClear;
   try{
    cam.layers.set(opaqueLayer);
@@ -175,38 +182,47 @@ export async function init(canvas,qualityPreset,starter,lightChange,advance){
  const qualityPresets=['eco','smooth','auto','fine'];
  let fast=false,hold=0,slow=0,stable=0,reduced=false,ema=.0167;
  let quality=qualityPresets.includes(qualityPreset)?qualityPreset:'smooth';
+ let layout;
+ const lowPreset=()=>quality==='smooth'||quality==='eco';
  let reflectionFrame=-100,glassFrame=-100,hasHistory=false;
  function fit(buf,w,h,low){
   buf.frame.setSize(w,h);
   buf.last.setSize(w,h);buf.next.setSize(w,h);
-  const gi=low?.4:dedicated?.94:.76,water=low?.46:.74,facade=low?.38:dedicated?.94:.72;
+  const large=dedicated&&!compact;
+  const gi=low?.4:large?.94:.76,water=low?.46:.74,facade=low?.38:large?.94:.72;
   buf.giRT.setSize(round(w*gi),round(h*gi));
   buf.mirrorRT.setSize(round(w*water),round(h*water));
   buf.facadeRT.setSize(round(w*facade),round(h*facade))
  }
  function activate(low){
   fast=low;
-  ({mirrorRT,facadeRT,frame,giRT,last,next}=low?(reduced?economy:motion):study);
+  const buf=targets.select(quality,low);
+  const {w,h}=low?(reduced?layout.economy:layout.motion):layout.display;
+  fit(buf,w,h,low||lowPreset());
+  packed?.setSize(w,h);
+  ({mirrorRT,facadeRT,frame,giRT,last,next}=buf);
   ww=frame.width;hh=frame.height;
   shared.px.value.set(1/ww,1/hh);
-  set(shared,{hdr:frame.textures[0],gbuf:frame.textures[1],occlusion:giRT.texture,uFast:low});
+  set(U,{uMirror:null,uFacade:null,uScreenGlass:false});
+  set(shared,{hdr:frame.textures[0],gbuf:frame.textures[1],occlusion:giRT.texture,uFast:low,still:null});
+  canvas.dataset.renderTargets=String(targets.count);
   stillFrames=0;hasHistory=false;reflectionFrame=glassFrame=-100
  }
  function resize(q=scale){
   scale=q;
-  const smooth=quality==='smooth'||quality==='eco',area=max(1,innerWidth*innerHeight);
-  const bound=gl.capabilities.maxTextureSize/max(1,innerWidth,innerHeight);
-  const pixels=quality==='eco'?720000:smooth?1280000:quality==='auto'?1920000:2560000;
+  const smooth=lowPreset(),area=max(1,innerWidth*innerHeight);
+  const bound=maxDimension/max(1,innerWidth,innerHeight);
+  const pixels=budget.pixels[quality];
   const density=smooth?max(1,devicePixelRatio):max(devicePixelRatio,dedicated?1.5:1.25);
-  const s=min(density,Math.sqrt(pixels/area),bound)*q;
-  const w=max(4,round(innerWidth*s)),h=max(4,round(innerHeight*s));
+  const s=min(density*q,Math.sqrt(pixels/area)*q,bound);
+  const size=r=>({w:max(4,round(innerWidth*r)),h:max(4,round(innerHeight*r))});
+  const display=size(s),{w,h}=display;
   cam.aspect=max(1,innerWidth)/max(1,innerHeight);cam.updateProjectionMatrix();
-  gl.setSize(w,h,false);fit(study,w,h,false);
-  const budget=smooth?(dedicated?4096000:1440000):dedicated?3686400:1840000;
-  for(const [buf,factor] of [[motion,1],[economy,dedicated?.82:.80]]){
-   const ratio=min(s,Math.sqrt(budget/area)*q)*factor;
-   fit(buf,max(4,round(innerWidth*ratio)),max(4,round(innerHeight*ratio)),true)
-  }
+  if(layout?.quality===quality&&layout.display.w===w&&layout.display.h===h)return;
+  targets.reset();
+  const ratio=smooth?s:min(s,Math.sqrt((dedicated&&!compact?3686400:1840000)/area)*q);
+  layout={quality,display,motion:size(ratio),economy:size(ratio*(dedicated?.82:.80))};
+  if(canvas.width!==w||canvas.height!==h)gl.setSize(w,h,false);
   activate(smooth);cut=true
  }
  function setQuality(q){
@@ -233,9 +249,11 @@ export async function init(canvas,qualityPreset,starter,lightChange,advance){
   const sun=U.uSun.value;
   nearCenter.copy(cam.position).round();
   placeShadow(sunCam,sun,nearCenter,245,242,sunSize);
+  U.uReceiverScale.value.x=receiverDepthScale(sunCam,sunSize);
   U.uSunVP.value.multiplyMatrices(sunCam.projectionMatrix,sunCam.matrixWorldInverse);
   if(full){
    placeShadow(wideCam,sun,wideCenter,1024,658,wideSize,hull);
+   U.uReceiverScale.value.y=receiverDepthScale(wideCam,wideSize);
    U.uWideVP.value.multiplyMatrices(wideCam.projectionMatrix,wideCam.matrixWorldInverse)
   }
   const target=gl.getRenderTarget(),lit=aura.visible;
@@ -274,7 +292,7 @@ export async function init(canvas,qualityPreset,starter,lightChange,advance){
   U.uSurveyKey.value.set(...(survey?survey.key:[0,0,0]));
   const night=m===1||m===5||m===6||m===7||m===8;
   set(U,{uMode:night?1:m===2?2:0,uSeason:m===8?1:m,uWinter:m===3||m===6||m===8,uDormMirror:false,uCity:null,uMirror:null,uShadow:null,uWideShadow:null,uFacade:null,uScreenGlass:false});
-  activate(false);hold=0;
+  activate(lowPreset());hold=0;
   skyCam.update(gl,bakeScene);
   let sun=U.uSun.value;
   if(m===4)sun.set(-1,.063,.195);else if(m===5||m===7)sun.set(-1,.029,.13);
@@ -301,26 +319,29 @@ export async function init(canvas,qualityPreset,starter,lightChange,advance){
  }
  // Only the heaviest fragment program is deferred. The preview uses the same
  // scene and camera. On the next real draw, swap only campus base materials.
- let lite=!!starter,pending=false,queued=false,compileError,finish;
+ let lite=!!starter,pending=false,queued=false,finish;
  const arrived=new Promise(ok=>{finish=ok});
  if(!lite)finish(true);
+ else canvas.addEventListener('webglcontextlost',()=>finish(false),{once:true});
  function consumeUpgrade(){return pending}
- async function queueDetail(){
+ const program=detailProgram(async attempt=>{
+  if(!lite)return;
+  if(ctx.isContextLost())throw Error('WebGL 连接已断开');
+  if(attempt>1){primary.dispose();primary.needsUpdate=true}
   let task;
+  const trial=new T.Scene();
+  trial.add(new T.Mesh(skyBox,primary));
+  const previous=gl.getRenderTarget();
   try{
-   const trial=new T.Scene();
-   trial.add(new T.Mesh(skyBox,primary));
-   const previous=gl.getRenderTarget();
-   try{
-    gl.setRenderTarget(packed||frame);
-    task=gl.compileAsync(trial,cam)
-   }finally{gl.setRenderTarget(previous)}
-   await task;
-   pending=true
-  }catch(error){
-   compileError=error;finish(false)
-  }
- }
+   gl.setRenderTarget(packed||frame);
+   task=gl.compileAsync(trial,cam)
+  }finally{gl.setRenderTarget(previous)}
+  await task;
+  // r180 compileAsync waits for completion, which need not mean link success.
+  const native=gl.properties.get(primary).currentProgram?.program;
+  if(!native||!ctx.getProgramParameter(native,ctx.LINK_STATUS))throw Error('WebGL 高清程序链接失败');
+  pending=true
+ });
  function beginFrame(){
   if(!pending)return false;
   pending=false;
@@ -333,7 +354,7 @@ export async function init(canvas,qualityPreset,starter,lightChange,advance){
   if(upgraded)finish(true);
   if(lite&&!queued){
    queued=true;
-   requestAnimationFrame(()=>requestAnimationFrame(queueDetail))
+   requestAnimationFrame(()=>requestAnimationFrame(program.start))
   }
  }
  // Retain jitter on a still for accumulation. While orbiting the fine seams
@@ -415,7 +436,7 @@ export async function init(canvas,qualityPreset,starter,lightChange,advance){
     set(U,{uFacade:null,uScreenGlass:false,uPass:3});
     gl.setRenderTarget(facadeRT);gl.render(scene,facadeCam)
    }
-   set(U,{uMirror:mirrorRT.texture,uPass:0,uScreenGlass:seen,uFacade:seen?facadeRT.texture:null})
+   set(U,{uMirror:water?mirrorRT.texture:null,uPass:0,uScreenGlass:seen,uFacade:seen?facadeRT.texture:null})
   }
   visibility.select(cam,cam.position,fast,0);
   if(packed)drawPacked();else{gl.setRenderTarget(frame);gl.render(scene,cam)}
@@ -427,12 +448,17 @@ export async function init(canvas,qualityPreset,starter,lightChange,advance){
   endFrame(upgraded)
  }
  async function enhance(notify){
-  const next=await materialBank(T,null,notify);
-  prepareLampMap(next.cracks,data,parts,U.uCracks.value);
-  U.uMaterials.value.dispose();U.uCracks.value.dispose();
-  set(U,{uMaterials:next.surfaces,uCracks:next.cracks});
+  const next=await program.load(()=>materialBank(T,null,notify));
+  const maps=[next.surfaces,next.cracks];
+  try{
+   if(!await arrived||ctx.isContextLost())throw Error('WebGL 连接已断开');
+   prepareLampMap(next.cracks,data,parts,U.uCracks.value);
+   for(const map of maps)gl.initTexture(map);
+   if(ctx.isContextLost()||ctx.getError()!==ctx.NO_ERROR)throw Error('高清材质上传失败')
+  }catch(error){for(const map of maps)map.dispose();throw error}
+  canvas.dataset.retiredTextures=String(replaceTextures([U.uMaterials,U.uCracks],maps));
+  canvas.dataset.releasedDetailBytes=String(releaseUploadedPixels(gl,[next.surfaces]));
   discontinuity();
-  if(!await arrived)throw compileError;
   return next.surfaces.image.width
  }
  advance?.(84,400,'三维材质与光影程序');

@@ -5,6 +5,7 @@ import {textures,tatami,barkFiles,barkPreview} from './assets/streams.mjs';
 import {decodeInWorker} from './decode-worker.mjs';
 import {barkParts,decodeBank} from './material-codec.mjs';
 import {download} from './download.mjs';
+import {completeBatch} from './renderResources.mjs';
 
 // Leave bandwidth available for a change of sky, even on HTTP/1.1.
 async function detail(inputs,notify){
@@ -20,7 +21,7 @@ async function detail(inputs,notify){
    }catch(error){stopped=true;throw error}
   }
  }
- await Promise.all([worker(),worker(),worker()]);
+ await completeBatch([worker(),worker(),worker()]);
  return result
 }
 

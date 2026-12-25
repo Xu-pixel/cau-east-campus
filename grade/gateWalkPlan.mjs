@@ -30,6 +30,8 @@ const reader=(turnstile.middle+turnstile.east)/2;
 const entrance=[reader,-181],lawn=[-54.74,-151.34],walk=[-82.42,-221.24];
 const lampPost=[-84.36,-215.21],board=[-84.64,-224.53],corner=[-56.98,-168.23];
 const porticoView=[-65.41,-162.06],apron=[portico.x,-171.64];
+// Walk to the paved threshold on the campus side of the residential fence.
+export const waterEntrance=[portico.x,-169.63];
 const lane=[-54.28,-197],gate=[-82.25,-244.77],outside=[-82.71,-270.02];
 const path=[
  [-35.33,-43.68],[-35.33,-78.48],[-35.33,-99.06],[-36.67,-109.61],[-39.44,-110.52],
@@ -43,6 +45,10 @@ const path=[
 ];
 const site=([x,z])=>[SX(x),SZ(z)];
 export const gateWalkRoute=path.map(site);
+// The map label sits on the building. From the lawn look at its south door.
+const gateDoor=site([portico.x,portico.door]),gateEye=site(porticoView);
+export const waterForecourt=[...gateEye,Math.atan2(5.04-1.67,
+ Math.hypot(gateDoor[0]-gateEye[0],gateDoor[1]-gateEye[1])),gateDoor];
 // Pin markers sit on the features. Their landing coordinates remain in
 // the clear, in the same local grid as layout.pins before fitData.
 export const gateWalkPins=[
@@ -68,7 +74,7 @@ const along=(a,b)=>path.slice(path.indexOf(a),path.indexOf(b)+1);
 const lines=[
  gateWalkRoute,
  [...along(lawn,corner),[-58.35,-169.53],[-67.69,-169.61],[-71.85,-169.51],[portico.x,-170.01],apron].map(site),
- [porticoView,[-70.13,-166.05],[portico.x,-169.63],apron].map(site),
+ [porticoView,[-70.13,-166.05],waterEntrance,apron].map(site),
  along(entrance,lane).map(site),
  [walk,[-82.78,-226.34],[middle,r.toe+1],[middle,r.toe],[middle,r.bend],[middle,rampExit[1]],rampExit].map(site),
  along(gate,outside).map(site)

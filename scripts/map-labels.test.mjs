@@ -6,6 +6,27 @@ import {makeWalkMesh} from '../grade/walkMesh.mjs';
 import atlas from '../seasons/overview.json' with {type:'json'};
 import grid from '../assets/walk-grid.json' with {type:'json'};
 
+test('Street names stay readable beside the northeast gates and family housing',()=>{
+ const pins=[['北门',380,130,380,130,0],['42 号楼',390,260,390,260,1]];
+ const a={W:800,H:540,scale:3,pins,project:(x,y)=>[x,y],route:[],player:[65,120],
+  destination:'北门',forecourts:new Set(),measure:()=>78};
+ assert.deepEqual(arrangeMap(a)[0].slice(0,2),[380,130]);
+ const roadNames=[[380,130,205,31],[390,260,32,110]];
+ const hits=arrangeMap({...a,roadNames});
+ assert.deepEqual(hits.map(row=>row[4][0]),['北门','42 号楼']);
+ for(const [x,y,w,h] of hits)for(const [u,v,r,s] of roadNames)
+  assert(Math.abs(x-u)>=(w+r)/2+4||Math.abs(y-v)>=(h+s)/2+4)
+})
+
+test('The full map scale bar remains clear when panning at intermediate zoom',()=>{
+ const W=1410,H=1170,scale=W/556;
+ const hits=arrangeMap({W,H,scale,pins:[['食品学院',263,1137,263,1137,1]],
+  project:(x,y)=>[x,y],route:[],player:[684,615],forecourts:new Set(),measure:()=>108});
+ assert.equal(hits.length,1);
+ const [x,y,w,h]=hits[0];
+ assert(x-w/2>28+100*scale||y+h/2<H-34)
+})
+
 test('Destination, player, other labels and route retain their space on the welcome map',()=>{
  const mesh=makeWalkMesh(grid);
  const find=n=>atlas.pins.find(p=>p[0]===n);

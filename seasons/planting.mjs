@@ -7,10 +7,10 @@ import leaves from './sprigs.wgsl';
 import surface from './bladeNormals.wgsl';
 import growth from './growth.wgsl';
 import breeze from './wind.wgsl';
-import {sz,cell,plantingCells} from './planting-index.mjs';
+import {sz,cell,plantingCells,plantingCache} from './planting-index.mjs';
 export function undergrowth(index){
- const cells=plantingCells(index.cells),backdrop=plantingCells(index.backdrop);
- const cache=new Map();
+ const cells=plantingCells(index.cells),backdrop=plantingCells(index.backdrop,16);
+ const cache=plantingCache(256,40*1024*1024,patch=>patch.byteLength);
  // The low landscape extends under pavement. Clip roots against the highest
  // actual triangle rather than filling a radius around the camera.
  function surfaceY(rows,x,z){
@@ -125,10 +125,10 @@ export function undergrowth(index){
     const tiles=[],keep=new Set();
     const cx=Math.floor(eye.x/sz),cz=Math.floor(eye.z/sz);
     for(let h=cz-8;h<=cz+8;h++)for(let i=cx-8;i<=cx+8;i++){
+     const d=((i+.5)*sz-eye.x)**2+((h+.5)*sz-eye.z)**2;
+     if(d>24*24)continue;
      const key=cell(i,h),list=cells.get(key)||[];
      const base=backdrop.get(cell(Math.floor(i/16),Math.floor(h/16)));if(!list.length&&!base)continue;
-     let d=((i+.5)*sz-eye.x)**2+((h+.5)*sz-eye.z)**2;
-     if(d>24*24)continue;
      keep.add(key);
      const pad=1.2+.145*Math.sqrt(d);
      bounds.min.set(i*sz-pad,-3-pad,h*sz-pad);

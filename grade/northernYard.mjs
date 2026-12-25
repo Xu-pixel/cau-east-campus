@@ -3,6 +3,7 @@
 import {DX,localZ,SX,SZ} from './survey.mjs';
 import {siteTools} from './siteTools.mjs';
 import {riverPoint} from './northernYardPlan.mjs';
+import {riverBalconies} from './neBoundaryStreet.mjs';
 export {northernTrail,northernViews} from './northernYardPlan.mjs';
 
 const both=[-1,1],rad=Math.PI/180;
@@ -421,6 +422,7 @@ function riverBank(api){
  group('25 校园/河畔 · 对岸住宅的错层檐口');
  // Reuse the roof corners of the five existing blocks in grounds.
  for(const [x,z,h] of [[73,-206,31],[91,-188,34],[113,-174,29],[144,-159,36],[158,-126,30]]){
+  riverBalconies(api,x,z,h);
   const box=(c,k,dx,y,dz,w,H,d)=>api.box(c,k,x+dx,y,z+dz,w,H,d);
   box(0xdfdbc9,stone,0,h+.232,0,16.56,.47,24.71);
   box(0xb4b7af,rim,0,h+.685,0,16.692,.151,24.85);
@@ -452,34 +454,8 @@ function riverBank(api){
   const [x,z]=riverPoint(3.1+9.71*i,-7.47-.76*Math.cos(i*4.249)),u=DX(x);
   api.tree(u,localZ(u,z),8.724+1.657*Math.sin(i*6.736),2.54+.52*Math.sin(i*.693),i%4?0:1)
  }
- group('25 校园/沿河路 · 临水围栏和灌木');
- // Single panels read in silhouette. Each wire span has a top rail,
- // a plinth and a long stretch of planting on the near bank.
- for(const [l,r] of [[-6,57.97],[57.97,112],[119,148.06],[148.06,178.4],[178.4,218]]){
-  const mid=(l+r)/2,w=r-l,n=Math.ceil(w/3.11);
-  const {box,face,rod,block}=atRoad(api,mid,-5.91);
-  const high=l<118,h=high?1.905:1.204;
-  box(0x726e61,stone,0,-.235,0,.268,.349,w);
-  for(const y of [.194,h])box(high?dark:steel,metal,0,y,0,.054,.047,w);
-  for(let i=0;i<=n;i++){
-   const v=-w/2+i*w/n;
-   box(high?iron:steel,metal,0,.052,v,.071,h+.095,.069);
-   if(i===n)break;
-   if(high){
-    const p=[.012,.18,v],q=[.012,.18,v+w/n],a=[.012,h,v+w/n],b=[.012,h,v];
-    face(iron,K.chain,q,p,b,a);
-    face(iron,K.chain,p,q,a,b);
-    const H=.34+Math.sin(i*17.37)*.072;
-    box(i%2?0x5c6945:0x626944,K.hedge,.412,-.179,v+w/n/2,.643,H+.193,w/n+.04)
-   }else{
-    for(const y of [.492,.847])rod(steel,metal,[0,y,v],[0,y,v+w/n],.017,.017,4);
-    for(let j=1;j<5;j++)box(0x868e91,metal,0,.19,v+j*w/(5*n),.032,h-.192,.028)
-   }
-  }
-  // The first stretch sits outside the mapped sidewalk, the later one
-  // lies in a paved courtyard and needs an explicit collision strip.
-  if(l>118)block(0,0,.143,w)
- }
+ // The river fence, including its high/low transition and east return,
+ // is built once from the shared road offset in neBoundaryScene.mjs.
 }
 
 // The parking apron and the cabin are rotated with the road, in metres.
@@ -743,12 +719,38 @@ function gateRail(api){
  gate.box(0x82898e,metal,0,.028,6.263,.536,1.513,.424);
  gate.box(iron,rim,.254,.247,6.269,.049,1.211,.321);
  gate.box(0xdb493b,K.lantern,.281,1.077,6.268,.027,.224,.259);
+ gate.box(iron,rim,0,1.515,6.263,.586,.091,.453);
+ for(const u of both){
+  gate.box(0xe2b357,K.plain,u*.273,.392,6.269,.028,.079,.327);
+  gate.box(0xe2b357,K.plain,u*.273,.625,6.269,.028,.079,.327)
+ }
+ for(let j=0;j<5;j++)gate.box(dark,rim,0,.639+j*.067,6.49,.384,.035,.027);
  gate.block(0,6.263,.539,.47);
  const hut=atRoad(api,237.28,-5.823);
  hut.box(0xdce0db,K.plaster,0,-.137,0,3.437,2.951,3.594);
  hut.box(0x8b9698,metal,0,2.81,0,3.825,.173,4.11);
  hut.box(0x40515d,K.window,1.734,1.103,0,.098,1.246,3.169);
  hut.box(0x425862,K.window,0,1.103,1.819,3.114,1.237,.103);
+ // On the two sides facing the road, return the steel flashing and
+ // stone base around the corner. Keep loose props out of the turn.
+ hut.box(0x706e64,K.granite,0,-.154,0,3.512,.531,3.652);
+ hut.box(0x788781,rim,0,.361,0,3.53,.067,3.668);
+ hut.box(0x3a5756,rim,0,2.639,0,3.481,.124,3.623);
+ for(const end of [0,1]){
+  const wall=(c,k,u,y,v,w,h,d)=>end?
+   hut.box(c,k,u,y,1.797+v,w,h,d):hut.box(c,k,1.719+v,y,u,d,h,w);
+  const W=end?3.15:3.21;
+  for(const j of both)wall(iron,rim,W*j*.5,1.048,.075,.077,1.365,.139);
+  wall(iron,rim,0,2.327,.086,W,.079,.142);
+  wall(ivory,metal,0,2.03,.106,W,.045,.071);
+  wall(0x718787,rim,0,1.018,.134,W+.171,.101,.341);
+  wall(0xd1d2c8,metal,0,1.097,.139,W+.211,.031,.352);
+  wall(0xf3e9cc,K.plain,-1.153,1.333,.084,.408,.546,.025);
+  wall(0x5b847f,K.plain,-1.153,1.782,.104,.365,.044,.021);
+  for(let j=0;j<5;j++)wall(0x999b90,K.plain,-1.169,1.676-j*.053,.104,.31-j*.012,.014,.02)
+ }
+ hut.box(iron,rim,.711,.532,1.831,1.134,.356,.071);
+ for(let j=0;j<5;j++)hut.box(steel,metal,.711,.567+j*.062,1.881,1.076,.027,.057);
  for(let i=-1;i<=1;i++){
   hut.box(ivory,metal,1.802,1.052,i*.792,.053,1.363,.043);
   hut.box(ivory,metal,i*.751,1.052,1.884,.041,1.363,.052)

@@ -63,14 +63,40 @@ export function plantingIndex(){
  return {snapshot,collect}
 }
 
-// Materialize only cells visited by the camera, not the whole campus
-// during the worker handoff. Preserve double precision for terrain tests.
-export function plantingCells({offsets,indices,planes:r}){
- const cache=new Map();
- return {get(key){
+// Each cached tile is reproducible from the packed grid. Bound both the
+// number of cells and the live objects, including unusually dense patches.
+export function plantingCache(maxCells,maxWeight,weightOf){
+ const items=new Map();
+ let weight=0;
+ function remove(key){
+  const item=items.get(key);
+  if(item===undefined)return;
+  weight-=weightOf(item);items.delete(key)
+ }
+ function get(key){
+  const item=items.get(key);
+  if(item!==undefined){items.delete(key);items.set(key,item)}
+  return item
+ }
+ function set(key,item){
+  remove(key);
+  const size=weightOf(item);
+  if(size>maxWeight||maxCells<=0)return;
+  while(items.size&&(items.size>=maxCells||weight+size>maxWeight))remove(items.keys().next().value);
+  items.set(key,item);weight+=size
+ }
+ return {get,set,delete:remove,keys:()=>items.keys(),get size(){return items.size},get weight(){return weight}}
+}
+
+// Preserve double precision for terrain tests, but only materialize the
+// working set. The camera can jump between distant views indefinitely.
+export function plantingCells({offsets,indices,planes:r},capacity=384){
+ const cache=plantingCache(capacity,48000,rows=>rows.length);
+ return {get size(){return cache.size},get rows(){return cache.weight},get(key){
   let i=offsets.get(key);
   if(i===undefined)return;
-  if(cache.has(key))return cache.get(key);
+  const previous=cache.get(key);
+  if(previous)return previous;
   const rows=[],end=i+indices[i];
   while(i<end){
    const a=indices[++i];

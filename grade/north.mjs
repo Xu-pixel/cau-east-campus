@@ -215,7 +215,9 @@ function gateAssembly(api){
  for(let j=-4;j<=4;j++){
   const x=X+16.19+j*28.33;
   streetLamp(x,-264.56,.085,10.3);
-  streetLamp(x+9.8,-290.11,.105,9.9)
+  // The regular spacing would put one lamp in the crossing. Centre
+  // that pole between the first two trees of the western island.
+  streetLamp(j===-1?X-9.5-8.45/2:x+9.8,-290.11,.105,9.9)
  }
  // Main piers are free-standing. The gate has no connecting lintel.
  group('22 北门/石柱球灯与围墙');

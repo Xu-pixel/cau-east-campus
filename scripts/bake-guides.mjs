@@ -3,6 +3,7 @@
 // obstacles, sidewalk widths and explicit stair overrides on top of this layer.
 import {build} from '../grade/site.mjs';
 import {navigation} from '../grade/nav.mjs';
+import {neWalls,neGates} from '../grade/neBoundary.mjs';
 import {withRideParking} from '../seasons/rideCourse.mjs';
 import {mapPins} from '../seasons/placeSearch.mjs';
 import {readFileSync,writeFileSync} from 'node:fs';
@@ -53,7 +54,8 @@ export function groundMesh(data){
 const round=a=>Array.isArray(a)?a.map(round):typeof a==='number'?Math.round(a*100)/100:a;
 export function overview(data){
  const {ways,buildings,river,courts,parks}=data.layout;
- return {pins:round(mapPins(data.layout)),buildings:round(buildings),
+ const lines=parts=>parts.map(({a,b,kind})=>round([a,b,Number(kind==='divider')]));
+ return {pins:round(mapPins(data.layout)),buildings:round(buildings),fences:lines(neWalls),gates:lines(neGates),
   ways:ways.map(({kind,width,points})=>round([kind,width,points])),river:round(river),parks:round(parks),courts:round(courts)}
 }
 function save(name,content,check){

@@ -1512,12 +1512,12 @@ fn cineShadow(p:vec3f,n:vec3f,sun:vec3f,a:texture_2d<f32>,b:texture_2d<f32>,vp:m
  let uv=(vp*vec4f(pa,1.)).xy*vec2f(.5,-.5)+.5;
  let fade=smoothstep(.425,.493,max(abs(uv.x-.5),abs(uv.y-.5)));
  var nearVal=1.;var farVal=1.;
- if(fade<1.){nearVal=filterSun(uv,.5-(dot(pa,sun)+.036+.026*slope)/2400.,a,21.113,s);}
+ if(fade<1.){nearVal=filterSun(uv,.5-(dot(pa,sun)+.036+.026*slope)/2400.,a,f32(textureDimensions(a).x)*2./194.,s);}
  if(fade>.0){
   let pb=p+n*(.11+.28*slope);
   let uvb=(vw*vec4f(pb,1.)).xy*vec2f(.5,-.5)+.5;
   if(all(uvb>vec2f(.001))&&all(uvb<vec2f(.999))){
-   let scale=2048.*length(vec3f(vw[0].x,vw[1].x,vw[2].x));
+   let scale=f32(textureDimensions(b).x)*length(vec3f(vw[0].x,vw[1].x,vw[2].x));
    farVal=filterSun(uvb,.5-(dot(pb,sun)+.136)/2400.,b,scale,s);
   }
  }

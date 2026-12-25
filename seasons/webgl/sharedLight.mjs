@@ -8,17 +8,36 @@ vec4 gbuffer;
 layout(location=1)out vec4 gbuffer;
 #endif
 `;
+// In a square orthographic projection the first two rows of VP scale a
+// normal by 2/span. Undo that scale, then convert a texel to depth units.
+export function receiverDepthScale(camera,resolution){
+ const span=camera.right-camera.left;
+ return span*span/(2*resolution*(camera.far-camera.near))
+}
 export const sunFilter=`
+uniform vec2 uReceiverScale;
  vec3 displayLinear(vec3 col){return pow(max(col,vec3(0.)),vec3(2.18));}
-float sunDisk(vec3 q,float nl,bool wide){
+float sunDisk(vec3 q,vec3 normal,float nl,bool wide){
  float a=6.283*fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
  vec2 d=vec2(cos(a),sin(a));
+ int size=wide?textureSize(uWideShadow,0).x:textureSize(uShadow,0).x;
+ vec2 center=q.xy*float(size);
+ float radius=2048.*(wide?.00032:(uWinter?.000299:.000384));
+ // Compare at the actual nearest texel centre, not at the centre of the
+ // disk. A sloping plane can span several times the fixed bias per texel.
+ // Fade out at grazing angles to bound extrapolation over silhouette edges.
+ float cosine=dot(normal,uSun);
+ vec2 axis=wide?(mat3(uWideVP)*normal).xy:(mat3(uSunVP)*normal).xy;
+ float scale=wide?uReceiverScale.y:uReceiverScale.x;
+ vec2 slope=axis*(scale*smoothstep(.03,.15,cosine)/max(.12,cosine));
  float s=0., bias=(.000075+.00015*(1.-nl))*(wide?.517:1.);
  int count=uPass==1||uPass==3?2:(uFast?5:16);
  for(int i=0;i<count;i++){
-   vec2 base=q.xy+d*sqrt((float(i)+.22)/float(count))*(wide?.00032:(uWinter?.000299:.000384));
-   float z=wide?textureLod(uWideShadow,base,0.).x:textureLod(uShadow,base,0.).x;
-   s+=step(q.z-bias,z);
+   vec2 offset=d*sqrt((float(i)+.22)/float(count))*radius;
+   ivec2 tap=clamp(ivec2(floor(center+offset)),ivec2(0),ivec2(size-1));
+   float z=wide?texelFetch(uWideShadow,tap,0).x:texelFetch(uShadow,tap,0).x;
+   float receiver=q.z+dot(vec2(tap)+.5-center,slope);
+   s+=step(receiver-bias,z);
    d=mat2(-.73737,-.67549,.67549,-.73737)*d;
  }
  return s/float(count);
@@ -29,17 +48,17 @@ float shadow(vec3 pos,vec3 n,float nl){
  float t=smoothstep(.425,.493,max(abs(q.x-.5),abs(q.y-.5)));
  if(q.z<0.||q.z>1.)t=1.;
  float local=1.,distant=1.;
- if(t<1.)local=sunDisk(q,nl,false);
+ if(t<1.)local=sunDisk(q,n,nl,false);
  if(t>0.){
   q=(uWideVP*vec4(pos+n*(.061+.064*(1.-nl)),1.)).xyz*.5+.5;
   float r=max(abs(q.x-.5),abs(q.y-.5));
-  if(r<.499)distant=mix(sunDisk(q,nl,true),1.,smoothstep(.49,.499,r));
+  if(r<.499)distant=mix(sunDisk(q,n,nl,true),1.,smoothstep(.49,.499,r));
  }
  return mix(local,distant,t);
 }
 vec3 skyIrr(vec3 n){
  vec3 dir=normalize(n+vec3(0.,max(.32,-n.y+.11),0.));
- return textureLod(uSky,dir,8.).rgb;
+ return textureLod(uSky,dir,log2(float(textureSize(uSky,0).x))-2.).rgb;
 }
 `;
 export const directAndBounce=`

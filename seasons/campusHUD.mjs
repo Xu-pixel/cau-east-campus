@@ -126,9 +126,13 @@ export function campusHUD({pins,ride,state,actions}){
   lastCheck=-1;previewTarget=null;route=[];setFold(false);
   actions.mapDirty()
  }
- function start(selected){
+ function start(selected,completed=[]){
   plan=selected;arrivalTimer=0;
   journal=plan?.role==='fresh'?createJournal(plan,pins):null;
+  if(journal)for(const name of completed){
+   if(!journal.current?.all.includes(name))break;
+   journal.done.push(name)
+  }
   route=[];previewTarget=null;lastCheck=-1;
   refreshStages();refreshRide()
  }
@@ -185,6 +189,9 @@ export function campusHUD({pins,ride,state,actions}){
  }
  return {
   start,update,openRide,pov,refreshRide,lead,active,goal,
+  // The first estimate may have used the live grid before the compact
+  // path mesh finished loading. Re-evaluate the preview even at rest.
+  refreshRoute(){if(active()){previewTarget=null;lastCheck=-1;actions.mapDirty()}},
   get preview(){return active()?route:[]},
   get menu(){return menu.open},
   get brake(){return brake},release(){brake=false;stop.classList.remove('braking')},
