@@ -307,18 +307,42 @@ function lawn({K,box,api,pt,block}){
  }
 }
 // Stepped base and the inset ground spots.
-function sculpture({K,box,api}){
+function sculpture({K,box,face,api}){
  const z=monument,marble=0xe9e5da,shade=0xccc9c4;
  const {stone,plain,metal,glow}=K;
  box(0xbab2a5,stone,0,.16,z,5.87,.46,3.68);
  box(0xd4cdc2,stone,0,.62,z,4.51,.61,2.93);
  box(0xb5aca0,stone,0,1.23,z,3.08,.078,2.45);
- box(marble,stone,0,1.308,z,2.92,2.61,2.35);
+ // Four courses of pale facing stone. Narrow rebates meet at the
+ // corners and run round the sides, without an extra decal or lettering.
+ const halfWidth=1.46,halfDepth=1.175,bevel=.051;
+ const ring=[[halfWidth-bevel,halfDepth],[halfWidth,halfDepth-bevel],
+  [halfWidth,-halfDepth+bevel],[halfWidth-bevel,-halfDepth],
+  [-halfWidth+bevel,-halfDepth],[-halfWidth,-halfDepth+bevel],
+  [-halfWidth,halfDepth-bevel],[-halfWidth+bevel,halfDepth]];
+ for(let j=0;j<ring.length;j++){
+  const [a,b]=ring[j],[u,v]=ring[(j+1)%ring.length];
+  const count=j%2?3:1,width=Math.hypot(a-u,b-v),q=.004/width;
+  const pt=(t,y,i=0)=>[(a+(u-a)*t)*(1-i/halfWidth),y,z+(b+(v-b)*t)*(1-i/halfDepth)];
+  for(let row=0;row<4;row++){
+   const y=1.308+row*.6525,h=y+.6525;
+   for(let col=0;col<count;col++){
+    const l=col/count,r=(col+1)/count,s=col?l+q:l,t=col<count-1?r-q:r;
+    const color=[marble,0xe6e2d8,0xe7e3db,0xeae6dd][(col+j+row*3)%4];
+    const A=pt(s,y+.005),B=pt(t,y+.005),C=pt(t,h-.005),D=pt(s,h-.005);
+    face(color,plain,A,B,C,D);
+    face(0xbbb6ab,plain,pt(l,y,.006),pt(r,y,.006),B,A);
+    face(0xd6d1c7,plain,D,C,pt(r,h,.006),pt(l,h,.006));
+    if(col)face(0xc4bfb5,plain,pt(l,y,.006),A,D,pt(l,h,.006));
+    if(col<count-1)face(0xb6b2a9,plain,B,pt(r,y,.006),pt(r,h,.006),C)
+   }
+  }
+ }
  box(shade,stone,0,3.918,z,2.94,.058,2.39);
  box(0xe7e1d6,stone,0,3.976,z,2.55,.117,1.88);
  box(shade,stone,0,4.093,z,2.21,.075,1.41);
  for(const d of [-1,1])for(let i=-2;i<=2;i++){
-  box(0x5a5750,metal,i*1.27,.61,z+1.66*d,.132,.023,.13);
+  box(0x5a5750,metal,i*1.27,.62,z+1.66*d,.132,.014,.13);
   box(0xffffdf,glow,i*1.27,.634,z+1.66*d,.092,.01,.092)
  }
  stoneFigure(api,axis,front+z,4.168)

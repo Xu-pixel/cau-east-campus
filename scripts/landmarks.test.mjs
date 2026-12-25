@@ -2,7 +2,9 @@
 // geometry and navigator, including the original pre-cut road surface.
 import {test} from 'bun:test';
 import assert from 'node:assert/strict';
-import {build} from '../grade/site.mjs';
+import {build,K} from '../grade/site.mjs';
+import {Box3,PerspectiveCamera,Scene,Vector3} from 'three';
+import {campusMeshes,viewFilter} from '../grade/visibility.mjs';
 import {closePavingGaps,plazaRuns} from '../seasons/paving.mjs';
 import {navigation} from '../grade/nav.mjs';
 import {labelSlots} from '../seasons/labels.mjs';
@@ -13,6 +15,8 @@ import {secondHallPlan,secondDoor,secondForecourt,secondGaze,secondViews,secondC
 import {facultyCourse,facultyGaze,facultyForecourts,facultyTargets,facultyViews,foodPorch,foodX,hallPorch,hallX,landingTop,linkX,monument,tractor} from '../grade/facultyPlan.mjs';
 import {marketViews,marketTargets,marketCourse,marketGaze,marketForecourts,shopfrontTitle,stalls,workshop,service,residence,
  waterHall,waterWing,waterAxis,porch,sideDoor,curb} from '../grade/marketPlan.mjs';
+import {diningViews,diningTargets,diningCourse,diningGaze,diningForecourts,diningTitle,diningName,
+ hallDoor,dormDoor,printDoor,courtLevel,landing,rampEnd,southWing} from '../grade/diningPlan.mjs';
 import {weepingPagoda} from '../grade/treeForms.mjs';
 import {SX,SZ} from '../grade/survey.mjs';
 import {garden,gardenCourse,gardenPose,gardenViews,gardenTargets,stair,stairEntry,railWidth,ringPoint,galleryLevel,galleryPick} from '../grade/northGardenPlan.mjs';
@@ -20,13 +24,13 @@ import {garden,gardenCourse,gardenPose,gardenViews,gardenTargets,stair,stairEntr
 const meshes=new Map(),plazaBands=[],paving=[];
 const data=build({webLOD:true,filteredJoints:true,plazaBands,emit(part){
  if(part.name.startsWith('29 地形/')&&part.color.some((v,i)=>i%4===3&&v===5))paving.push(part);
- if(/主楼前石雕|主楼北门|一教|二教|馆前|南站|国际学院|操场东|食品学院|圆弧门厅|食院与三教|商业街/.test(part.name))meshes.set(part.name,part)
+ if(/主楼前石雕|主楼前雕塑|主楼北门|一教|二教|馆前|南站|国际学院|操场东|食品学院|圆弧门厅|食院与三教|商业街|二号公寓/.test(part.name))meshes.set(part.name,part)
 }});
 const nav=navigation(data);
 const entrance=name=>data.layout.pins.find(([label])=>label===name).slice(3,5);
 
 test('local landmark meshes have valid vertices and nonzero triangles',()=>{
- for(const token of ['主楼前石雕','主楼北门','一教塔楼','一教柱廊','二教西楼','二教门廊','两教之间的宣传栏','馆前体育群雕','国际学院','南站','操场东','圆弧门厅','三教西庭','东区报告厅南门','履带拖拉机','五四楼','88号楼','蓝白求助柱','沿街店面','留学生公寓','公主楼东入口','街尾 · 暖灰矮楼']){
+ for(const token of ['主楼前石雕','主楼北门','一教塔楼','一教柱廊','二教西楼','二教门廊','两教之间的宣传栏','馆前体育群雕','国际学院','南站','操场东','圆弧门厅','三教西庭','东区报告厅南门','履带拖拉机','五四楼','88号楼','蓝白求助柱','沿街店面','留学生公寓','公主楼东入口','街尾 · 暖灰矮楼','铜色双行门牌','公寓南门','红钢折梯','长车棚','南侧白房']){
   assert([...meshes.keys()].some(key=>key.includes(token)),token)
  }
  for(const [name,{position:p,normal,color,index}] of meshes){
@@ -41,6 +45,66 @@ test('local landmark meshes have valid vertices and nonzero triangles',()=>{
   }
  }
  assert.deepEqual(data.surface.missing,[])
+});
+
+test('stone and bronze figures select one complete range, including after a reflection',()=>{
+ for(const [name,material] of [['主楼前石雕',K.plain],['馆前体育群雕',K.bronze]]){
+  const [b,...extra]=[...meshes.values()].filter(m=>m.name.includes(name));
+  assert(b&&extra.length===0,name);
+  assert(b.index instanceof Uint16Array&&b.distantIndex instanceof Uint16Array);
+  assert(b.distantIndex.length<b.index.length/2);
+  assert(b.color.every((c,i)=>i%4!==3||c===material));
+  const {emit,parts}=campusMeshes(new Scene(),null);
+  emit(b);assert.equal(parts.length,1);
+  const [{geometry:g,userData:{box}}]=parts,view=viewFilter(parts);
+  const cam=new PerspectiveCamera(72,1,.1,500),center=box.getCenter(new Vector3());
+  const check=near=>{
+   const {start,count}=g.drawRange;
+   const slice=g.index.array.subarray(start,start+count);
+   assert.deepEqual(slice,near?b.index:b.distantIndex);
+  };
+  const draw=(distance,pass=0)=>{
+   cam.position.copy(center);cam.position.y+=distance;cam.position.z+=1;
+   cam.lookAt(center);cam.updateMatrixWorld();
+   view.select(cam,cam.position,true,pass);
+   assert(parts[0].visible,name)
+  };
+  view.restore(()=>true);check(true);
+  draw(10);check(true);
+  draw(33,1);check(false);
+  draw(33);check(true);
+  draw(100);check(false);
+  view.restore(()=>true);check(true);
+  const p=b.position,index=b.distantIndex,coarse=new Box3();
+  for(let i=0;i<index.length;i+=3){
+   const triangle=[0,1,2].map(k=>new Vector3().fromArray(p,3*index[i+k]));
+   const [a,b,c]=triangle;
+   for(const v of triangle)coarse.expandByPoint(v);
+   assert(b.sub(a).cross(c.sub(a)).length()>1e-10,name)
+  }
+  // A coarser surface must keep the crown, the toes and both outer edges.
+  assert(coarse.min.distanceTo(box.min)<.045&&coarse.max.distanceTo(box.max)<.045);
+  g.dispose()
+ }
+});
+
+test('water tower ivy reaches the tank but leaves the garden medallion and bridge door clear',()=>{
+ const parts=[...meshes.values()].filter(m=>m.name.endsWith('水塔攀藤叶'));
+ assert.equal(parts.length,1);
+ const [{position:p,index,color,shadow}]=parts;
+ assert(index instanceof Uint16Array&&!shadow);
+ assert(color.every((c,i)=>i%4!==3||c===K.ivy));
+ let west=0,east=0,top=0;
+ for(let i=0;i<p.length;i+=3){
+  const dx=p[i]-garden.x,y=p[i+1],dz=p[i+2]-garden.tower;
+  const r=Math.hypot(dx,dz);
+  assert(r>2.55&&r<4.66);
+  if(dx<0)west++;else east++;
+  if(y>20)top++;
+  if(dz< -3&&y>garden.top+.1&&y<garden.top+2.55)assert(Math.abs(dx)>.78);
+  if(Math.abs(y-4.39)<.65)assert(Math.abs(Math.atan2(dz,dx)-.687)>.16)
+ }
+ assert(top>0&&west>east*2)
 });
 
 function walk(a,b,direct=false){
@@ -410,7 +474,7 @@ test('the street stays outside the shops, the dormitory and both wings of 88',()
  walk([sideDoor.x+1.76,sideDoor.z],entrance('公主楼东侧'),true);
  walk([sideDoor.x-2.571,sideDoor.z-11.6],entrance('公主楼东侧'),true);
  walk([210.27,388.81],[210.27,407.95],true);
- for(const label of ['金仁亮眼镜','博雅信诚超市','金光红文体店','电脑维修','水果店','益达通图书','腾飞科技','留学生公寓'])
+ for(const label of ['金仁亮眼镜店','博雅信诚超市','金光红文体店','晨梦园超市','农泽学优商贸中心','电脑维修','水果店','益达通图书','腾飞科技','女生公寓'])
   assert(data.signs.some(({text})=>label===text),label)
 });
 
@@ -444,18 +508,114 @@ test('wide and narrow signs share free space without overlapping or downscaling'
  }
 });
 
-test('pending dining locations leave the ICB approach unmarked and passable',()=>{
- const dining=/风味餐厅|公寓四食堂/;
- assert(!data.signs.some(({text})=>dining.test(text)));
- assert(!data.layout.pins.some(([name])=>dining.test(name)));
+test('the two dining names share one west entrance northeast of the college',()=>{
  const gate=entrance('国际学院');
  assert(Math.hypot(gate[0]-206.62,gate[1]-262.03)<.001);
- // A guessed two-storey extension once blocked this strip beside residence 2.
- assert(!data.layout.buildings.some(([l,n,r,s])=>l<231&&r>231&&n<225&&s>225));
- assert(!data.obstacles.some(([l,n,r,s])=>l<244&&r>223&&n<229&&s>221));
- // The footpath stops at x=223.92. The rest is outside the walking grid.
+ const rows=data.signs.filter(o=>/风味餐厅|公寓四食堂/.test(o.text));
+ assert.equal(rows.length,2);
+ const [upper,lower]=rows;
+ assert(upper.text==='风味餐厅'&&lower.text==='公寓四食堂'&&upper.y>lower.y);
+ assert(upper.dir==='w'&&lower.dir==='w'&&upper.x===lower.x&&upper.z===lower.z);
+ assert.equal(data.layout.pins.filter(([name])=>/风味餐厅|公寓四食堂/.test(name)).length,1);
+ const door=entrance('风味餐厅');
+ assert(Math.hypot(door[0]-hallDoor[0],door[1]-hallDoor[1])<.01);
+ const bearing=Math.atan2(upper.x-gate[0],gate[1]-upper.z);
+ assert(bearing>Math.PI/6&&bearing<Math.PI/3);
+ assert.equal(diningTitle(...door),diningName);
+ assert.equal(diningTitle(...gate),undefined);
+ // Keep the middle of the apron open, with the vestibule as a hard stop.
  walk([218,225],[223.7,225],true);
- assert(!nav.open(256,225),'keep residence 2 solid')
+ walk([223.7,225],door,true);
+ walk(gate,door);
+ assert(nav.open(231,225)&&!nav.open(234.42,door[1])&&!nav.open(256,225));
+ assert(!nav.open(303,printDoor[1])&&!nav.open(306,241));
+ for(const [name,[x,z]] of diningForecourts){
+  assert.deepEqual(nav.landing(x,z),[x,z],name);
+  walk([x,z],entrance(name))
+ }
+});
+
+test('the short dining walk frames both the plaque and the foot of the doors',()=>{
+ const [x,z]=diningTargets[0],[a,,b,,,,fov]=diningViews[0][2];
+ const path=diningCourse(nav,[a,b],[x,z]);
+ const [yaw,pitch]=diningGaze([path.at(-1)],[x-.12,z]);
+ const sign=data.signs.find(o=>o.text==='风味餐厅');
+ const h=fov*Math.PI/360,eye=nav.height(x,z)+1.67;
+ const halfWidth=Math.atan(390/844*Math.tan(h+18*(1.49-390/844)*Math.PI/360));
+ assert(Math.abs(yaw-Math.PI/2)<.01);
+ assert(pitch-h<Math.atan2(altitude(233.78,z)-eye,233.78-x));
+ assert(pitch+h>Math.atan2(sign.y+1-eye,sign.x-x));
+ assert(halfWidth>Math.atan2(3.37,sign.x-x))
+});
+
+test('the filmed loop looks towards the gym then finishes facing the restaurant',()=>{
+ const [x,,z]=diningViews[2][2],end=diningTargets[2];
+ const approach=diningCourse(nav,[x,z],end);
+ // Within one crossing but outside the automatic return tolerance.
+ const gap=Math.hypot(x-end[0],z-end[1]);
+ assert(gap>1.25&&gap<4);
+ const i=approach.findIndex(([u,v])=>u<170&&v>254&&v<263);
+ assert(i>0);
+ const [west]=diningGaze(approach.slice(i+1),approach[i]);
+ assert(Math.sin(west)<-.65);
+ const p=approach.at(-2),[yaw]=diningGaze([end],p);
+ const bearing=Math.atan2(hallDoor[0]-p[0],p[1]-hallDoor[1]);
+ assert(Math.cos(yaw-bearing)>.985);
+ assert(diningTargets.at(-1)[0]<160)
+});
+
+test('the apartment landing is reachable from both the steps and the ramp',()=>{
+ const {x,z,count,run,rise}=landing;
+ for(let i=0;i<count;i++){
+  const a=z-(.5+i)*run;
+  assert(Math.abs(nav.height(x,a)-altitude(x,a)-courtLevel-(1+i)*rise)<.001)
+ }
+ const ramp=[rampEnd+.723,dormDoor[1]];
+ for(const a of [[x,248.14],ramp]){
+  walk(a,dormDoor,true);walk(dormDoor,a,true)
+ }
+ assert(!nav.open(x,southWing.s-.1));
+ walk([224,286.46],[224,291.65],true);
+ walk([203.81,286.46],[203.81,292.55],true);
+ walk([196,286.46],[196,292.55],true)
+});
+
+test('the filmed south loop and the shorter stops work in both directions',()=>{
+ for(const [i,[name,,[x,,z]]] of diningViews.entries()){
+  const start=[x,z],goal=diningTargets[i];
+  assert.deepEqual(nav.spawn(x,z),start,name);
+  for(const [a,b] of [[start,goal],[goal,start]]){
+   const line=diningCourse(nav,a,b);
+   assert(line?.length&&Math.hypot(line.at(-1)[0]-b[0],line.at(-1)[1]-b[1])<.05,name+' missing route');
+   let p=a,lastYaw;
+   for(let j=0;j<line.length;j++){
+    const tail=line.slice(j);
+    const q=line[j],n=Math.ceil(Math.hypot(q[0]-p[0],q[1]-p[1])/.057);
+    walk(p,q,true);
+    for(let k=0;k<n;k++){
+     const t=k/n,pos=[p[0]*(1-t)+q[0]*t,p[1]*(1-t)+q[1]*t],m=data.surface.material(...pos);
+     const [yaw,pitch]=diningGaze(tail,pos);
+     assert(Number.isFinite(yaw)&&Number.isFinite(pitch),name);
+     if(lastYaw!==undefined){
+      const d=yaw-lastYaw;
+      assert(Math.abs(Math.atan2(Math.sin(d),Math.cos(d)))<.31,name+' sharp turn at '+pos)
+     }
+     lastYaw=yaw;
+     assert(m>=0&&m!==8,name+' leaves paving on '+p+' to '+q)
+    }
+    p=q
+   }
+   if(name==='沿实拍路线逛南区'){
+    const stops=[diningViews[0],diningViews[4],diningViews[6],diningViews[7],diningViews[8],
+     diningViews[9],marketViews[0],marketViews[6],marketViews[9],diningViews[10]];
+    const order=stops.map(([,,[u,,v]])=>line.findIndex(([l,r])=>Math.hypot(l-u,r-v)<.05));
+    if(a===goal)order.reverse();
+    assert(order.every((at,j)=>at>=0&&(!j||at>order[j-1])),name+' missed a turn')
+   }
+  }
+ }
+ assert.equal(diningCourse(nav,[208,225],printDoor),undefined);
+ assert.equal(diningCourse({route:()=>[]},[diningViews[0][2][0],diningViews[0][2][2]],diningTargets[0]),undefined)
 });
 
 test('ICB ramp, landing and stairs are continuous in both directions',()=>{

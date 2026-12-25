@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import {launchBrowser} from './browser.mjs';
 import {previewSite} from './preview-site.mjs';
+import {slotIndex} from '../seasons/lightSlots.mjs';
 
 const browser=await launchBrowser(),errors=[];
 const p=await browser.newPage({viewport:{width:1152,height:648}});
@@ -31,10 +32,15 @@ try{
  await speed(110,1000000);
  const firstScan=p.waitForRequest(/\.jpg$/,{timeout:60000});
  const start=performance.now();
- await site.goto('');
+ const snow=process.argv[2]==='snow';
+ const slot=minute=>slotIndex(snow?[3,minute,3]:[1,minute,0]);
+ const delayed='/gi'+String(slot(390)).padStart(3,'0')+'-';
+ const latest=String(slot(1018));
+ await site.goto(snow?'snow':'');
  await p.waitForSelector('#loader[hidden]',{state:'attached',timeout:60000});
  const ms=Math.round(performance.now()-start);
  await p.waitForSelector('#view[data-light="ready"]');
+ assert.equal(await p.getAttribute('#view','data-slot'),String(slot(snow?1077:600)));
  const boot=await p.evaluate(()=>performance.getEntriesByType('resource')
   .filter(r=>!r.name.endsWith('.hdr')&&!r.name.endsWith('.jpg'))
   .map(r=>[new URL(r.name).pathname,r.encodedBodySize]));
@@ -44,6 +50,12 @@ try{
  assert(total<4000000);
  console.log(ms+' ms to interact at 8 Mbit/s, boot resources including first GI slot',total,'bytes');
  assert.equal(await p.getAttribute('#view','data-detail'),'loading');
+ if(!snow){
+  // The landing page owns keyboard input until the visitor chooses a route.
+  await p.click('#freeCampus');
+  await p.locator('#arrival').waitFor({state:'hidden'});
+  assert.equal(await p.getAttribute('#view','data-detail'),'loading')
+ }
  await p.keyboard.press('v');
  await p.waitForFunction(()=>document.getElementById('fly').getAttribute('aria-pressed')==='true');
  await p.keyboard.press('v');
@@ -57,7 +69,7 @@ try{
  await p.route(/\/gi\d+-.*\.bin$/,async route=>{
   const path=route.request().url();
   if(fail){fail=false;return route.abort()}
-  if(path.includes('/gi145-'))await late;
+  if(path.includes(delayed))await late;
   return route.fallback()
  });
  const select=minute=>p.evaluate(n=>document.querySelector('[data-hour="'+n+'"]').click(),minute);
@@ -65,12 +77,12 @@ try{
  await p.waitForSelector('#view[data-light="failed"]');
  await p.evaluate(()=>document.getElementById('retryLight').click());
  await p.waitForSelector('#view[data-light="ready"]');
- const requested=p.waitForRequest(/\/gi145-/);
+ const requested=p.waitForRequest(r=>new URL(r.url()).pathname.includes(delayed));
  await select(390);await requested;
  await select(1018);
- await p.waitForSelector('#view[data-slot="150"][data-light="ready"]');
+ await p.waitForSelector('#view[data-slot="'+latest+'"][data-light="ready"]');
  unblock();await p.waitForTimeout(200);
- assert.equal(await p.getAttribute('#view','data-slot'),'150');
+ assert.equal(await p.getAttribute('#view','data-slot'),latest);
  release();
  await p.waitForSelector('#view[data-detail="failed"]');
  await p.keyboard.press('c');

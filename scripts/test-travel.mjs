@@ -7,6 +7,7 @@ import {mkdirSync,readFileSync,writeFileSync,unlinkSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {flightLimit} from '../grade/flight.mjs';
+import {academicStops} from '../grade/westAcademicPlan.mjs';
 
 const out=resolve('artifacts/checks/travel');
 mkdirSync(out,{recursive:true});
@@ -63,7 +64,10 @@ async function desktop(){
  await p.waitForTimeout(600);await shot('library');
  assert.deepEqual(lib.day,first.day);assert.equal(lib.path,0);
  await p.mouse.move(630,350);await p.mouse.wheel(0,-106);
- await wait(()=>window.pose().fov<54);assert.equal((await pose()).atlas.width,first.atlas.width);
+ // A bookmarked walk may start with a different lens. One notch must
+ // change the walking FOV by the wheel delta and leave the map untouched.
+ await p.waitForFunction(fov=>Math.abs(window.pose().fov-(fov-106*.0011*19))<.01,lib.fov,{timeout:12000});
+ assert.equal((await pose()).atlas.width,first.atlas.width);
  await key('m');await p.click('#northMap');await mapPoint('北区家属院');
  assert((await pose()).z< -460);
  await key('m');await p.selectOption('#destinations',{label:'东操场'});
@@ -75,7 +79,9 @@ async function desktop(){
  await wait(()=>window.pose().height>8);
  await p.keyboard.down('Shift');await p.keyboard.down('e');
  await wait(()=>window.pose().height===80);
- await p.keyboard.up('e');await p.keyboard.up('Shift');
+ await p.keyboard.up('e');
+ // The boost modifier can be released one or more frames later.
+ await p.waitForTimeout(120);await p.keyboard.up('Shift');
  let high=await pose();
  assert.equal(high.height,flightLimit);assert(Math.abs(high.agl-flightLimit)<1e-4);
  await p.keyboard.down('w');
@@ -90,7 +96,69 @@ async function desktop(){
  const landed=await pose();assert(landed.ground&&landed.height===0);
  assert.deepEqual(await p.evaluate(()=>window.verifyLandings()),[]);
  await key('v');await key('g');assert.equal((await pose()).height,0);
- console.log('Desktop: map, zoom, walking route, flight, 3–80 m altitude, landing, preset reset OK');
+ // Wait for the camera to render at the walking origin before measuring
+ // the jump. The preceding frame can still belong to the flight.
+ await wait(()=>{
+  const {x,z,eye,agl}=window.pose();
+  return Math.hypot(x-eye[0],z-eye[2])<.12&&Math.abs(agl-1.67)<.12
+ });
+ const rest=await pose();
+ await key('Space');
+ await p.waitForFunction(y=>window.pose().eye[1]>y+.16,rest.eye[1]);
+ assert.equal((await pose()).height,0);
+ await p.waitForTimeout(720);
+ await key('Space');await key('Space');
+ await wait(()=>window.pose().height>=3);
+ const hover=await pose();
+ await p.waitForTimeout(420);
+ assert(Math.abs((await pose()).height-hover.height)<.2);
+ await p.keyboard.down('Space');
+ await p.waitForFunction(h=>window.pose().height>h+3,hover.height);
+ await p.keyboard.up('Space');
+ const up=await pose();
+ await p.keyboard.down('Shift');
+ await p.waitForFunction(h=>window.pose().height<h-1,up.height);
+ await p.keyboard.up('Shift');
+ await p.waitForTimeout(360);
+ await key('Space');await key('Space');
+ const down=await pose();
+ assert(down.ground&&down.height===0);
+ console.log('Tap jump, double Space, hover, hold Space, Shift and safe landing OK');
+ // One shared name in the dropdown, a clear forecourt on jump, and the
+ // actual winter doors (rather than the middle of the podium) on foot.
+ const meal='风味餐厅 · 公寓四食堂';
+ await key('m');
+ assert.equal(await p.locator('#destinations option').filter({hasText:/风味餐厅|公寓四食堂/}).count(),1);
+ await p.selectOption('#destinations',{label:meal});
+ // A map jump changes the walking point immediately. The Three camera
+ // follows it on the next rendered frame, including on a busy GPU.
+ await wait(()=>{const {eye,x,z}=window.pose();return Math.hypot(eye[0]-x,eye[2]-z)<.04});
+ const front=await pose();
+ assert(front.ground&&front.direction[0]>.86&&Math.hypot(front.x-217.06,front.z-223.15)<.04);
+ await key('m');await p.click('#meMap');
+ const labels=(await pose()).labels.map(([name])=>name);
+ assert(labels.includes('风味餐厅')&&labels.includes('二号公寓'));
+ await shot('dining-map');
+ await p.click('#walkMap');await p.selectOption('#destinations',{label:meal});
+ assert((await pose()).path>0);
+ await key('r');assert.equal(await p.getAttribute('#walk','aria-label'),'继续漫步');
+ await key('r');await wait(()=>!window.pose().path);
+ const atDoor=await pose();
+ assert(atDoor.ground&&Math.hypot(atDoor.x-232.99,atDoor.z-222.12)<.14);
+ for(const {name,eye:[x,z],look:[u,v]} of academicStops){
+  await key('m');await p.click('#jumpMap');
+  // 理学院 also occurs at the end of 经济管理学院. Match an entire
+  // component of the displayed name, including either of the short aliases.
+  const labels=await p.locator('#destinations option').allTextContents();
+  const hits=labels.filter(label=>label.split(' · ').includes(name));
+  assert.equal(hits.length,1,name);
+  await p.selectOption('#destinations',{label:hits[0]});
+  await wait(()=>{const {eye,x,z}=window.pose();return Math.hypot(eye[0]-x,eye[2]-z)<.04});
+  const at=await pose();
+  assert(at.ground&&Math.hypot(at.x-x,at.z-z)<.05,name+' landing');
+  assert((at.direction[0]*(u-x)+at.direction[2]*(v-z))/Math.hypot(u-x,v-z)>.89,name+' facing away')
+ }
+ console.log('Desktop: west academic arrivals, dining entrance, map, zoom, walking route, flight, 3–80 m altitude, landing, preset reset OK');
  await p.close()
 }
 async function mobile(){

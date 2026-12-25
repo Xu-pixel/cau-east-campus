@@ -6,6 +6,8 @@ import {HDRLoader} from 'three/addons/loaders/HDRLoader.js';
 import {canopy,sway} from './canopy.mjs';
 import {undergrowth,boxwood} from './planting.mjs';
 import {presets,skyRig} from './daylight.mjs';
+import {placeShadow,shadowReceivers} from './shadowGrid.mjs';
+import {waterReceivers,channelY,pavingY} from './reflectionZones.mjs';
 import {fieldTexture} from './field.mjs';
 import {resources} from './resources.ts';
 import {pavingSource} from './paving.mjs';
@@ -22,14 +24,16 @@ import {barkTexture} from '../grade/surface.mjs';
 import {occlusionMap,textSigns} from './maps.mjs';
 import {bakedLight,unpack} from './bakedLight.mjs';
 import horizon from './horizon.wgsl';
-import lampSource from './lamps.wgsl';
+import lamps from './lamps.wgsl';
+import {lampShader} from './lampLayout.mjs';
+import {prepareLampMap} from './lampField.mjs';
 import radiance from './lighting.wgsl';
 import cutout from './cutout.wgsl';
 import skySource from './atmosphere.wgsl';
 import finishes from './finishes.wgsl';
 import weathering from './wear.wgsl';
 import {westShade} from './westShade.mjs';
-const lightingSource=radiance.replace('// @finishes',finishes).replace('// @wear',weathering).replace('// @lamps',lampSource).replace('// @horizon',horizon).replace('// @westShade',westShade(true));
+const lightingSource=radiance.replace('// @finishes',finishes).replace('// @wear',weathering).replace('// @lamps',lampShader(lamps)).replace('// @horizon',horizon).replace('// @westShade',westShade(true));
 import {resolutionPlan} from './resolution.mjs';
 import {postChain} from './post.mjs';
 import {CampusCamera,reverseDepth,drawPerspective} from './depth.mjs';
@@ -70,10 +74,15 @@ export function recommendedQuality(){
  return 'auto'
 }
 export async function init(canvas,quality=recommendedQuality(),starter,lightChange,advance){
- if(!navigator.gpu)throw Error('这里没有可用的 WebGPU。请用开启图形加速的 Edge 或 Chrome 打开，或切换至 WebGL 流畅版。');
- const renderer=new T.WebGPURenderer({canvas,alpha:false,antialias:false,powerPreference:'high-performance',trackTimestamp:false});
- await renderer.init();
- if(!renderer.backend.isWebGPUBackend)throw Error('浏览器没有提供原生 WebGPU，请开启硬件加速或打开流畅版。');
+ let renderer;
+ try{
+  if(!navigator.gpu)throw Error('WebGPU 不可用');
+  renderer=new T.WebGPURenderer({canvas,alpha:false,antialias:false,powerPreference:'high-performance',trackTimestamp:false});
+  await renderer.init();
+  if(!renderer.backend.isWebGPUBackend)throw Error('浏览器没有提供原生 WebGPU');
+ }catch(cause){
+  throw Object.assign(Error('无法初始化 WebGPU',{cause}),{code:'WEBGPU_INIT'})
+ }
  const device=renderer.backend.device;
  let error=null;
  device.addEventListener('uncapturederror',e=>{error??=e.error;console.error(e.error.message)});
@@ -89,20 +98,28 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
  advance?.(33);
  await progress('正在加载树叶与地表纹理');
  const day=texture(hdr(skies[0])),dusk=texture(hdr(skies[1]));
- const surfaces=texture(bank.surfaces),cracks=texture(bank.cracks);
- const shrub=texture(boxwood());
- await yieldToBrowser();
- const leaf=texture(leafTexture(T));
- await yieldToBrowser();
- const winter=texture(winterPlantTexture(T));
- const markings=texture(fieldTexture(T));
- await yieldToBrowser();
+ const surfaces=texture(bank.surfaces);
+ // Run the mesh worker in parallel with the procedural texture generators.
+ async function plantTextures(){
+  await yieldToBrowser();
+  const shrub=texture(boxwood());
+  await yieldToBrowser();
+  const leaf=texture(leafTexture(T));
+  await yieldToBrowser();
+  const winter=texture(winterPlantTexture(T));
+  const markings=texture(fieldTexture(T));
+  return {shrub,leaf,winter,markings}
+ }
  const primary=new T.NodeMaterial();primary.side=T.DoubleSide;primary.toneMapped=false;
  const {parts,attach}=campusMeshes(scene,primary),visibility=viewFilter(parts);
  const patina=uniform(1),wind=uniform(new T.Vector4(0,.82,0,0));
  advance?.(37,240,'图书馆与广场');
- const {data,K,plazaBands,wear,surface,planting:roots,shoots:branchesByCell}=
-  await loadCampus({gpu:true,wood:bank.wood?.image},attach,advance);
+ const [{data,K,plazaBands,wear,surface,planting:roots,shoots:branchesByCell},
+  {shrub,leaf,winter,markings}]=await Promise.all([
+   loadCampus({gpu:true,wood:bank.wood?.image},attach,advance),plantTextures()
+  ]);
+ const hull=shadowReceivers(data);
+ const cracks=texture(prepareLampMap(bank.cracks,data,parts));
  const tile=i=>{
   const {data,width:w}=surface;
   const a=new T.DataTexture(data.subarray(i*4*w*w,(i+1)*4*w*w),w,w);
@@ -298,7 +315,7 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
   cam.aspect=output.width/output.height;cam.updateProjectionMatrix();
   renderer.setSize(output.width,output.height,false);
   const {width:w,height:h}=effects;
-  const scale=fine?.64:quality==='auto'?.52:.41;
+  const scale=fine?.64:quality==='auto'?.52:quality==='eco'?.35:.41;
   const current=renderer.getRenderTarget();
   try{
    for(const rt of [liquid,facade]){
@@ -353,7 +370,7 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
     // Keep the same pivot on consecutive time-of-day updates and head turns.
     center.copy(cam.position).round()
    }
-   camera.position.copy(sun.value).multiplyScalar(1024).add(center);camera.lookAt(center);camera.updateMatrixWorld();camera.updateProjectionMatrix();
+   placeShadow(camera,sun.value,center,1024,span,rt.width,i?hull:null);
    matrix.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
    for(const m of parts)m.visible=m.userData.active&&m.castShadow&&!m.userData.land;
    renderer.setRenderTarget(rt);renderer.render(scene,camera)
@@ -362,7 +379,9 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
  }
  const mirror=new CampusCamera();
  function reflectCamera(source,out,axis,offset,side,plane){
-  out.copy(source);out.position[axis]=offset*2-source.position[axis];
+  // The camera also sees foreground-only geometry such as the rider.
+  // Mirror targets use the campus layer, matching the solar shadow cameras.
+  out.copy(source);out.layers.set(0);out.position[axis]=offset*2-source.position[axis];
   const forward=source.getWorldDirection(v());forward[axis]*=-1;
   out.up.set(0,1,0).applyQuaternion(source.quaternion);out.up[axis]*=-1;
   out.lookAt(forward.add(out.position));out.updateMatrixWorld(true);
@@ -383,8 +402,7 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
   {id:3,b:box(77,-.2,38.5,171,46,41.1),axis:'z',at:40.88,side:1},
   {id:2,b:box(-32,0,-46.4,54,35.9,-43.6),axis:'z',at:-45.34,side:1}
  ];
- const channel=box(23.48,.15,28.4,41.05,.2,31.8);
- const ground=box(-750,-4,-850,720,8,730);
+ const {channel,ground}=waterReceivers(T.Box3,T.Vector3);
  const frustum=new T.Frustum(),vp=new T.Matrix4();
  function surfacesInView(view){
   const {x,y,z}=view.position;
@@ -396,7 +414,7 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
     id===3?z>42&&z<96&&x>0:x>-78&&x<85&&z> -45.34&&z<79));
   // Keep the ground projection stable if the channel enters or leaves a wet view.
   const groundReflection=wet||!pool;
-  const planeY=groundReflection ? .035 : .171;
+  const planeY=groundReflection?pavingY:channelY;
   return {pool,wet,wallHit,planeY}
  }
  function reflectViews(){
@@ -428,8 +446,8 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
   visibility.select(cam,cam.position,true,0);
   const cold=calendar[0]===3||calendar[2]===3;
   garden.prepare(cam,mode===2||calendar[2]===3,cold);
-  branches.prepare(cam,mode===2?0:cold?5.3:quality==='smooth'?6.5:quality==='auto'?8.2:9.5,
-   quality==='smooth'?330:quality==='auto'?590:800,cold);
+  branches.prepare(cam,mode===2?0:quality==='eco'?4.3:cold?5.3:quality==='smooth'?6.5:quality==='auto'?8.2:9.5,
+   quality==='eco'?210:quality==='smooth'?330:quality==='auto'?590:800,cold);
   drawPerspective(renderer,target,scene,cam);
   post.render();frames++;cut=false;
   // A slow native frame may span multiple RAFs. Avoid building a queue
@@ -481,7 +499,7 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
  let uploading=false;
  async function enhance(notify){
   const [textures,skies]=await Promise.all([materialBank(T,null,notify,true),fullSkies()]);
-  const next=[textures.surfaces,textures.cracks,...skies.map(hdr)];
+  const next=[textures.surfaces,prepareLampMap(textures.cracks,data,parts,cracks.value),...skies.map(hdr)];
   const nodes=[surfaces,cracks,day,dusk];
   if(textures.wood){next.push(textures.wood);nodes.push(bark)}
   // Keep rendering the preview until every mip chain is complete.
@@ -489,6 +507,11 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
   try{
    for(const map of next)await stageMap(map);
    await device.queue.onSubmittedWorkDone()
+  }catch(error){
+   // These candidates have never been bound. Keep the active preview
+   // usable (including lazy samplers) and release the aborted upgrade.
+   for(const map of next)map.dispose();
+   throw error
   }finally{uploading=false}
   // Three lazily clones bindings for objects that enter the frustum later.
   // Disposing the small original textures would clear those sampler references.
@@ -497,7 +520,7 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
   skyDirty=cut=true;
   return textures.surfaces.image.width
  }
- return {data,renderer,gpu,T,cam,scene,lens,shared,render,resize,setMode,enhance,irradiance,prepareMaterials,prepareTurns,
+ return {data,renderer,gpu,T,N,rideLights:{sun,key,sky},cam,scene,lens,shared,render,resize,setMode,enhance,irradiance,prepareMaterials,prepareTurns,
   sceneSize,
   get uploading(){return uploading},
   get refining(){return refining!==null},
@@ -507,7 +530,7 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
   setWear(v){patina.value=Math.min(1.4,Math.max(0,v));cut=true},
   resetExposure(){exposure.value=envExposure},
   get exposure(){return exposure.value},set exposure(value){exposure.value=value},
-  discontinuity(){cut=true},setQuality(q){quality=q;resize()},
+  discontinuity(){cut=true},setQuality(q){if(q!==quality){quality=q;resize()}},
   async ready(){await device.queue.onSubmittedWorkDone();if(error)throw Error(error.message.slice(0,320))}
  }
 }

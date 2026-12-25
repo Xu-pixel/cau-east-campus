@@ -54,16 +54,15 @@ export function westCorner(api,layout){
  flat(0xb3ab9f,pave,-43.92,-.03,-78,1.95,65);
  flat(0xb8ac97,pave,-40.63,.005,-136.53,10.6,6.8);
  flat(0xbfac94,pave,-41.8,-.014,-155.17,6.8,30.7);
- flat(0x968877,frame,-40.35,.011,-133.26,10.13,.106);
- for(let i=0;i<28;i++)flat(0x8d8172,frame,-45.69+i*.376,.012,-136.5,.015,6.3);
- for(let j=0;j<15;j++)flat(0x9e8d79,frame,-40.6,.012,-139.65+j*.434,10.41,.009);
+ // Retain the survey cut sources only. The graded road now supplies
+ // its own kerb and asphalt under the original pedestrian crossing.
  for(let i=0;i<=8;i++){
-  const a=i*Math.PI/16;
-  box(0xb5afa1,stone,-46.47-Math.cos(a)*2.26,-.062,-141.25+Math.sin(a)*2.51,.43,.146,.43)
+  const a=i*Math.PI/16,x=-46.47-Math.cos(a)*2.26,z=-141.25+Math.sin(a)*2.51;
+  const y=-.062,r=.215;
+  face(0xb5afa1,stone,[x-r,y,z-r],[x+r,y,z-r],[x+r,y,z+r],[x-r,y,z+r])
  }
- flat(0x494949,frame,-43.28,.018,-138.7,6.44,.108);
- flat(0x696661,metal,-46.67,-.031,-136.0,.41,2.06);
- for(let j=0;j<6;j++)flat(0xd3af49,plain,-46.67,-.02,-136.83+j*.31,.29,.126);
+ box(0x696661,metal,-46.67,-.123,-136,.41,.034,2.06);
+ for(let j=0;j<6;j++)flat(0xd3af49,plain,-46.67,-.085,-136.83+j*.31,.29,.126);
  tree(-44.41,-133.2,12.31,4.33,0);
  for(const [x,z] of [[-30.63,-120.6],[-30.64,-132.23]])tree(x,z,7.52,2.19);
  for(let j=0;j<2;j++){
@@ -160,8 +159,8 @@ export function westCorner(api,layout){
  group('15 交通/西北角斜车位与路锥');
  for(const z of [-139.65,-139.15]){
   const x=-47.27;
-  post(0x30302b,frame,x,-.034,z,.207,.059,8);post(0x373938,frame,x,.012,z,.133,.591,9,.023);
-  for(let j=0;j<2;j++)post(0xbcd343,plain,x,.121+j*.211,z,.121-j*.041,.107,9,.099-j*.041)
+  post(0x30302b,frame,x,-.121,z,.207,.059,8);post(0x373938,frame,x,-.075,z,.133,.591,9,.023);
+  for(let j=0;j<2;j++)post(0xbcd343,plain,x,.034+j*.211,z,.121-j*.041,.107,9,.099-j*.041)
  }
  group('23 冬季/林带和坡口融雪',false);
  for(const [X,Z,w,d] of [[-38.02,-123,1.18,19],[-42.35,-126,4,8],[-42.35,-115,3.6,7],[-32.18,-131,2,1.38]]){

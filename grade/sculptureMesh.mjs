@@ -13,7 +13,7 @@ export function spline(points,t){
 }
 
 export function sculptureMesh(api,name,material,x0=0,y0=0,z0=0,scale=1){
- const pos=[],norm=[],rgb=[],uv=[],ids=[];
+ const pos=[],norm=[],rgb=[],uv=[],ids=[],distant=[];
  const point=([x,y,z])=>[DX(x0+scale*x),y0+scale*y,DZ(z0+scale*z)];
  function grid(w,h,at,tint=1,wrap=false,reverse=false,color=0xebe8e2){
   const stride=wrap?w:w+1,first=pos.length/3,pts=[];
@@ -28,11 +28,33 @@ export function sculptureMesh(api,name,material,x0=0,y0=0,z0=0,scale=1){
    rgb.push(Math.round((color>>16)*v),Math.round((color>>8&255)*v),Math.round((color&255)*v),material);uv.push(0,0);
    if(i<w&&j<h)ids.push(...(reverse?[a,d,b,b,d,c]:[a,b,d,b,c,d]).map(t=>first+t))
   }
+  // Reuse vertices and normals. Always hit both ends of an open seam
+  // and preserve the complete circumference of small capped sections.
+  const cuts=n=>n<=6?n:Math.ceil(n/(n>=60?4:n>=24?3:2));
+  const cols=wrap&&w<=16?w:cuts(w),rows=cuts(h);
+  const vertex=(i,j)=>first+id(Math.round(w*i/cols),Math.round(h*j/rows));
+  for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+   const a=vertex(i,j),b=vertex(i+1,j),c=vertex(i+1,j+1),d=vertex(i,j+1);
+   if(reverse)distant.push(a,d,b,b,d,c);
+   else distant.push(a,b,d,b,c,d)
+  }
+ }
+ // Planar ends and cast ridges share the indexed batch with the curved skin.
+ function triangle(color,a,b,c,tint=1){
+  const n=unit(cross(sub(b,a),sub(c,a))).map(q=>Math.round(q*127));
+  const i=pos.length/3;
+  for(const p of [a,b,c]){
+   pos.push(...point(p));norm.push(...n);
+   rgb.push(Math.round((color>>16)*tint),Math.round((color>>8&255)*tint),Math.round((color&255)*tint),material);
+   uv.push(0,0)
+  }
+  ids.push(i,i+1,i+2);distant.push(i,i+1,i+2)
  }
  function finish(){
-  api.emit({name,shadow:true,
+  const Index=pos.length<3*65535?Uint16Array:Uint32Array;
+  api.emit({name,shadow:true,distantIndex:Index.from(distant),
    position:Float32Array.from(pos),normal:Int8Array.from(norm),color:Uint8Array.from(rgb),
-   uv:Uint8Array.from(uv),index:(pos.length<3*65535?Uint16Array:Uint32Array).from(ids)})
+   uv:Uint8Array.from(uv),index:Index.from(ids)})
  }
- return {grid,finish}
+ return {grid,triangle,finish}
 }

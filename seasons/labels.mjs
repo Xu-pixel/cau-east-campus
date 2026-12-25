@@ -1,22 +1,32 @@
 // Shared raster, separate placements. A row of wide shop signs would
 // otherwise leave enough scattered space for the smaller single glyphs
 // but no continuous strip for the next sign. Pack widest first and fill
-// those gaps without changing raster sizes or the 2048² texture budget.
+// those gaps without changing raster widths or the 2048² texture budget.
 export function labelSlots(signs){
  const cells=new Map(),rows=[],height=126;
  const placements=signs.map(({text,w,color,style},source)=>{
-  const dw=Math.min(2016,Math.max(226,Math.round(186*w),text.length*45));
-  const key=JSON.stringify([text,color,style,dw]);
+  // Narrow plate digits share the same 48 px raster across the campus,
+  // regardless of the local survey stretch. Keep full shop and hall signs.
+  // The smaller return-wall addresses use the entrance plate's glyphs.
+  const raster=style==='gable'?'housing':style;
+  const dw=raster==='housing'?96*text.length:Math.min(2016,Math.max(226,Math.round(186*w),text.length*45));
+  const key=JSON.stringify([text,color,raster,dw]);
   if(!cells.has(key))cells.set(key,{col:0,row:0,dw,dh:height,source});
   return cells.get(key)
  });
  for(const slot of [...cells.values()].sort((a,b)=>b.dw-a.dw)){
   let i=rows.findIndex(col=>col+slot.dw+12<=4096);
   if(i<0){i=rows.length;rows.push(0)}
-  slot.row=i*(height+8);
-  if(slot.row+height>4096)throw Error('标识图集空间不足');
+  slot.row=i;
   slot.col=rows[i];
   rows[i]+=slot.dw+10
+ }
+ // Keep a four-pixel gutter and the original aspect ratio even on a
+ // crowded sheet. Wider bilingual labels keep their full horizontal detail.
+ const stride=Math.min(height+8,Math.floor(2048/Math.max(1,rows.length))*2);
+ if(stride<90)throw Error('标识图集空间不足');
+ for(const slot of cells.values()){
+  slot.row*=stride;slot.dh=stride-8
  }
  return placements
 }
@@ -32,8 +42,8 @@ export function makeLabels(T,data){
   if(index===source){
    g.save();g.fillStyle=color;g.textBaseline='middle';g.textAlign='center';
    g.font=(style==='serif'||style==='carved'?'bold 99px KaiTi,SimSun,serif':'500 96px "PingFang SC","Microsoft YaHei",sans-serif');
-   g.translate(col+dw/2,row+dh/2+3);
-   g.scale((dw*.95)/g.measureText(text).width,1);
+   g.translate(col+dw/2,row+dh/2+3*dh/126);
+   g.scale((dw*.95)/g.measureText(text).width,dh/126);
    // Bake the shallow shadow once, so the lettering and its shadow
    // never fight for depth when seen obliquely down the street.
    if(style==='fascia'||style==='carved'){

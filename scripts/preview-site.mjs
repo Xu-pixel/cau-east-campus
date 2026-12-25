@@ -14,6 +14,7 @@ export async function previewSite(page, errors) {
     return route.abort();
   });
   return {
+    base,
     // Explicit HTML paths are still useful for comparisons against archived baselines.
     goto(view) {
       const url = view.endsWith('.html') ? pathToFileURL(resolve(view)) : new URL(base);

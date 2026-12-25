@@ -15,7 +15,7 @@ function run(worker,options,attach,advance){
   worker.onmessage=({data})=>{
    clearTimeout(startup);
    try{
-    if(data.error)reject(Error(data.error));
+    if(data.error)reject(Object.assign(Error(data.error),{workerReported:true}));
     else if(data.progress)advance(...data.progress);
     else if(data.meshes)for(const mesh of data.meshes)attach(mesh);
     else if(data.result)resolve(data.result);
@@ -35,7 +35,9 @@ export async function loadCampus(options,attach,advance=()=>{}){
    result=await run(worker,options,mesh=>{started=true;attach(mesh)},advance)
   }catch(error){
    // Never replay a partial stream into a live scene.
-   if(started)throw error;
+   // A working worker has already run the builder. Replaying a rejected
+   // mesh fetch on the main thread would repeat the same network deadline.
+   if(started||error?.workerReported)throw error;
    console.warn('后台建模不可用，改为分批生成',error)
   }finally{worker?.terminate()}
  }

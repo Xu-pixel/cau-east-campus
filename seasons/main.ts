@@ -1,3 +1,4 @@
+import {needWelcome,openWelcome,openMapOnly} from './arrival.mjs'
 import {startLoader,previewLoader,advance,fail} from './loader.mjs'
 import starterURL from './assets/starter.bin'
 import {download} from './download.mjs'
@@ -16,6 +17,12 @@ retry.href = location.href
 url.searchParams.set('renderer','webgl')
 fallback.href = url.href
 if (webgl) fallback.remove()
+else if (url.searchParams.get('preview') !== 'loader') {
+  setTimeout(()=>{
+    const loader=document.getElementById('loader')!
+    if (!loader.hidden && !loader.classList.contains('opening')) fallback.hidden=false
+  },12000)
+}
 
 async function starter(){
   const bytes = await download(starterURL,'high',35000,(received:number,total:number)=>{
@@ -50,11 +57,26 @@ async function launch() {
   ])
   advance(26)
   status.textContent = '正在初始化渲染器'
-  app.boot(webgl,preview)
+  app.boot(webgl,preview,()=>{
+    // Three may have claimed a canvas context before failing. Start with
+    // a fresh canvas once, keeping the scene, query and photo bookmark.
+    status.textContent='正在切换到 WebGL 流畅版'
+    const next=new URL(location.href)
+    next.searchParams.set('renderer','webgl')
+    location.replace(next.href)
+  })
 }
-startLoader()
-if (url.searchParams.get('preview') === 'loader') {
-  previewLoader()
-} else launch().catch(error => {
-  fail(error, '校园资源加载失败，请重新加载。')
-})
+const beginScene = () => {
+  startLoader()
+  if (url.searchParams.get('preview') === 'loader') {
+    previewLoader()
+  } else launch().catch(error => {
+    fail(error, '校园资源加载失败，请重新加载。')
+  })
+}
+if (needWelcome(url) && url.searchParams.get('map') === '1') {
+  openMapOnly(beginScene)
+} else {
+  if (needWelcome(url))openWelcome()
+  beginScene()
+}

@@ -41,6 +41,16 @@ export function partitionMesh(b){
   const size=b.index.length/3;
   const step=zone===30?29:zone===25?108:zone===29?142:size<3500?0:cover?12:tree?21:snow||street?26:size>7200?35:0;
   const {position,normal,color,uv,shadow}=b;
+  const groups=cells(b,bounds,step);
+  // Small welded sculptures have an alternate triangulation instead of
+  // a removable detail layer. The two ranges share one index buffer.
+  const alt=b.distantIndex&&groups.length===1;
+  if(alt){
+   const group=groups[0],offset=b.distantIndex.length;
+   const indices=new b.index.constructor(offset+b.index.length);
+   indices.set(b.distantIndex);indices.set(b.index,offset);
+   group.index=indices;group.lod=offset;group.detailStart=offset
+  }
   return {name,zone,cover,tree,street,snow,season,position,normal,color,uv,shadow,
-   cells:cells(b,bounds,step),hasLod:!!b.lodCount,hasFar:!!b.farCount}
+   cells:groups,hasLod:!!b.lodCount||!!alt,hasFar:!!b.farCount}
 }

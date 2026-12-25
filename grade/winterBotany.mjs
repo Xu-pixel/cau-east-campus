@@ -185,7 +185,7 @@ void winterPlantDepth(int k,vec2 uv){
 }`;
 export const winterPlantGLSL=`
 uniform sampler2D uWinterPlants;
-float winterPlantSurface(int k,vec3 p,vec2 uv,float dist,inout vec3 a,inout vec3 n){
+void winterPlantSurface(int k,vec3 p,vec2 uv,float dist,inout vec3 a,inout vec3 n,inout float coverage){
  if(k==34){
   // Each wrapped stem has a cylindrical UV seam. A turn advances about
   // 8.8 cm, with a puckered edge, loose fibres and a waxy highlight.
@@ -203,7 +203,7 @@ float winterPlantSurface(int k,vec3 p,vec2 uv,float dist,inout vec3 a,inout vec3
   float glint=pow(max(0.,dot(normalize(uSun+normalize(cameraPosition-p)),n)),15.);
   a*=1.04-.29*seam+.29*lip+weave+.31*(cloth.r-.47)+.38*(wrinkle.r-.5)+.235*(cloth.g-.485);
   a+=vec3(.129,.141,.129)*glint;
-  return 1.;
+  return;
  }
  vec2 dx=dFdx(uv),dy=dFdy(uv);
  float m=max(dot(dx,dx),dot(dy,dy));
@@ -217,7 +217,8 @@ float winterPlantSurface(int k,vec3 p,vec2 uv,float dist,inout vec3 a,inout vec3
  float cut=twig?.099+.244/(1.+span*.26)+.045*smoothstep(18.,76.,dist):k==37?.236:k==36?.266:.313;
  cut+=.41*(1.-smoothstep(.005,.069,facing));
  if(twig&&uSeason==6.)cut*=.83;
- if(f.a<cut) discard;
+ // Keep the caller's coverage defined even for early exits on ANGLE.
+ if(f.a<cut){coverage=-1.;return;}
  a*=min(vec3(1.),f.rgb/f.a);
  if(!gl_FrontFacing) n=-n;
  if(k==37){
@@ -225,7 +226,7 @@ float winterPlantSurface(int k,vec3 p,vec2 uv,float dist,inout vec3 a,inout vec3
   float back=pow(max(0.,dot(uSun,normalize(p-cameraPosition))),3.);
   a*=1.046+.191*back;
  }
- return f.a;
+ coverage=f.a;
 }`;
 
 // Winter tree and herb cells use the same interleaved material codes, normals

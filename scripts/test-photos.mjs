@@ -25,6 +25,7 @@ try{
   await page.goto(url.href);
   await page.locator('#loader').waitFor({state:'hidden',timeout:120000});
   await wait(21);
+  assert(!await page.isVisible('#arrival'),'same-page bookmark is behind the welcome screen');
   if(gl)assert.equal(await page.textContent('#rendererName'),'WebGL 2');
   await page.click('#photoPrev');await wait(20);
   await page.keyboard.press(']');await wait(21);

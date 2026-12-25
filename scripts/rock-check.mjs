@@ -14,10 +14,10 @@ await checkScene({folder:'test',name:'rock'},async ({
   if(id<=63)await capture(tag);else {await press('h');await shot(tag);await press('h')}
  }
  await press('b');test(await active('[data-place="58"]'),'Can switch to grass');
- await press('g');test(await active('[data-place="52"]'),'Can switch to residence');
+ await press('g');test(await active('[data-place="61"]'),'G returns to the climbing wall');
  await press('k');test(await active('[data-place="61"]'),'K returns to wall');
  await p.mouse.move(800,450);await p.mouse.wheel(0,90);await frame(12);await shot('wheel');
- await press('k');await press('Space');await frame(15);test(await active('#walk'),'Walk towards wall');
+ await press('k');await press('r');await frame(15);test(await active('#walk'),'Walk towards wall');
  await p.waitForFunction(()=>document.querySelector('#walk').getAttribute('aria-pressed')==='false',null,{timeout:48000});
  await frame(17);await shot('walk-end');test(await active('[data-place="61"]'),'Arrived at apron');
  await press('k');await period(3,1250,3);await frame(26);await press('h');await shot('snow');await press('h');

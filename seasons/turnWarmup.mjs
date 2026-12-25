@@ -1,7 +1,7 @@
 // Three r180 keys draw resources by mesh, material, scene/camera and attachment
-// format. Use the live identities with a private, format-matched target. An
-// empty index range prepares geometry, bindings and pipelines without shading
-// the campus or writing to the displayed frame, reflections or TAA history.
+// format. A zero instance count keeps pipeline and binding preparation on
+// the private target but makes getDrawParameters return null before encoding
+// a GPU draw. Never change the live geometry's index range.
 function prepareBatch(renderer,scene,camera,target,material,list){
  const deadline=performance.now()+3,batch=list.splice(-48);
  const previous=renderer.getRenderTarget(),children=scene.children;
@@ -21,9 +21,10 @@ function prepareBatch(renderer,scene,camera,target,material,list){
   renderer.setRenderObjectFunction((mesh,...args)=>{
    if(started&&performance.now()>=deadline){list.push(mesh);return}
    started=true;
-   const range=mesh.geometry.drawRange,count=range.count;
-   range.count=0;
-   try{renderer.renderObject(mesh,...args)}finally{range.count=count}
+   const instanced=mesh.geometry.isInstancedBufferGeometry;
+   const owner=instanced?mesh.geometry:mesh,key=instanced?'instanceCount':'count';
+   const count=owner[key];owner[key]=0;
+   try{renderer.renderObject(mesh,...args)}finally{owner[key]=count}
   });
   renderer.setRenderTarget(target);
   renderer.render(scene,camera)

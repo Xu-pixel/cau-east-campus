@@ -5,6 +5,7 @@ import { extname, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { publicRuntime } from './scripts/public-vite.mjs'
 import manifest from './assets/manifest.json'
+import {packWalk} from './grade/walkMesh.mjs'
 
 const repo = import.meta.dirname
 const root = resolve(repo, 'seasons')
@@ -16,6 +17,23 @@ const legacyWebGL: Connect.NextHandleFunction = (req, _res, next) => {
   next()
 }
 
+function packedGround(): Plugin {
+  return {
+    name:'campus-footpaths', apply:'build', enforce:'pre',
+    load(id) {
+      if (!id.replaceAll('\\','/').endsWith('/seasons/groundAtlas.mjs')) return
+      const source = resolve(repo,'assets/walk-grid.json')
+      this.addWatchFile(source)
+      const bytes = packWalk(JSON.parse(readFileSync(source,'utf8')))
+      const ref = this.emitFile({type:'asset',name:'footpaths.bin',source:new Uint8Array(bytes)})
+      return "import {readWalk} from '../grade/walkMesh.mjs'; export async function groundAtlas(){const r=await fetch(import.meta.ROLLUP_FILE_URL_"+ref+");if(!r.ok)throw Error('步行地图暂不可用');return readWalk(await r.arrayBuffer())}"
+    },
+    resolveFileUrl({fileName}) {
+      if(fileName.startsWith('assets/footpaths-'))return JSON.stringify('/'+fileName)
+    }
+  }
+}
+
 function campus(): Plugin {
   return {
     name: 'campus',
@@ -23,7 +41,7 @@ function campus(): Plugin {
     // HDRLoader only uses core types. Resolve it against the active WebGPU graph
     // so its re-exports don't pull WebGLRenderer into the WebGPU startup path.
     resolveId(source, importer) {
-      if (source === 'three' && importer?.endsWith('/loaders/HDRLoader.js'))
+      if (source === 'three' && importer?.replaceAll('\\','/').endsWith('/loaders/HDRLoader.js'))
         return this.resolve('three/webgpu', importer)
     },
     load(id) {
@@ -47,7 +65,7 @@ function campus(): Plugin {
 }
 
 export default defineConfig(({mode})=>({
-  root, publicDir:false, assetsInclude:['**/*.hdr','**/*.bin'], plugins:[mode==='blob' && publicRuntime(),campus()],
+  root, publicDir:false, assetsInclude:['**/*.hdr','**/*.bin'], plugins:[mode==='blob' ? publicRuntime() : packedGround(),campus()],
   // Workers have a separate plugin graph. Resolve the same pinned road and
   // shield meshes there, including their top-level async loads in Blob mode.
   worker:{format:'es',plugins:()=>mode==='blob'?[publicRuntime()]:[]},
@@ -60,6 +78,8 @@ export default defineConfig(({mode})=>({
       hoistTransitiveImports:false,
       banner:'/*!\n' + readFileSync(resolve(repo,'grade/vendor/THREE-LICENSE.txt'),'utf8') + '\n*/',
       manualChunks(id) {
+        // Public virtual modules include native absolute paths on Windows.
+        id = id.replaceAll('\\','/')
         if (id.endsWith('/three/build/three.core.js')) return 'three-core'
         if (id.endsWith('/three/build/three.webgpu.js')) return 'three-webgpu'
         if (id.endsWith('/three/build/three.module.js')) return 'three-webgl'

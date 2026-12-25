@@ -19,7 +19,7 @@ const hash=createHash('sha256');
 for(const dir of ['grade','grade/generated'])for(const file of readdirSync(join(root,dir)).sort()){
  if(file.endsWith('.mjs'))hash.update(readFileSync(join(root,dir,file)))
 }
-for(const f of ['scripts/bake-light.mjs','seasons/lampField.mjs','seasons/voxel.mjs','seasons/lightSlots.mjs','seasons/daylight.mjs'])hash.update(readFileSync(join(root,f)));
+for(const f of ['scripts/bake-light.mjs','seasons/lampField.mjs','seasons/lampLayout.mjs','seasons/voxel.mjs','seasons/lightSlots.mjs','seasons/daylight.mjs'])hash.update(readFileSync(join(root,f)));
 const digest=hash.digest();
 if(!process.argv.includes('--force')&&existsSync(asset)){
  const bytes=readFileSync(asset);

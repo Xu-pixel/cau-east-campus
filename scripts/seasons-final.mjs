@@ -38,9 +38,10 @@ await checkScene({folder:'test',name:'final'},async ({
  await press('l');await p.uncheck('#follow');await p.click('#resetSky');await press('Escape');
  await press('t');await frame(12);test(await hidden()&&await sun()!=='夏季　13:33　晴朗','Director lighting');
  await press('Escape');test(!await hidden()&&(await sun()).includes('13:33'),'Custom sky restored');
- await press('g');test(await active('[data-place="52"]'),'Residence');
+ await press('3');test(await active('[data-place="3"]'),'Library');
+ await press('g');test(await active('[data-place="58"]'),'Cinema entrance');
  await press('b');test(await active('[data-place="58"]'),'Return to grass');
- await press('Space');await frame(10);test(await active('#walk'),'Autowalk near grass');await press('Space');await press('b');
+ await press('r');await frame(10);test(await active('#walk'),'Autowalk near grass');await press('r');await press('b');
  await press('h');test(await hidden(),'Hide controls');await press('h');
  await press('c');await p.locator('#advanced').evaluate(e=>e.open=true);await p.selectOption('#quality','fine');await frame(22);
  const pixels=await p.locator('#view').evaluate(c=>[c.width,c.height]);

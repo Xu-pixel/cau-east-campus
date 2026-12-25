@@ -4,13 +4,13 @@
 const junction=70.65,gate=205.24220779220778;
 export const southRoad=x=>60.55-(x-junction)*2.85/(gate-junction);
 export const stepEdge=x=>southRoad(x)-4.502;
-export const terrace={start:76.64,end:127.488,levels:[.036,.181,.326],depth:.467};
+export const terrace={start:76.64,end:127.488,north:46.82,plateau:49.26,levels:[.036,.181,.326],depth:.467};
 export function courtLevel(x,z){
- if(x<terrace.start||x>terrace.end||z<46.82)return;
+ if(x<terrace.start||x>terrace.end||z<terrace.north)return;
  const d=stepEdge(x)-z;
  if(d<0)return;
  if(d<2*terrace.depth)return terrace.levels[Math.floor(d/terrace.depth)];
- return terrace.levels[2]*Math.min(1,(z-46.82)/2.44)
+ return terrace.levels[2]*Math.min(1,(z-terrace.north)/(terrace.plateau-terrace.north))
 }
 
 // Adjust the pinned road atlas at decode time, including paint, curbs and

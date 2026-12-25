@@ -6,11 +6,17 @@ import {plan3} from './residence.mjs';
 import {teaching} from './teaching.mjs';
 import {firstHallPlan,firstDoor} from './firstHallPlan.mjs';
 import {secondHallPlan as second,secondDoor} from './secondHallPlan.mjs';
-import {facultyPins} from './facultyPlan.mjs';
+import {facultyPins,foodX,foodPorch} from './facultyPlan.mjs';
+import {annex} from './diningAnnex.mjs';
+import {diningPins,diningHall,dormDoor} from './diningPlan.mjs';
+import {academicStops} from './westAcademicPlan.mjs';
+import {libraryPlots} from './westLibrary.mjs';
+import {drawFacades} from './facadeGrammar.mjs';
+import {sciencePlots} from './westScience.mjs';
 import {marketPins,stalls,workshop,waterWing,waterHall} from './marketPlan.mjs';
 export function grounds(api){
  const {group,face,flat,box,block,post,sign,tree,K,R}=api;
- const {city,stone,frame,plain,metal,grass,pave,road,glass,hedge}=K;
+ const {city,stone,frame,plain,grass,pave,road,glass,hedge}=K;
  const ways=[],pads=[],buildings=[],pins=[],parks=[],courts=[],gates=[];
  const way=(kind,width,...points)=>ways.push({kind,width,points});
  const rd=(width,...points)=>way('road',width,...points);
@@ -143,32 +149,25 @@ export function grounds(api){
   mark(x,localZ(x,n),X,localZ(x,s),3,true)
  }
  group('25 校园/简化建筑与屋檐');
- function mass(l,n,r,s,f=5,t=0,title=''){
-  const x=(l+r)/2,z=(n+s)/2,w=r-l,d=s-n,h=f*3.1;
-  mark(l,n,r,s,t,true);
-  group('25 校园/单栋@'+SX(x)+','+ZAt(x,s));
-  box([0xb77b60,0xa2553f,0xb1aa99,0xc7ae87][t],city,x,-1.52,z,w,h+1.52,d);
-  box(0xd4caba,stone,x,h,z,w+.48,.36,d+.48);
-  box(t===1?0x914632:0x8c8881,frame,x,h+.34,z,w-.37,.14,d-.37);
-  box(0xaaa294,stone,x,-.15,z,w+.1,.63,d+.1);
-  if(w>17&&d>7){
-   box(0xafab9e,stone,x,h+.45,z,Math.min(w*.36,10),1.61,Math.min(d*.54,5.2));
-   box(0x464f52,frame,x,.05,s+.06,Math.min(6,w*.35),3.05,.18);
-   box(0xddd3c5,stone,x,3.15,s+.7,7,.28,1.82);
-   for(const i of [-1,0,1])box(0xd0c7b3,metal,x+i*1.6,.02,s+.16,.09,3.12,.06);
-   if(title){
-    box(0x833728,frame,x,3.54,s+.05,8.4,1.48,.18);
-    sign(title,x,4.3,s+.16,Math.min(7.84,title.length*.92),.88,'s','#ffefd1')
-   }
-  }
+ // The outline controls both collisions and the map. Cladding describes
+ // visual character only, never an inferred use or extra destination.
+ function mass(l,n,r,s,floors,category=0,options={},row=null){
+  mark(l,n,r,s,category,true);
+  const spec={bounds:[l,n,r,s],floors,type:category===2?'lab':'teaching',...options};
+  if(row)row.push(spec);
+  else drawFacades(api,[spec])
  }
  // 院系和环路内的教学楼群。
- mass(-201,-190,-157,-174,7,0,'信电学院');mass(-201,-103,-154,-81,7);
+ mass(-201,-190,-157,-174,7,0,{title:'信电学院'});
+ mass(-201,-103,-154,-81,7,0,{clad:'en'}); // information.mjs
  // The auditorium and its overhead crossing use site coordinates in auditorium.mjs.
- mass(-201,-34,-146,-10,3,0,'机械工程训练中心');
+ mass(-201,-34,-146,-10,3,0,{type:'workshop',title:'机械工程训练中心',axis:-175});
  teaching(api,plan);
  group('25 校园/简化建筑与屋檐');
- mass(-179,116,-96,124,3,3);mass(-186,137,-175,172,3);mass(-105,137,-94,172,3);mass(-174,180,-106,188,3,3);
+ mass(-179,116,-96,124,3,3,{clad:'new'}); // westFronts.mjs
+ mass(-186,137,-175,172,3,0,{front:'e'});
+ mass(-105,137,-94,172,3,0,{front:'w'});
+ mass(-174,180,-106,188,3,3,{front:'n'});
  const {west,east,north,south,axis}=firstHallPlan;
  mark(DX(west),DZ(north),DX(east),DZ(south),0,true);
  // The west hall has a projecting centre and a recessed apron on each side.
@@ -176,11 +175,14 @@ export function grounds(api){
  mark(DX(second.axis-second.shoulder),DZ(second.wing),DX(second.axis+second.shoulder),DZ(second.south),0,true);
  // BLD-01 retains all three map footprints. See mainHall.mjs for the facade.
  mark(-269,318,-163,341,0,true);mark(-272,311,-258,347,0,true);mark(-168,311,-154,347,0,true);
- mass(-266,143,-245,187,4);mass(-288,147,-266,161,4);mass(-245,139,-220,154,4);
- mass(-296,208,-245,222,4,0,'老图书馆');mass(-245,200,-238,222,4);mass(-325,151,-308,227,5,0);
- mass(-390,123,-343,148,4,0,'理学院');mass(-390,172,-370,200,3,2);
- mass(-424,257,-354,278,3,0,'金工楼');mass(-351,309,-334,367,3);
- mass(-463,312,-419,366,7,2);mass(-453,366,-411,387,5,2);
+ // The western teaching buildings keep a single map outline and collision
+ // for each wing. Detailed shells and entrance furniture are added later.
+ for(const [l,n,r,b,,t] of [...libraryPlots,...sciencePlots])mark(l,n,r,b,t,true);
+ mark(-325,151,-308,227,0,true);
+ const labRow=[];
+ mass(-463,312,-419,366,7,2,{front:'n'},labRow);
+ mass(-453,366,-411,387,5,2,{},labRow);
+ drawFacades(api,labRow);
  mark(-34,269,-13,390,0,true);southGym(api,mark,pad,pin);
  // 一号公寓保留测绘占地及碰撞，双塔与平台在 south.mjs 中单独建造。
  mark(14,366,151,390,3,true);mark(14,390,52,400,3,true);mark(117,390,151,400,3,true);
@@ -192,19 +194,14 @@ export function grounds(api){
  mark(172,344,204,360,0,true);mark(173,379,204,391,3,true);
  for(const {l,n,r,s} of [stalls,workshop])mark(DX(l),DZ(n),DX(r),DZ(s),2,true);
  mark(176,251,238,263,0,true); // North entrance in international.mjs
- mass(228,92,252,115,4,2);mass(226,141,277,155,5,0,'八号楼');
- mass(230,177,284,192,14,3);mass(247,192,283,230,14,3,'学生二号公寓');
- // South road sight line. Keep the dormitory's west stair towers attached
- // to the same foundation as the existing wing.
- for(const side of [-1,1]){
-  const z=222.66+side*3.642;
-  box(0x9c4838,K.brick,246.797,-.16,z,.593,45.731,6.857);
-  box(0x97604d,stone,246.784,45.562,z,.636,.224,6.96)
- }
- box(0x463c40,frame,246.89,-.158,222.66,.287,44.954,.473);
- block(246.75,222.66,.586,14.47,.47);
- for(let j=0;j<14;j++)box(0xdbd9d3,stone,246.954,j*3.1,203.76,.145,.656,23.53);
- mass(302,204,310,226,2,2);
+ mass(228,92,252,115,4,2);
+ mass(226,141,277,155,5,0,{title:'八号楼',number:8,type:'dorm',clad:'sw'}); // international.mjs
+ // Residence 2 retains both original rectangles. The dining entrance is
+ // on the west face of its lower wing, across from the cycle shelter.
+ mark(230,177,284,192,3,true);mark(247,192,283,230,3,true);
+ mark(302,204,310,226,2,true);
+ mark(DX(annex.l),DZ(annex.n),DX(annex.r),DZ(annex.s),2,true);
+ mark(DX(diningHall.l),DZ(diningHall.n),DX(diningHall.r),DZ(diningHall.s),2,true);
  mass(-9,-189,28,-174,3,2);
  group('25 校园/简化建筑与屋檐');
  // 河对岸的住宅轮廓，给车库上方留出天空缝隙。
@@ -212,6 +209,22 @@ export function grounds(api){
   box(0xbabcbc,city,x,-.19,z,16,h,24);
   box(0xdfe0dc,stone,x,h-.23,z,16.4,.47,24.4);
   for(let j of [-1,1])box(0xdedbd2,stone,x-8.05,0,z+9.3*j,.68,h,1.81)
+ }
+ // The three surveyed houses by the alumni lane retain their own plates.
+ function lanePlate(no,x,z){
+  const y=no===6?3.974:3.29;
+  z+=1.61;
+  function panel(color,offset,width,height,depth){
+   box(color,plain,x,y-height/2,z+offset,width,height,depth)
+  }
+  panel(0xf2ebd7,.046,2.14,.70,.105);
+  panel(0x145a50,.108,2.05,.62,.036);
+  const digits=String(no);
+  function letter(text,offset,w,h){
+   sign(text,x+offset,y,z+.147,w,h,'s','#fff9ea','housing')
+  }
+  for(let i=0;i<digits.length;i++)letter(digits[i],-.47+.354*(i-(digits.length-1)/2),.29,.59);
+  letter('号楼',.41,.82,.52)
  }
  // 生活区依片区分排。保留编号，不向院落里铺设贯通的虚构车道。
  for(const [x,z,w,f,num] of [
@@ -221,20 +234,37 @@ export function grounds(api){
   [-380,-25,46,5,14],[-380,6,46,5,13],[-380,35,46,5,12],[-380,66,46,5,11],
   [-319,6,52,5,22],[-319,35,52,5,21],[-319,66,44,3,9],[-251,66,31,3,10],[-319,116,24,2,7],[-284,116,24,2,6],[-245,116,24,2,5]
  ]){
-  mass(x,z,x+w,z+(num>25?15:11),f,3);let a=x+w/2,b=z+14;
+  // Keep their surveyed shells on the map. The three low brick houses
+  // and the alumni installation share a detailed modelling pass.
+  let a=x+w/2,b=z+14;
   if(num===29){b=-213;a=-348}else if(num===30)b=-197;else if(num>=26)b=-173+Math.max(0,(-a-339)*7.5/106);
   else if(num>=19&&num<=25&&x<-450){a=-477;b=z+5}
   else if(num>7)b=({[-25]:-2,6:26,35:57,66:108})[z]??z+25;
   else b=133;
+  // No. 6 has its own white lintel. The green lane plate sits on
+  // the brick near the corner, not directly on top of the inscription.
+  if(num<=7){
+   mark(x,z,x+w,z+11,3,true);
+   group('25 校园/老图书馆后街 · 路边号牌');
+   if(num===6)lanePlate(num,x+18.83,z+9.52);
+   else lanePlate(num,x+w/2,z+11)
+  }else mass(x,z,x+w,z+(num>25?15:11),f,3,{
+   type:'residence',number:num,front:a<x?'w':'s',axis:a<x?b:x+w/2,
+   clad:z===66?'sew':'' // existing westFronts.mjs elevations
+  });
   pin(num+'号楼',x+w/2,z+6,a,b,2)
  }
- mass(-250,11,-222,36,2,2);mass(-315,-29,-270,-20,2,2);mass(-315,-15,-270,-6,5,3);pin("23号楼",-294,-10,-294,-2,2);mass(-324,-150,-267,-138,3,2);
+ mass(-250,11,-222,36,2,2);mass(-315,-29,-270,-20,2,2);
+ mass(-315,-15,-270,-6,5,3,{type:'residence',number:23});
+ pin("23号楼",-294,-10,-294,-2,2);mass(-324,-150,-267,-138,3,2);
  for(const [no,x,z,w,f] of [[31,-298,-678,45,6],[32,-284,-637,45,6],[33,-263,-597,43,6],[34,-239,-559,46,6],[35,-217,-705,58,6],[36,-204,-664,51,6],[37,-216,-503,46,9],[38,-198,-456,47,9],[39,-184,-411,46,9],[40,-152,-349,56,13]]){
   // 北区楼排和挡墙沿河岸转角。逐段记录错落外轮廓。
+  const row=[];
   for(let i=0;i<4;i++){
    let u=x+(i-2)*w/4,v=z-(i-1.5)*w*.36/4;
-   mass(u,v-6,u+w/4,v+6,f,3)
+   mass(u,v-6,u+w/4,v+6,f,3,{type:'residence',number:no,wing:i,front:i===1?'n':null,axis:x-2.25},row)
   }
+  drawFacades(api,row);
   const dest={31:[-299,-690],32:[-284,-654],33:[-264,-615.5],34:[-238,-579.5],35:[-217,-723],36:[-204,-681.7],37:[-216,-521.4],38:[-198,-473.1],39:[-184,-427.3],40:[-152,-370]}[no];
   pin(no+'号楼',x,z,...dest,2)
  }
@@ -244,20 +274,20 @@ export function grounds(api){
   ['图书馆',10,-87,0,-38],['求是园',4,5,.6,-3,1],['西门厅',-30,-98,-31.8,-98,2],
   ['地库入口',-18,-140,-29,-140,1],['体育馆',DX(48.8),DZ(187),DX(-2.5),DZ(186)],
   ['东操场',152,140,151,141],['三号公寓',107,-3.02,81,-3.02],['工学院',-90,-62,-69.6,-62.2],
-  ['第三教学楼',-132,18,-128.6,8.25],['食品学院',-132,59,-128.54,72.37,1],['水院',-98,-180,-100,-196,1],
+  ['第三教学楼',-132,18,-128.6,8.25],['食品学院',-132,59,DX(foodX),DZ(foodPorch.start+1.8),1],['水院',-98,-180,-100,-196,1],
   ['水利实验室',-113,-156,-95,-148,2],['信电学院',-158,-137.9,-141,-137.9,1],['训练中心',-175,-22,-175,0,2],
   ['主楼',-216,331,-216,351.56],['礼农园',-216,385,-216,385,2],
   ['第一教学楼',DX(axis),DZ((north+south)/2),DX(firstDoor[0]),DZ(firstDoor[1]),1],
   ['第二教学楼',DX(second.axis),DZ((second.north+second.south)/2),DX(secondDoor[0]),DZ(secondDoor[1]),1],
-  ['经管院',-141,155,-139,156,1],['老图书馆',-260,175,-250,192],['理学院',-367,135,DX(-391.54),DZ(130.14),1],
-  ['金工楼',-390,267,-390,285,1],['一号公寓',aptAxis,380,aptAxis,359,1],['二号公寓',263,201,258,237,1],
+  ...academicStops.map(({name,pin:[x,z],door:[u,v]})=>[name,DX(x),DZ(z),DX(u),DZ(v),name==='老图书馆'?0:1]),
+  ['一号公寓',aptAxis,380,aptAxis,359,1],['二号公寓',263,201,DX(dormDoor[0]),DZ(dormDoor[1]),1],
   ['八号楼',244,149,245,168,1],['国际学院',DX(206.62),DZ(268.26),DX(206.62),DZ(262.03),2],['人发学院',-23,317,-50.5,315,2],
   ['西区家属院',-389,-78,-387,-45],['北区家属院',-165,-504,-173.5,-482.8],
   ['41号楼',-130,-238,-130,-206,1],['42号楼',-43,-229,-43,-204,1],['松庭',-293,-109,-303,-93,2],
   ['兴农园',-98,348,-111,332,2],['智农园',82,345,78,345,2],['一亩四园',-159,218,-139,218,2],['学源',-75,152,-76,156,2],
   ['月迹',DX(-109),DZ(270),DX(-108.64),DZ(280.85),2],['谷仓',DX(-109),DZ(229),DX(-103.47),DZ(246.12),2],['求真',-263,237,-263,236,2],['百年校钟',103,345,103,339,2]
  ])pin(...p);
- for(const [name,[x,z],[u,v]] of [...facultyPins,...marketPins])pin(name,DX(x),DZ(z),DX(u),DZ(v),2);
+ for(const [name,[x,z],[u,v]] of [...facultyPins,...marketPins,...diningPins])pin(name,DX(x),DZ(z),DX(u),DZ(v),2);
  group('25 校园/校道、步道与滨河绿带',false);
  function strip(points,w,c,k,y,rounded=true){
   // Extrude in final site metres. Mesh output passes through the same grid as
@@ -302,7 +332,7 @@ export function grounds(api){
   for(let j=0;j<7;j++)tree(-216+s*(37.7+j*1.32),355+j*7.29+(j===2?2.55:0),9.62,2.87,0);
  }
  for(const [name,x,z,d] of gates.slice(1)){
-  if(name==='东南门'||name==='西门')continue; // 分别由 south 和 westWalk 提供门楼与通道
+  if(name==='东南门'||name==='西门'||name==='老校门')continue; // 由各自的门楼模型提供通道
   for(const a of [-1,1]){
    const X=x+(d?0:a*5.1),Z=z+(d?a*5.1:0);
    box(0xc2b59e,stone,X,-.21,Z,1.05,3.06,1.05);box(0x8c867c,frame,X,2.82,Z,1.31,.22,1.31);

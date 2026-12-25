@@ -1,5 +1,6 @@
 import {build} from '../grade/site.mjs';
 import {navigation} from '../grade/nav.mjs';
+import {checkSurveySeam} from './survey-seam.mjs';
 import assert from 'node:assert/strict';
 const parts=new Map(),min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
 let vertices=0,indices=0,degenerate=0;
@@ -23,6 +24,7 @@ const data=build({emit:b=>{
 }});
 console.log('bounds',min,max,vertices,indices/3,'degenerate',degenerate);
 console.log(Object.fromEntries(parts));
+checkSurveySeam(data.layout.ways);
 const nav=navigation(data);
 const tests=[[[176.18,61.95],[169.57,46.94]],[[169.46,46.78],[163.41,46.19]],[[172.87,46.2],[172.1,35.65]],[[186.33,46.7],[174.04,44.35]],[[160.74,60.32],[168.02,46.21]],[[113,46.05],[175,46.05]],[[153,57.2],[191,57.2]],[[68.95,60.24],[168.4,46.12]]];
 let fails=0;

@@ -60,7 +60,10 @@ export function installGrade(){
   const id=sampleKey(points.flat(),0,points.length,k);
   if(omitted.has(id)){dropped.add(id);return true}
   const size=max(...points.map(p=>max(abs(p[0]-points[0][0]),abs(p[2]-points[0][2]))));
-  if(size<2.4||name.startsWith('25 校园/简化建筑')||name.startsWith('25 校园/南区与东区楼体'))return false;
+  // Narrow curving paths use short strips to follow the centreline. They
+  // are walking surfaces even when an entire segment is shorter than a slab.
+  const pathStrip=name==='25 校园/西部教学区 · 弧形步道'||name==='25 校园/主楼西园 · 弧形砖径';
+  if((size<2.4&&!pathStrip)||name.startsWith('25 校园/简化建筑')||name.startsWith('25 校园/南区与东区楼体'))return false;
   // Do not turn an underside of a plinth into a walking surface.
   if((points[1][0]-points[0][0])*(points[2][2]-points[0][2])>(points[1][2]-points[0][2])*(points[2][0]-points[0][0]))return false;
   extra.push([c,k,points]);return true

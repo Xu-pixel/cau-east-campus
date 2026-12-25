@@ -26,7 +26,8 @@ function fixture(count=1){
    for(const mesh of s.children)draw(mesh,s,camera)
   },
   renderObject(mesh,s,camera){
-   expect(mesh.geometry.drawRange.count).toBe(0);
+   expect(mesh.geometry.drawRange).toEqual({start:3,count:12});
+   expect(mesh.geometry.isInstancedBufferGeometry?mesh.geometry.instanceCount:mesh.count).toBe(0);
    expect(mesh.material).toBe(camera===cam?original:reflected);
    expect(target.samples).toBe(camera===cam?4:0);
    draws.push([mesh,camera])
@@ -47,6 +48,7 @@ function fixture(count=1){
    expect(mesh.material).toBe(original);
    expect(mesh.visible).toBe(false);
    expect(mesh.frustumCulled).toBe(true);
+   expect(mesh.count).toBe(1);
    expect(mesh.geometry.drawRange).toEqual({start:3,count:12})
   }
  }
@@ -69,6 +71,19 @@ test('turn warm-up yields to input and busy frames, then visits each mesh once p
   expect(new Set(draws.filter(([,c])=>camera===c).map(([mesh])=>mesh)).size).toBe(65)
  }
  expect(disposed.sort()).toEqual([0,4]);
+ restored()
+});
+
+test('an instanced geometry skips encoding and retains its own live count',()=>{
+ const {task,draws,state,restored}=fixture();
+ const mesh=state.scene.children[0],g=new T.InstancedBufferGeometry();
+ g.instanceCount=79;g.setDrawRange(3,12);mesh.geometry=g;
+ const t=performance.now()+100;
+ let n=0;
+ while(task(t+16*n,false)){
+  expect(g.instanceCount).toBe(79);expect(++n).toBeLessThan(30)
+ }
+ expect(draws).toHaveLength(2);expect(g.instanceCount).toBe(79);
  restored()
 });
 

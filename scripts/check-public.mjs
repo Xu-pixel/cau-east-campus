@@ -14,6 +14,9 @@ assert(files.every(f=>/\.(js|css)$/.test(f)));
 // install the handler synchronously, even with no network or mesh data.
 const worker=files.find(f=>/^geometry-worker-.*\.js$/.test(f));
 assert(worker,'Missing geometry worker');
+for(const chunk of ['roads','shield','three-core','three-webgpu','three-webgl']){
+ assert(files.some(f=>f.startsWith(chunk+'-')&&f.endsWith('.js')),'Missing separate chunk: '+chunk)
+}
 const self={};
 runInNewContext(readFileSync('dist/assets/'+worker,'utf8'),{self},{filename:worker});
 assert.equal(typeof self.onmessage,'function','Geometry worker must accept the first message immediately');

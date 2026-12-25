@@ -1,4 +1,8 @@
+import {arrivalFrag} from './arrival.mjs';
 import {skyRig} from '../daylight.mjs';
+import {placeShadow,shadowReceivers} from '../shadowGrid.mjs';
+import {prepareLampMap} from '../lampField.mjs';
+import {waterReceivers,channelY,pavingY} from '../reflectionZones.mjs';
 import {galleryGlass} from '../galleryGlass.mjs';
 import {bakedLight} from '../bakedLight.mjs';
 import {makeLabels} from "../labels.mjs";
@@ -10,46 +14,11 @@ import {boxwoodTexture} from '../../grade/plantTextures.mjs';
 import {makeSurfaceTexture,barkTexture} from '../../grade/surface.mjs';
 import {winterPlantTexture} from '../../grade/winterBotany.mjs';
 import {leafTexture} from '../../grade/trees.mjs';
-import {loadCampus,applyWear} from '../geometry.mjs';
+import {loadCampus} from '../geometry.mjs';
+import {occlusionMap} from '../groundMap.mjs';
 import {campusMeshes,viewFilter,hiddenByBuilding} from '../../grade/visibility.mjs';
 import {presets} from '../daylight.mjs';
 const {sin,cos,PI,max,min,round,floor}=Math;
-function canvas(w,h){let c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d',{willReadFrequently:true})}
-function occlusionMap(data,wear){
- const w=1792,h=2048,g=canvas(w,h),fx=w/448,fy=h/552;
- // Project a family of nested penumbrae to a ground-space atlas, then add the luminaires.
- g.fillStyle='red';g.fillRect(0,0,w,h);
- // R and G share the longer south projection. B/A keep the wear grid.
- g.save();g.scale(1,552/752);
- for(let [x,z,a,b,d,s] of data.ao){
-  let X=(x+192)*fx,Y=(z+296)*fy;
-  g.fillStyle='rgba(0,0,0,'+(1-Math.pow(1-s,.125))+')';
-  for(let i=1;i<=8;i++){let pad=(i/8)**1.85*d;g.fillRect(X-(a*.5+pad)*fx,Y-(b*.5+pad)*fy,(a+2*pad)*fx,(b+2*pad)*fy)}
- }
- for(let [x,z,h,r] of data.plants){
-  if(x<-192||x>256||z>456||z< -296)continue;
-  let X=(x+192)*fx,Y=(z+296)*fy;
-  let gg=g.createRadialGradient(X,Y,0,X,Y,r*fx*1.42);gg.addColorStop(0,'rgba(0,0,0,.39)');gg.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gg;
-  g.fillRect(X-r*fx*1.45,Y-r*fx*1.45,2.9*r*fx,2.9*r*fx)
- }
- g.globalCompositeOperation='lighter';
- for(let [x,z,a,b,s] of data.lights){
-  g.save();g.translate((x+192)*fx,(z+296)*fy);g.scale(a*fx,b*fy);
-  let grad=g.createRadialGradient(0,0,0,0,0,.86);
-  grad.addColorStop(0,'rgba(0,255,0,'+s+')');grad.addColorStop(.3,'rgba(0,255,0,'+s*.39+')');grad.addColorStop(1,'rgba(0,255,0,0)');
-  g.fillStyle=grad;g.fillRect(-1,-1,2,2);g.restore()
- }
- g.restore();
- // BA hold the same edge and traffic maps as WebGPU. Upload raw bytes
- // so a zero traffic value cannot premultiply away the lighting in RG.
- const pixels=g.getImageData(0,0,w,h).data;
- g.canvas.width=g.canvas.height=1;
- applyWear(pixels,wear);
- const t=new T.DataTexture(new Uint8Array(pixels.buffer),w,h);
- t.generateMipmaps=true;t.magFilter=T.LinearFilter;
- t.minFilter=T.LinearMipmapLinearFilter;t.needsUpdate=true;
- return t
-}
 const mat=(v,f,u,opt={})=>new T.ShaderMaterial({vertexShader:v,fragmentShader:f,uniforms:u,glslVersion:T.GLSL3,...opt});
 const wrap=o=>Object.fromEntries(Object.entries(o).map(([k,value])=>[k,{value}]));
 const set=(u,o)=>{for(let k in o)u[k].value=o[k]};
@@ -71,16 +40,17 @@ export async function init(canvas,qualityPreset,starter,lightChange,advance){
  const gl=new T.WebGLRenderer({canvas,powerPreference:'high-performance',antialias:false,alpha:false,stencil:false});
  if(!gl.extensions.has('EXT_color_buffer_float'))throw Error('此设备无法创建 HDR 缓冲区，请启用浏览器图形加速。');
  const ctx=gl.getContext(), ext=ctx.getExtension('WEBGL_debug_renderer_info');
- const gpu=ext?ctx.getParameter(ext.UNMASKED_RENDERER_WEBGL):'WebGL 2';
+ const adapter=ext&&ctx.getParameter(ext.UNMASKED_RENDERER_WEBGL);
+ const gpu=adapter||'WebGL 2';
  const dedicated=/NVIDIA|Radeon RX|Intel.*Arc/i.test(gpu);
  gl.setClearColor(0,0);gl.autoClear=true;
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(56,1,.2,830);
  const rt=(w,h,opts={})=>new T.WebGLRenderTarget(w,h,{type:T.HalfFloatType,depthBuffer:false,...opts});
  const mips={type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter};
  const skyMap=new T.WebGLCubeRenderTarget(1024,{...mips,depthBuffer:false}),envMap=new T.WebGLCubeRenderTarget(1024,{...mips});
- const sunSize=2048;
+ const sunSize=2048,wideSize=2048;
  const sunRT=new T.WebGLRenderTarget(sunSize,sunSize,{type:T.HalfFloatType,depthTexture:new T.DepthTexture(sunSize,sunSize,T.UnsignedIntType)});
- const wideRT=new T.WebGLRenderTarget(2048,2048,{type:T.UnsignedByteType,depthTexture:new T.DepthTexture(4096,4096,T.UnsignedIntType)});
+ const wideRT=new T.WebGLRenderTarget(wideSize,wideSize,{type:T.UnsignedByteType,depthTexture:new T.DepthTexture(wideSize,wideSize,T.UnsignedIntType)});
  function buffers(){
   const mirrorRT=rt(4,4,{...mips,depthBuffer:true}),facadeRT=rt(4,4,{...mips,depthBuffer:true});
  const frame=rt(4,4,{depthBuffer:true,count:2,...mips});
@@ -99,16 +69,66 @@ export async function init(canvas,qualityPreset,starter,lightChange,advance){
  advance?.(33);
  if(labelStatus)labelStatus.textContent='正在加载地表纹理与建筑';
  await new Promise(requestAnimationFrame);
- const U=wrap({uSurveyKey:new T.Vector3(),uMaterials:surfaces,uCracks:cracks,uBark:barkTexture(T),uShrub:boxwoodTexture(T),uField:fieldTexture(T),uMode:0,uSeason:0,uWinter:false,uDormMirror:false,uWinterPlants:winterPlantTexture(T),uPass:0,uFast:false,uRibPhase:new T.Vector3(),uWideVP:new T.Matrix4(),uWideShadow:null,uSky:skyMap.texture,uCity:null,uShadow:null,uRadiance:null,uSurface:null,uLeaves:leafTexture(T),uGround:null,uSunVP:new T.Matrix4(),uMirrorVP:new T.Matrix4(),uGlassVP:new T.Matrix4(),uFacade:null,uScreenGlass:false,uSun:new T.Vector3(),uMirror:null});
- const primary=mat(S.objVert,S.objFrag,U,{side:T.DoubleSide}),depth=mat(S.objVert,S.depthFrag,U,{side:T.DoubleSide});
- const {parts,attach}=campusMeshes(scene,primary),visibility=viewFilter(parts);
- const {data,wear,surface}=await loadCampus({gpu:false},attach,advance);
+ // Keep the original cloud sample counts. Uniform bounds let drivers keep
+ // the nested noise loops intact instead of expanding every sample at link.
+ const U=wrap({uCloudSteps:33,uCloudLayers:5,uCloudDetail:6,uSurveyKey:new T.Vector3(),uMaterials:surfaces,uCracks:cracks,uBark:null,uShrub:null,uField:null,uMode:0,uSeason:0,uWinter:false,uDormMirror:false,uWinterPlants:null,uPass:0,uFast:false,uRibPhase:new T.Vector3(),uWideVP:new T.Matrix4(),uWideShadow:null,uSky:skyMap.texture,uCity:null,uShadow:null,uRadiance:null,uSurface:null,uLeaves:null,uGround:null,uSunVP:new T.Matrix4(),uMirrorVP:new T.Matrix4(),uGlassVP:new T.Matrix4(),uFacade:null,uScreenGlass:false,uSun:new T.Vector3(),uMirror:null});
+ U.uMirrorY={value:-1};
+ // D3D11 may recompile a second expensive variant when an MRT is first
+ // bound. Use one colour target for opaque geometry on that backend.
+ // Some Windows browsers hide the adapter. In that case also avoid
+ // driver work on the first MRT draw after the preview.
+ const usePacked=/Direct3D11|D3D11/i.test(gpu)||
+  (!adapter&&/^Win/i.test(navigator.userAgentData?.platform||navigator.platform));
+ const opaque=fragment=>mat(S.objVert,fragment,U,{side:T.DoubleSide,defines:usePacked?{PACKED_FRAME:1}:{}});
+ const primary=opaque(S.objFrag),arrival=starter?opaque(arrivalFrag):primary;
+ const depth=mat(S.objVert,S.depthFrag,U,{side:T.DoubleSide});
+ const skyBox=new T.BoxGeometry(2,2,2),sky=new T.Mesh(skyBox,mat(S.skyVert,S.skyFrag,U,{side:T.BackSide,depthWrite:false,depthFunc:T.LessEqualDepth}));
+ sky.renderOrder=8;sky.frustumCulled=false;scene.add(sky);
+ const bakeScene=new T.Scene(),baker=new T.Mesh(skyBox,mat(S.skyVert,S.skyBake,U,{side:T.BackSide,depthWrite:false,depthTest:false}));baker.frustumCulled=false;bakeScene.add(baker);
+ const skyCam=new T.CubeCamera(.1,810,skyMap),cubeCam=new T.CubeCamera(.23,810,envMap);cubeCam.position.set(1,7,-37);
+ const sunCam=new T.OrthographicCamera(-121,121,121,-121,1,524);
+ const wideCam=new T.OrthographicCamera(-329,329,329,-329,1,2049);
+ const nearCenter=new T.Vector3(0,0,-39),wideCenter=new T.Vector3(-89,8,-38);
+ const screen=new T.Scene(),screenCam=new T.OrthographicCamera(-1,1,1,-1,0,1),panel=new T.Mesh(new T.PlaneGeometry(2,2));screen.add(panel);panel.frustumCulled=false;
+ const shared=wrap({hdr:frame.textures[0],gbuf:frame.textures[1],toView:new T.Vector2(),lensShift:new T.Vector2(),previous:null,uMix:1,occlusion:giRT.texture,expTex:null,px:new T.Vector2(),tick:0,walk:0,hasGI:true,exposureEV:0,isoGrain:1,trial:new T.Matrix4(),shutter:0});shared.uMode=U.uMode;
+ function full(f){return mat(S.quadVert,f,shared,{depthTest:false,depthWrite:false})}
+ let stillFrames=0;shared.uFast=U.uFast;shared.still={value:null};shared.history={value:0};const resolveFull=full(S.resolveFrag);const ssGi=full(S.giFrag),autoExp=full(S.exposure),grade=full(S.compose);
+ // Start linking the real draw programs while the worker builds the
+ // campus. All of these materials render into linear off-screen targets.
+ // The final sRGB resolve uses the default framebuffer and is separate.
+ const warmScene=new T.Scene();
+ warmScene.add(new T.Mesh(skyBox,[arrival,depth,baker.material,sky.material,ssGi,autoExp,grade]));
+ const outputScene=new T.Scene();
+ outputScene.add(new T.Mesh(panel.geometry,resolveFull));
+ const outputProgram=gl.compileAsync(outputScene,screenCam);
+ let linked;
+ try{
+  gl.setRenderTarget(giRT);
+  linked=Promise.all([outputProgram,gl.compileAsync(warmScene,cam)])
+ }finally{gl.setRenderTarget(null)}
+ const {parts,attach}=campusMeshes(scene,arrival),visibility=viewFilter(parts);
+ // Start the model worker before generating procedural textures. Compiling
+ // a ShaderMaterial needs the binding layout, but not its texture contents.
+ async function generateSurfaces(){
+  for(const [key,make] of [['uLeaves',leafTexture],['uBark',barkTexture],['uShrub',boxwoodTexture],['uWinterPlants',winterPlantTexture],['uField',fieldTexture]]){
+   await new Promise(requestAnimationFrame);
+   U[key].value=make(T)
+  }
+ }
+ const [{data,wear,surface}]=await Promise.all([loadCampus({gpu:false},attach,advance),generateSurfaces()]);
+ const hull=shadowReceivers(data);
+ prepareLampMap(cracks,data,parts);
  U.uSurface.value=makeSurfaceTexture(T,surface);
  advance?.(81,240,'地表细节与环境光照');
  const glassRail=galleryGlass(T,mat(S.objVert,S.railFrag,U));
- for(const mesh of parts)if(mesh.userData.railing)mesh.material=glassRail;
+ // Keep layer 0 for mirrors and shadow cameras. Layer 18 is for vehicles.
+ const opaqueLayer=19;
+ for(const mesh of parts){
+  if(mesh.userData.railing)mesh.material=glassRail;
+  else if(usePacked)mesh.layers.enable(opaqueLayer)
+ }
  const irradiance=bakedLight(T,lightChange);
- U.uGround.value=occlusionMap(data,wear);
+ U.uGround.value=occlusionMap(T,data,wear);
  const label=textSigns(data,scene,U);
  const auraG=new T.BufferGeometry(),points=[],size=[],uvs=[],ndx=[];
  for(let [x,y,z,w] of data.info){
@@ -119,17 +139,32 @@ export async function init(canvas,qualityPreset,starter,lightChange,advance){
  auraG.setAttribute('position',new T.Float32BufferAttribute(points,3));auraG.setAttribute('radius',new T.Float32BufferAttribute(size,1));
  auraG.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));auraG.setIndex(ndx);
  let aura=new T.Mesh(auraG,mat(S.auraV,S.auraF,{}, {transparent:true,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor,blendEquation:T.AddEquation,depthWrite:false}));aura.renderOrder=10;scene.add(aura);
- const skyBox=new T.BoxGeometry(2,2,2),sky=new T.Mesh(skyBox,mat(S.skyVert,S.skyFrag,U,{side:T.BackSide,depthWrite:false,depthFunc:T.LessEqualDepth}));
- sky.renderOrder=8;sky.frustumCulled=false;scene.add(sky);
- const bakeScene=new T.Scene(),baker=new T.Mesh(skyBox,mat(S.skyVert,S.skyBake,U,{side:T.BackSide,depthWrite:false,depthTest:false}));baker.frustumCulled=false;bakeScene.add(baker);
- const skyCam=new T.CubeCamera(.1,810,skyMap),cubeCam=new T.CubeCamera(.23,810,envMap);cubeCam.position.set(1,7,-37);
- const sunCam=new T.OrthographicCamera(-121,121,121,-121,1,524);
- const wideCam=new T.OrthographicCamera(-329,329,329,-329,1,1060);
- const screen=new T.Scene(),screenCam=new T.OrthographicCamera(-1,1,1,-1,0,1),panel=new T.Mesh(new T.PlaneGeometry(2,2));screen.add(panel);panel.frustumCulled=false;
- const shared=wrap({hdr:frame.textures[0],gbuf:frame.textures[1],toView:new T.Vector2(),lensShift:new T.Vector2(),previous:null,uMix:1,occlusion:giRT.texture,expTex:null,px:new T.Vector2(),tick:0,walk:0,hasGI:true,exposureEV:0,isoGrain:1,trial:new T.Matrix4(),shutter:0});shared.uMode=U.uMode;
- function full(f){return mat(S.quadVert,f,shared,{depthTest:false,depthWrite:false})}
- let stillFrames=0;shared.uFast=U.uFast;shared.still={value:null};shared.history={value:0};const resolveFull=full(S.resolveFrag);const ssGi=full(S.giFrag),autoExp=full(S.exposure),grade=full(S.compose);
  function pass(shader,target){gl.setRenderTarget(target);panel.material=shader;gl.render(screen,screenCam)}
+ const packed=usePacked?rt(4,4,{
+  type:T.FloatType,minFilter:T.NearestFilter,magFilter:T.NearestFilter,depthBuffer:true,
+  depthTexture:new T.DepthTexture(4,4,T.UnsignedIntType)
+ }):null;
+ const unpack=packed?mat(S.quadVert,S.unpackFrame,wrap({source:packed.texture,hardwareDepth:packed.depthTexture}),{depthFunc:T.AlwaysDepth}):null;
+ const drawn=[];
+ function drawPacked(){
+  packed.setSize(frame.width,frame.height);
+  const mask=cam.layers.mask,clear=gl.autoClear;
+  try{
+   cam.layers.set(opaqueLayer);
+   gl.setRenderTarget(packed);gl.render(scene,cam);
+   cam.layers.mask=mask;
+   // Restore the two HDR attachments and hardware depth before rendering
+   // sky, signs, translucent rails and vehicles with their own materials.
+   pass(unpack,frame);
+   const material=lite?arrival:primary;
+   for(const m of parts)if(m.visible&&m.material===material){drawn.push(m);m.visible=false}
+   gl.autoClear=false;gl.render(scene,cam)
+  }finally{
+   cam.layers.mask=mask;gl.autoClear=clear;
+   for(const m of drawn)m.visible=true;
+   drawn.length=0
+  }
+ }
  function active(o){
   if(o.userData.snow)return mode===6;
   if(o.userData.peony)return presets[mode]?.[0]<2;
@@ -137,7 +172,9 @@ export async function init(canvas,qualityPreset,starter,lightChange,advance){
   return o.userData.season!==(mode===3||mode===6||mode===8?-1:1)
  }
  let mode=-1,reset=true,ww,hh,scale=1;
- let fast=false,hold=0,slow=0,stable=0,reduced=false,ema=.0167,quality='smooth';
+ const qualityPresets=['eco','smooth','auto','fine'];
+ let fast=false,hold=0,slow=0,stable=0,reduced=false,ema=.0167;
+ let quality=qualityPresets.includes(qualityPreset)?qualityPreset:'smooth';
  let reflectionFrame=-100,glassFrame=-100,hasHistory=false;
  function fit(buf,w,h,low){
   buf.frame.setSize(w,h);
@@ -157,9 +194,9 @@ export async function init(canvas,qualityPreset,starter,lightChange,advance){
  }
  function resize(q=scale){
   scale=q;
-  const smooth=quality==='smooth',area=innerWidth*innerHeight;
+  const smooth=quality==='smooth'||quality==='eco',area=max(1,innerWidth*innerHeight);
   const bound=gl.capabilities.maxTextureSize/max(1,innerWidth,innerHeight);
-  const pixels=smooth?1280000:quality==='auto'?1920000:2560000;
+  const pixels=quality==='eco'?720000:smooth?1280000:quality==='auto'?1920000:2560000;
   const density=smooth?max(1,devicePixelRatio):max(devicePixelRatio,dedicated?1.5:1.25);
   const s=min(density,Math.sqrt(pixels/area),bound)*q;
   const w=max(4,round(innerWidth*s)),h=max(4,round(innerHeight*s));
@@ -173,14 +210,14 @@ export async function init(canvas,qualityPreset,starter,lightChange,advance){
   activate(smooth);cut=true
  }
  function setQuality(q){
-  if(!['auto','smooth','fine'].includes(q)||q===quality)return;
+  if(!qualityPresets.includes(q)||q===quality)return;
   quality=q;reduced=false;slow=stable=0;ema=.0167;resize()
  }
  function adapt(dt,moving,capture){
   // Keep the same render path when the mouse pauses between input packets.
   // The balanced preset alone switches to the still path after settling.
   if(cut||reset)hold=0;else if(moving)hold=.3;else hold=max(0,hold-dt);
-  const low=!capture&&(quality==='smooth'||(quality==='auto'&&hold>0));
+  const low=!capture&&(quality==='eco'||quality==='smooth'||(quality==='auto'&&hold>0));
   if(fast!==low){activate(low);slow=stable=0;ema=.0167;return}
   if(low&&reduced&&!moving&&hold<=0){reduced=false;slow=stable=0;ema=.0167;activate(true);return}
   if(!low||!moving||cut||reset)return;
@@ -191,7 +228,43 @@ export async function init(canvas,qualityPreset,starter,lightChange,advance){
    reduced=!reduced;slow=stable=0;ema=.0167;activate(true)
   }
  }
- let surveyMinute;
+ let surveyMinute,cityPending=true;
+ function updateShadows(full){
+  const sun=U.uSun.value;
+  nearCenter.copy(cam.position).round();
+  placeShadow(sunCam,sun,nearCenter,245,242,sunSize);
+  U.uSunVP.value.multiplyMatrices(sunCam.projectionMatrix,sunCam.matrixWorldInverse);
+  if(full){
+   placeShadow(wideCam,sun,wideCenter,1024,658,wideSize,hull);
+   U.uWideVP.value.multiplyMatrices(wideCam.projectionMatrix,wideCam.matrixWorldInverse)
+  }
+  const target=gl.getRenderTarget(),lit=aura.visible;
+  scene.overrideMaterial=depth;aura.visible=sky.visible=label.visible=false;
+  visibility.restore(active);
+  for(const o of parts)o.visible=o.userData.active&&(o.castShadow||o.userData.land);
+  U.uShadow.value=null;
+  try{
+   gl.setRenderTarget(sunRT);gl.render(scene,sunCam);
+   if(full){gl.setRenderTarget(wideRT);gl.render(scene,wideCam)}
+  }finally{
+   gl.setRenderTarget(target);
+   scene.overrideMaterial=null;sky.visible=label.visible=true;aura.visible=lit;
+   set(U,{uShadow:sunRT.depthTexture,uWideShadow:wideRT.depthTexture});
+   visibility.restore(active)
+  }
+ }
+ function updateCity(){
+  // A complete sky reflection is available while the first still is drawn.
+  // Once the cover has opened, replace it with the surveyed cube just once.
+  cityPending=false;
+  visibility.restore(active);
+  set(U,{uCity:null,uPass:2,uMirror:null,uFacade:null,uScreenGlass:false});
+  for(const o of parts)o.visible=active(o)&&!o.userData.railing&&parseInt(o.name)>6;
+  cubeCam.update(gl,scene);
+  visibility.restore(active);
+  set(U,{uPass:0,uCity:envMap.texture});
+  discontinuity()
+ }
  function setMode(m,custom){
   irradiance.select(custom||presets[m]);
   const survey=custom?.[3]?skyRig(...custom):null;
@@ -207,26 +280,17 @@ export async function init(canvas,qualityPreset,starter,lightChange,advance){
   if(m===4)sun.set(-1,.063,.195);else if(m===5||m===7)sun.set(-1,.029,.13);
   else if(m===6)sun.set(-.96,.483,.123);else if(m===1||m===8)sun.set(-1,.05,.16);else if(m===3)sun.set(-.49,.525,.87);else sun.set(.57,.85,.68);
   if(survey)sun.set(...survey.dir);
-  sun.normalize();sunCam.position.copy(sun).multiplyScalar(245).add(new T.Vector3(0,0,-39));sunCam.lookAt(0,0,-39);sunCam.updateMatrixWorld(true);U.uSunVP.value.multiplyMatrices(sunCam.projectionMatrix,sunCam.matrixWorldInverse);
-  wideCam.position.copy(sun).multiplyScalar(503).add(new T.Vector3(17,0,-24));
-  wideCam.lookAt(17,0,-24);wideCam.updateMatrixWorld(true);
-  U.uWideVP.value.multiplyMatrices(wideCam.projectionMatrix,wideCam.matrixWorldInverse);
-  scene.overrideMaterial=depth;aura.visible=sky.visible=label.visible=false;
-  visibility.restore(active);
-  for(const o of parts)o.visible=o.userData.active&&(o.castShadow||o.userData.land);
-  gl.setRenderTarget(sunRT);gl.render(scene,sunCam);
-  gl.setRenderTarget(wideRT);gl.render(scene,wideCam);gl.setRenderTarget(null);
-  scene.overrideMaterial=null;sky.visible=label.visible=true;aura.visible=night&&m!==5;
-  set(U,{uShadow:sunRT.depthTexture,uWideShadow:wideRT.depthTexture,uPass:2,uRadiance:irradiance.volume});
-  for(let o of parts)o.visible=active(o)&&!o.userData.railing&&parseInt(o.name)>6;
-  cubeCam.update(gl,scene);
-  for(let o of parts)o.visible=active(o);set(U,{uPass:0,uCity:envMap.texture});
+  sun.normalize();
+  aura.visible=night&&m!==5;
+  updateShadows(true);
+  set(U,{uPass:0,uRadiance:irradiance.volume,uCity:skyMap.texture});
+  if(!lite&&!cityPending)updateCity();
   reset=true
  }
  const facadeCam=cam.clone(),facadeBounds=new T.Box3(new T.Vector3(-10.84,0,-45.63),new T.Vector3(9.06,10.42,-45.47));
  const dormBounds=new T.Box3(new T.Vector3(100.50,.2,-19.3),new T.Vector3(100.69,5.2,13.4));
- const frustum=new T.Frustum(),waterBounds=new T.Box3(new T.Vector3(21,.05,21),new T.Vector3(40,.4,26));
- const plazaBounds=new T.Box3(new T.Vector3(-225,-1,-350),new T.Vector3(270,.45,310));
+ const frustum=new T.Frustum(),{channel,ground}=waterReceivers(T.Box3,T.Vector3);
+ const waterClip=new T.Vector4(0,1,0,0);
  const mirrorCam=cam.clone(),oldVP=new T.Matrix4(),currentVP=new T.Matrix4();
  let counter=0,cut=true;
  const lens={lock:false,grain:1,ev:0};
@@ -235,11 +299,53 @@ export async function init(canvas,qualityPreset,starter,lightChange,advance){
   const u=new Uint16Array(4);gl.readRenderTargetPixels(expA,0,0,1,1,u);
   return Array.from(u,T.DataUtils.fromHalfFloat)
  }
+ // Only the heaviest fragment program is deferred. The preview uses the same
+ // scene and camera. On the next real draw, swap only campus base materials.
+ let lite=!!starter,pending=false,queued=false,compileError,finish;
+ const arrived=new Promise(ok=>{finish=ok});
+ if(!lite)finish(true);
+ function consumeUpgrade(){return pending}
+ async function queueDetail(){
+  let task;
+  try{
+   const trial=new T.Scene();
+   trial.add(new T.Mesh(skyBox,primary));
+   const previous=gl.getRenderTarget();
+   try{
+    gl.setRenderTarget(packed||frame);
+    task=gl.compileAsync(trial,cam)
+   }finally{gl.setRenderTarget(previous)}
+   await task;
+   pending=true
+  }catch(error){
+   compileError=error;finish(false)
+  }
+ }
+ function beginFrame(){
+  if(!pending)return false;
+  pending=false;
+  for(const mesh of parts)if(mesh.material===arrival)mesh.material=primary;
+  lite=false;arrival.dispose();discontinuity();hasHistory=false;
+  return true
+ }
+ function endFrame(upgraded){
+  if(!canvas.dataset.draw||upgraded)canvas.dataset.draw=lite?'lite':'full';
+  if(upgraded)finish(true);
+  if(lite&&!queued){
+   queued=true;
+   requestAnimationFrame(()=>requestAnimationFrame(queueDetail))
+  }
+ }
  // Retain jitter on a still for accumulation. While orbiting the fine seams
  // and signs of the arena no history is accumulated, so sample at pixel centres.
  const hallBounds=new T.Box3(new T.Vector3(5.2,.03,75.2),new T.Vector3(97.2,28.2,237.1));
  const aimAtHall=new T.Ray();
  function render(dt,walk,moving=false,capture=false){
+  const upgraded=beginFrame();
+  if(cam.position.distanceToSquared(nearCenter)>48**2){
+   updateShadows(false);discontinuity()
+  }
+  if(!lite&&cityPending&&(!moving||capture))updateCity();
   adapt(dt,moving,capture);
   cam.updateProjectionMatrix();cam.updateMatrixWorld();
   if(moving||reset||cut)stillFrames=0;
@@ -262,9 +368,11 @@ export async function init(canvas,qualityPreset,starter,lightChange,advance){
   cam.projectionMatrix.elements[8]+=j[0]*2*sample/ww;cam.projectionMatrix.elements[9]+=j[1]*2*sample/hh;
   cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
   shared.history.value=stillFrames/(stillFrames+1);shared.still.value=last.texture;
-  if(mode!==2){
+  if(!lite&&mode!==2){
    frustum.setFromProjectionMatrix(currentVP);
-   const water=mode===1||mode===6?frustum.intersectsBox(plazaBounds):(mode===0||mode===4||mode===5||mode===7)&&frustum.intersectsBox(waterBounds);
+   const wet=mode===1||mode===6;
+   const water=wet?frustum.intersectsBox(ground):(mode===0||mode===4||mode===5||mode===7)&&frustum.intersectsBox(channel);
+   U.uMirrorY.value=water?(wet?pavingY:channelY):-1;
    const lobby=cam.position.x>46&&cam.position.x<100.56&&frustum.intersectsBox(dormBounds)&&!hiddenByBuilding(cam.position,dormBounds);
    const seen=lobby||(cam.position.z> -45.35&&frustum.intersectsBox(facadeBounds)&&
     (!fast||facadeBounds.distanceToPoint(cam.position)<68)&&!hiddenByBuilding(cam.position,facadeBounds));
@@ -276,14 +384,16 @@ export async function init(canvas,qualityPreset,starter,lightChange,advance){
    const first=cut||reset||!hasHistory,keep=stillFrames<4;
    if(water&&(first||reflectionFrame<0||(keep&&(!fast||counter-reflectionFrame>=3||stillFrames===1)))){
    reflectionFrame=counter;
-   mirrorCam.copy(cam);
+   // The main camera may also see foreground geometry (rider, bicycle).
+   mirrorCam.copy(cam);mirrorCam.layers.set(0);
    let f=cam.getWorldDirection(new T.Vector3());f.y*=-1;
-   mirrorCam.position.y=.08-cam.position.y;
+   mirrorCam.position.y=2*U.uMirrorY.value-cam.position.y;
    mirrorCam.up.set(0,1,0).applyQuaternion(cam.quaternion);
    mirrorCam.up.y*=-1;
    mirrorCam.lookAt(f.add(mirrorCam.position));mirrorCam.updateMatrixWorld(true);
    U.uMirrorVP.value.multiplyMatrices(mirrorCam.projectionMatrix,mirrorCam.matrixWorldInverse);
-   visibility.select(mirrorCam,cam.position,fast,1);
+   waterClip.w=-U.uMirrorY.value;
+   visibility.select(mirrorCam,cam.position,fast,1,waterClip);
    set(U,{uMirror:null,uPass:1});
    gl.setRenderTarget(mirrorRT);gl.render(scene,mirrorCam);
    // Independent planar capture on the recessed entrance. The adjacent
@@ -291,7 +401,7 @@ export async function init(canvas,qualityPreset,starter,lightChange,advance){
    }
    if(seen&&(first||glassFrame<0||(keep&&(!fast||(counter!==reflectionFrame&&(counter-glassFrame>=4||stillFrames===2)))))){
     glassFrame=counter;
-    facadeCam.copy(cam);
+    facadeCam.copy(cam);facadeCam.layers.set(0);
     let g=cam.getWorldDirection(new T.Vector3());
     facadeCam.up.set(0,1,0).applyQuaternion(cam.quaternion);
     if(lobby){
@@ -307,19 +417,27 @@ export async function init(canvas,qualityPreset,starter,lightChange,advance){
    }
    set(U,{uMirror:mirrorRT.texture,uPass:0,uScreenGlass:seen,uFacade:seen?facadeRT.texture:null})
   }
-  visibility.select(cam,cam.position,fast,0);gl.setRenderTarget(frame);gl.render(scene,cam);
+  visibility.select(cam,cam.position,fast,0);
+  if(packed)drawPacked();else{gl.setRenderTarget(frame);gl.render(scene,cam)}
   const t=Math.tan(cam.fov*PI/360);shared.toView.value.set(t*cam.aspect,t);
   if(shared.hasGI.value)pass(ssGi,giRT);
   set(shared,{uMix:(reset||(cut&&!lens.lock))?1:lens.lock?0:min(.2,dt),previous:expA.texture,walk:Number(walk),tick:counter++});
   pass(autoExp,expB);reset=cut=false;hasHistory=true;
-  [expA,expB]=[expB,expA];shared.expTex.value=expA.texture;pass(grade,next);shared.still.value=next.texture;pass(resolveFull,null);[last,next]=[next,last];if(!moving)stillFrames=min(stillFrames+1,24)
+  [expA,expB]=[expB,expA];shared.expTex.value=expA.texture;pass(grade,next);shared.still.value=next.texture;pass(resolveFull,null);[last,next]=[next,last];if(!moving)stillFrames=min(stillFrames+1,24);
+  endFrame(upgraded)
  }
  async function enhance(notify){
   const next=await materialBank(T,null,notify);
+  prepareLampMap(next.cracks,data,parts,U.uCracks.value);
   U.uMaterials.value.dispose();U.uCracks.value.dispose();
   set(U,{uMaterials:next.surfaces,uCracks:next.cracks});
   discontinuity();
+  if(!await arrived)throw compileError;
   return next.surfaces.image.width
  }
- resize();return {cam,gpu,dedicated,data,render,resize,setMode,enhance,irradiance,setQuality,gl,scene,T,shared,lens,meter,discontinuity,resetExposure(){reset=true}}
+ advance?.(84,400,'三维材质与光影程序');
+ await linked;
+ advance?.(87,300,'天空与建筑阴影');
+ await new Promise(requestAnimationFrame);
+ resize();return {cam,gpu,consumeUpgrade,dedicated,data,get sceneSize(){return {width:ww,height:hh}},render,resize,setMode,enhance,irradiance,setQuality,gl,scene,T,rideLights:{sun:U.uSun},shared,lens,meter,discontinuity,resetExposure(){reset=true}}
 }

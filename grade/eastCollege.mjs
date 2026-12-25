@@ -1,5 +1,6 @@
 import {SX,SZ} from './survey.mjs';
 import {waterHall,waterAxis} from './marketPlan.mjs';
+import {cedarBed,gardenShrubs} from './diningAnnex.mjs';
 import {bikes,cover,drain,hedge,lampPost,planter,verge} from './eastStreet.mjs';
 
 const ivory=0xd9d6ca,cream=0xbdbbb0,frame=0x474a4b,slate=0x444a51;
@@ -157,7 +158,7 @@ function residentialWalk(s,api){
 }
 
 function southCourt(s,api){
- const {K,box,quad,block,group,glow,pad,flat,post,rod}=s;
+ const {K,box,block,group,glow,pad,flat,post,rod}=s;
  group('国际学院 · 后院雪松弯道与碎石绿地');
  pad(169.19,280.86,235.64,290.648);
  pad(191.567,260.5,239.2,292.55);
@@ -172,19 +173,12 @@ function southCourt(s,api){
   edge.push([178.231+5.785*Math.cos(a),295.31+5.785*Math.sin(a)])
  }
  edge.push([193.827,289.525],[193.827,302.431]);
- const pt=([x,z],y)=>[x,y,z],origin=[184.19,.217,296.28];
- for(let i=0;i<edge.length;i++){
-  const a=edge[i],b=edge[(i+1)%edge.length];
-  quad(i%3===1?0x82604a:0x905e43,K.brick,pt(b,-.183),pt(a,-.183),pt(a,.244),pt(b,.244));
-  quad(0x74804a,K.grass,origin,pt(b,.217),pt(a,.217));
-  rod(0xb4a489,K.stone,pt(a,.242),pt(b,.242),.053,.054,6);
-  if(i<edge.length-2)rod(0xc2a27f,K.frame,pt(a,.106),pt(b,.106),.013,.014,4)
- }
+ cedarBed(s,edge);
  for(const [j,[x,z]] of [[173.06,297.41],[174.663,292.248],[176.26,290.938],[178.82,290.09],[182.36,290.328],[187.96,290.193],[193.01,290.621]].entries()){
   for(let t=0;t<4;t++){
    const X=x+api.R(.073,.627),Z=z+api.R(.038,.813);
-   post(api.pick([0x726c56,0x697b4c,0x67694d]),K.hedge,X,.18,Z,.471,.311+api.rnd()*.443,7,.254);
-   for(let d=0;d<3;d++)rod(0x806445,K.bark,[X,.198,Z],[X+api.R(-.423,.453),api.R(.633,1.42),Z+api.R(-.244,.274)],.022,.006,4)
+   post(api.pick([0x726c56,0x697b4c,0x67694d]),K.hedge,X,.514,Z,.471,.311+api.rnd()*.443,7,.254);
+   for(let d=0;d<3;d++)rod(0x806445,K.bark,[X,.536,Z],[X+api.R(-.423,.453),api.R(.961,1.73),Z+api.R(-.244,.274)],.022,.006,4)
   }
   if(j%2===1)glow(x,z-.081,3.85,4.28,.389)
  }
@@ -217,11 +211,7 @@ function southCourt(s,api){
  for(const X of [191.754,198.01,214.157,231.12])lampPost(s,X,283.252,0,1.139,4.43);
  bikes(s,api,188.252,282.71,8,1,.869,.046,[4]);
  bikes(s,api,218.296,282.702,9,1,.924,.038,[2,5]);
- for(let i=0;i<4;i++){
-  const X=202.391+i*8.58;
-  hedge(s,api,X,290.69,7.56,1.66,.52);
-  s.tree(X+1.46,290.69,10.48+.61*Math.sin(X),3.534,i%2===0?4:0)
- }
+ gardenShrubs(s,api);
  cover(s,189.56,286.674,.023);cover(s,213.818,285.291,.026);
  // An open path on the far side of the college, connected to the north.
  flat(0x86847e,K.road,238.063,.041,271.071,2.918,29.976);

@@ -1,6 +1,6 @@
 import {DX,DZ} from './survey.mjs';
 
-import {bridge,entranceRamp,rampLevel} from './hallPlan.mjs';
+import {bridge,entranceRamp,rampLevel,hallSteps} from './hallPlan.mjs';
 import {auditorium} from './auditorium.mjs';
 
 // East-facing entrance. Wall coordinates u increase towards north, v towards
@@ -9,7 +9,7 @@ export function informationHall(api,tools,layout){
  const {K,group,box,block,face,panel,post,tube,mark}=tools;
  const {brick,frame,metal,plaster,marble,window,lit,glazing,steel,perforation}=K;
  const white=0xd9d6c9,rim=0xcccac0,dark=0x302b2c,red=0x803e33;
- const X=bridge.west,Z=-147.25,rear=-182.69,N=-183.19,S=-108.2;
+ const X=bridge.west,Z=hallSteps.centerZ,rear=-182.69,N=-183.19,S=-108.2;
  const sign=(s,x,y,z,w,h,c,style='')=>api.sign(s,DX(x),y,DZ(z),DZ(z+w/2)-DZ(z-w/2),h,'e',c,style);
  const front=(c,k,u,y,v,w,h,d)=>box(c,k,X+v,y,Z-u,d,h,w);
  const plate=(c,k,u,y,v,w,h)=>panel(c,k,X+v,y,Z-u,w,h,'e');
@@ -164,17 +164,18 @@ export function informationHall(api,tools,layout){
  group('20 信电学院/门廊 · 金属顶板、灯池、玻璃门和门禁');
  // The six treads stop behind the kerb at x=-160.496. Split at z=-142
  // to follow the change of grade. Keep the rise and run in sync with nav.
- for(let j=0;j<6;j++){
-  const v=entranceRamp.east-X+(j+.5)*.48,h=.554-.096*j;
+ for(let j=0;j<hallSteps.count;j++){
+  const {run,rise,top}=hallSteps;
+  const v=entranceRamp.east-X+(j+.5)*run,h=top-rise*j;
   for(const [u,w] of [[-6.625,2.75],[1.375,13.25]]){
-   front(0x625b51,marble,u,-.137,v,w,h+.101,.48);
-   front(0xcecab8,marble,u,h-.036,v+.008,w,.036,.496);
-   front(0x4f4843,frame,u,h-.048,v+.241,w,.009,.008);
+   front(0x625b51,marble,u,-.137,v,w,h+.101,run);
+   front(0xcecab8,marble,u,h-.036,v+.008,w,.036,run+.016);
+   front(0x4f4843,frame,u,h-.048,v+run/2+.001,w,.009,.008);
    for(let i=0;i<2;i++)front(0x9e9889,metal,u,h+.001,v+.175-i*.026,w,.003,.009)
   }
   for(let n=-5;n<=5;n++){
    const u=n*1.414+(j%2)*.301;
-   front(0x736e65,frame,u,h,v,.008,.002,.478)
+   front(0x736e65,frame,u,h,v,.008,.002,run-.002)
   }
  }
  // Split the floor at the break in the street gradient. This keeps

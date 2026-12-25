@@ -1,6 +1,7 @@
 // Static linear-HDR radiance for the six faces of the sky probe.
 // Distances in the cloud layer are in units of its height above the viewer.
 export const skyGLSL = `
+uniform int uCloudSteps,uCloudLayers,uCloudDetail;
 float skHash(vec3 p) {
   // A scalar lattice hash. Work in small local coordinates to keep corners continuous.
   p = fract(p * vec3(.1031,.11369,.13787));
@@ -31,7 +32,7 @@ float skVeil(vec2 p) {
   p.x*=2.11;
   vec2 a=p;
   float v=0.;
-  for(int i=0;i<5;i++){
+  for(int i=0;i<uCloudLayers;i++){
     v+=skN2(a)*exp2(-float(i)*.82);
     a=mat2(1.67,-1.19,1.19,1.67)*a;
   }
@@ -41,7 +42,7 @@ float skVeil(vec2 p) {
 // only the horizontal cloud plane would collapse those silhouettes into lines.
 float skTurb(vec3 p) {
   vec3 a=p; float f=0., k=.56;
-  for(int i=0;i<5;i++){
+  for(int i=0;i<uCloudLayers;i++){
     f+=k*(skN(a)-.5);
     a=skRot*(a*2.155)+vec3(8.61,1.53,3.8);
     k*=.566;
@@ -106,7 +107,7 @@ vec3 campusSky(vec3 dir, float mode){
   if(y<.015)return sky;
   // Front-to-back integration through a stratified, slightly curved cumulus layer.
   vec3 p=vec3(plane.x,0.,plane.y)+vec3(67.42,.0,5.57);
-  vec3 delta=vec3(plane.x*.339,1.,plane.y*.339)*(1./33.);
+  vec3 delta=vec3(plane.x*.339,1.,plane.y*.339)*(1./float(uCloudSteps));
   if(dusk){
     p.xz=(p.xz-vec2(67.42,5.57))*vec2(.95,.529)+vec2(69.04,8.32);
     delta.xz*=vec2(.95,.529);
@@ -116,7 +117,7 @@ vec3 campusSky(vec3 dir, float mode){
   float erosion=(.051*ceiling+.076*skFine+.042*curl)*(.54+.58*low);
   float T=1.;
   vec3 rgb=vec3(.0);
-  for(int j=0;j<33;j++) {
+  for(int j=0;j<uCloudSteps;j++) {
     float d=skCloud(p,erosion);
     if(d>.002){
       float nearOptical=skCloud(p+.125*follow,erosion*.56);

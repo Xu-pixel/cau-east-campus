@@ -31,6 +31,7 @@ jobs:
           bun install --frozen-lockfile
           bun run check:git
           bun run build
+          bun run campus:check
           bun run test:web
           bun run test:unit
           bun run test:scene

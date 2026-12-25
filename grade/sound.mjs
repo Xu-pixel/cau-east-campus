@@ -4,13 +4,20 @@ export function plazaSound(){
  function gain(parent,level){
   const g=ctx.createGain();g.gain.value=level;g.connect(parent);return g
  }
- function filtered(parent,hz,quality,loop,start=0,duration=0){
+ function filtered(parent,hz,quality,loop,start=0,duration=0,finished){
   const node=ctx.createBufferSource(),f=ctx.createBiquadFilter();
   node.buffer=noise;node.loop=loop;
   f.type='bandpass';f.Q.value=quality;f.frequency.value=hz;
   node.connect(f).connect(parent);
   if(loop)node.start(0,Math.random()*6);
-  else node.start(start,Math.random()*6,duration)
+  else{
+   node.onended=()=>{
+    node.onended=null;
+    node.disconnect();f.disconnect();parent.disconnect();
+    finished()
+   };
+   node.start(start,Math.random()*6,duration)
+  }
  }
  function breeze(parent,hz,q,level,speed){
   const air=gain(parent,level),wave=ctx.createOscillator(),lfo=gain(air.gain,level*.35);
@@ -58,12 +65,15 @@ export function plazaSound(){
   if(!enabled||ctx.state!=='running'||speed<.25)return;
   const pan=ctx.createStereoPanner();pan.pan.value=foot%2?.13:-.13;pan.connect(master);
   const t=ctx.currentTime,m=Math.min(1.38,speed/1.55)*(.85+.28*Math.random());
+  let pending=0;
+  function finished(){if(--pending===0)pan.disconnect()}
   function hit(hz,q,volume,delay,duration){
    const v=gain(pan,0),at=t+delay;
    v.gain.setValueAtTime(0,at);
    v.gain.linearRampToValueAtTime(volume*m,at+.009);
    v.gain.exponentialRampToValueAtTime(.0001,at+duration);
-   filtered(v,hz*(.93+Math.random()*.14),q,false,at,duration)
+   pending++;
+   filtered(v,hz*(.93+Math.random()*.14),q,false,at,duration,finished)
   }
   hit(126,1.02,1.25,0,.235);
   hit(570,.85,.21,.012,.162);

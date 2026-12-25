@@ -16,12 +16,14 @@ export function campusMeshes(scene,material){
    const g=new T.BufferGeometry();
    for(const key in attrs)g.setAttribute(key,attrs[key]);
    g.setIndex(new T.BufferAttribute(c.index,1));
+   const detailStart=c.detailStart??0;
+   if(detailStart)g.setDrawRange(detailStart,Infinity);
    g.boundingBox=box;g.boundingSphere=box.getBoundingSphere(new T.Sphere());
    const m=new T.Mesh(g,material);
    m.name=name;m.castShadow=b.shadow;m.matrixAutoUpdate=false;
    const lod=b.hasLod?c.lod:null,far=b.hasFar?c.far:null;
    m.userData={season,zone,tree,cover,street,snow,railing,peony,vine,land:zone===7||zone===29,
-     box,lod,far,full:g};
+     box,lod,far,detailStart,full:g};
    scene.add(m);parts.push(m)
   }
  }
@@ -70,7 +72,7 @@ export function viewFilter(parts){
   for(const m of parts){
    const d=m.userData;
    m.visible=d.active=active(m);
-   m.geometry.setDrawRange(0,Infinity);
+   m.geometry.setDrawRange(d.detailStart,Infinity);
    m.frustumCulled=true
   }
  }
@@ -105,7 +107,7 @@ export function viewFilter(parts){
     const medium=(reflection&&range>15)||range>(fast?(d.tree?34:48):82);
     const count=coarse?d.far:medium?d.lod:Infinity;
     if(!count)continue;
-    if(!visit)m.geometry.setDrawRange(0,count)
+    if(!visit)m.geometry.setDrawRange(count===Infinity?d.detailStart:0,count)
    }
    if(visit){visit(m);continue}
    // The exact jittered camera was used above, including in reflected views.

@@ -68,7 +68,7 @@ export function undergrowth(index){
   function soil(x,z,attribute,idx){
    const u=Math.min(212,Math.max(-184,x)),v=Math.min(254,Math.max(-164,z));
    const i=Math.floor(283+(u+184)*3.5+(x-u)*.705),j=Math.floor(535+(v+164)*3.22+(z-v)*.7075);
-   const u0=Math.floor((x+192)*4),v0=Math.floor((z+296)*2048/752);
+   const u0=Math.floor((x+576)*1792/960),v0=Math.floor((z+344)*2048/800);
    const k=4*(u0+1792*v0),inMap=u0>=0&&v0>=0&&u0<1792&&v0<2048;
    attribute.setXYZ(idx,(imprint[4*(i+1792*j)+2]||0)/255,inMap?imprint[k]/255:1,inMap?imprint[k+1]/255:0)
   }

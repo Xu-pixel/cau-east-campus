@@ -2,17 +2,46 @@
 // current surveyed meshes, after terrain displacement. The red channel is the
 // asphalt scan. The unused green channel holds integer data (base mip only).
 // This keeps the WebGL fragment stage within 16 texture units.
+import {lampLayout,meta,records,isLampMap,checkLampMap} from './lampLayout.mjs';
+const {grid,cell,bucket,stride,coord,vertical,reach,minSide,maxSide,version}=lampLayout;
 const {min,max,ceil,floor,round,abs}=Math;
-const GRID=160, HEAD=162, SIDE=12, SLOTS=6, NEAR=.12;
+const NEAR=.12;
 export function streetFixtures({info}){
- return info.filter(([x,y,z,power])=>y>3.1&&power>.48&&x>=-288&&x<352&&z>=-352&&z<288)
+ return info.filter(([,y,,power])=>y>3.1&&power>.48)
+}
+
+// Each 8 m cell points to a compact variable-length list. Exact circle-to-
+// rectangle distance covers every possible receiver, including cell corners.
+// Use quantised centres, as seen by the shaders, to avoid boundary seams.
+function indexLight(bins,id,x,z){
+ const mask=grid-1;
+ for(let j=floor((z-reach)/cell);j<=floor((z+reach)/cell);j++){
+  const dz=max(0,j*cell-z,z-(j+1)*cell);
+  for(let i=floor((x-reach)/cell);i<=floor((x+reach)/cell);i++){
+   const dx=max(0,i*cell-x,x-(i+1)*cell);
+   if(dx*dx+dz*dz>=reach*reach)continue;
+   const k=(j&mask)*grid+(i&mask);
+   (bins[k]??=[]).push(id)
+  }
+ }
+}
+function source(q){
+ const v=round(q*coord);
+ if(!Number.isFinite(v)||v< -8388608||v>8388607)throw RangeError('路灯坐标超出定点格式');
+ return v
+}
+function projectionSide(width,used,count){
+ for(let side=maxSide;side>=minSide;side--){
+  const rows=ceil(count/floor(width/side));
+  if((width-rows*side)*width>=used)return side
+ }
+ throw RangeError('路灯阴影图集空间不足，请调整纹理布局。需要投影 '+count+' 盏')
 }
 
 // Perspective-correct reciprocal depth, clipped to a single tile. The light
 // looks down, X and Z increase across the atlas. Full cone tangent is 4.4.
-function projector(bytes,width,id,light){
- const [lx,ly,lz]=light,side=floor((width-HEAD)/SIDE);
- const origin=(HEAD+side*floor(id/SIDE))*width+side*(id%SIDE);
+function projector(bytes,width,origin,side,light){
+ const [lx,ly,lz]=light;
  const focal=side/4.4,mid=side*.5-.5;
  function raster(ax,ay,az,bx,by,bz,cx,cy,cz){
   const ia=1/ay,ib=1/by,ic=1/cy;
@@ -71,35 +100,65 @@ function projector(bytes,width,id,light){
 }
 export function bakeLamps(tex,data,parts){
  const lights=streetFixtures(data),{width,data:bytes}=tex.image;
- if(width<1024||lights.length>SIDE*SIDE)throw Error('Street light atlas capacity exceeded');
+ if(width<lampLayout.width)throw Error('Street light atlas too small');
+ if(width!==lampLayout.width||bytes.length!==width*width*2)throw Error('Invalid lamp texture dimensions');
+ const bins=new Array(grid*grid),points=[];
+ for(const [id,[x,y,z,watt,arm=0]] of lights.entries()){
+  const u=source(x),v=source(z),h=round(y*vertical);
+  if(!Number.isFinite(h)||h<0||h>65535)throw RangeError('路灯高度超出定点格式');
+  points.push([u/coord,h/vertical,v/coord,watt,arm]);
+  indexLight(bins,id,u/coord,v/coord)
+ }
+ const lists=records+stride*lights.length;
+ const used=bins.reduce((n,ids)=>n+2*ids.length,lists);
+ // Grow across the full texture width before reducing depth resolution.
+ // At 163 surveyed lamps, this gives 72² per light, up from 71².
+ const side=projectionSide(width,used,lights.length),columns=floor(width/side);
  const put=(i,n)=>bytes[2*i+1]=n;
- for(let j=HEAD*width*2+1;j<bytes.length;j+=2)bytes[j]=255;
- const cells=Array.from({length:GRID*GRID},()=>[]);
- for(const [id,light] of lights.entries()){
-  const [x,y,z,power,arm=0]=light;
-  const offset=(GRID+(id>>7))*width+8*(id%128);
-  const coord=(j,q)=>{const n=round(q);put(offset+j,n>>8);put(offset+j+1,n&255)};
-  coord(0,(x+288)*100);coord(2,(z+352)*100);coord(4,y*4096);
-  put(offset+6,min(255,round(power*128)));put(offset+7,arm);
-  const u=(x+288)/4,v=(z+352)/4;
-  for(let j=max(0,floor(v-4));j<=min(159,floor(v+4));j++)
-   for(let i=max(0,floor(u-4));i<=min(159,floor(u+4));i++){
-    const d2=(i+.5-u)**2+(j+.5-v)**2;
-    if(d2<20)cells[j*GRID+i].push({id,d2})
-   }
-  const draw=projector(bytes,width,id,light);
+ const word=(i,n)=>{put(i,n>>>8);put(i+1,n)};
+ const tri=(i,n)=>{put(i,n>>>16);word(i+1,n)};
+ for(let i=0;i<width*width;i++)put(i,i<used?0:255);
+ put(meta,76);put(meta+1,80);put(meta+2,66);put(meta+3,version);
+ put(meta+4,side);word(meta+5,lights.length);tri(meta+7,used);
+ let cursor=lists;
+ bins.forEach((ids,k)=>{
+  const q=k*bucket;
+  word(q,ids.length);tri(q+2,cursor);
+  for(const id of ids){word(cursor,id);cursor+=2}
+ });
+ for(const [id,light] of points.entries()){
+  const [x,y,z,power,arm]=light;
+  const offset=records+id*stride,col=id%columns,row=floor(id/columns);
+  tri(offset,x*coord+8388608);tri(offset+3,z*coord+8388608);
+  word(offset+6,y*vertical);
+  put(offset+8,min(255,round(power*128)));put(offset+9,arm);
+  put(offset+10,col);put(offset+11,row);
+  const origin=(width-side*(1+row))*width+side*col;
+  const draw=projector(bytes,width,origin,side,light);
   for(const obj of parts){
    if(!obj.castShadow||obj.userData.snow||obj.userData.cover||obj.userData.land)continue;
    const {min:l,max:h}=obj.geometry.boundingBox;
-   if(l.x>x+15||h.x<x-15||l.z>z+15||h.z<z-15||l.y>y-NEAR||h.y<y-15)continue;
+   if(l.x>x+reach||h.x<x-reach||l.z>z+reach||h.z<z-reach||l.y>y-NEAR||h.y<y-reach)continue;
    draw(obj)
   }
  }
- for(const [i,cell] of cells.entries()){
-  const index=floor(i/GRID)*width+(i%GRID)*SLOTS;
-  cell.sort((a,b)=>a.d2-b.d2);
-  for(let j=0;j<SLOTS;j++)put(index+j,cell[j]?1+cell[j].id:0)
- }
  tex.needsUpdate=true;
  return lights.length
+}
+
+// An older public stream may still supply the previous 6-slot grid. Its
+// green plane is never decoded with the new ABI. Regenerate once from the
+// same geometry that is about to render. The detailed material can reuse
+// that plane while retaining the independent asphalt scan in red.
+export function prepareLampMap(map,data,parts,previous){
+ if(isLampMap(map))return map;
+ const {width,height,data:bytes}=map.image;
+ if(width!==lampLayout.width||height!==width||bytes.length!==2*width*width)
+  throw Error('路灯阴影图集尺寸不符');
+ if(previous){
+  const green=checkLampMap(previous).image.data;
+  for(let i=1;i<bytes.length;i+=2)bytes[i]=green[i];
+  map.needsUpdate=true
+ }else bakeLamps(map,data,parts);
+ return checkLampMap(map)
 }
