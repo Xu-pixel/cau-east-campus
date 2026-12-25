@@ -20,6 +20,8 @@ const strokes={
  search:'M17 10.5a6.5 6.5 0 11-13 0 6.5 6.5 0 1113 0zM15 15l6 6',
  meal:'M4 3v6q0 3 3 3t3-3V3M7 3v18m12 0V3c-4 0-5 6-5 11h5',
  view:'M3 10V4h6m6 0h6v6M3 14v6h6m6 0h6v-6M15 12a3 3 0 11-6 0 3 3 0 116 0',
- reset:'M4 10a8.2 8.2 0 118 10M4 4v6h6'
+ reset:'M4 10a8.2 8.2 0 118 10M4 4v6h6',
+ guide:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14M5 9l4 1m6 0 4-1',
+ external:'M8 16 19 5M9 5h10v10'
 };
 export const icon=name=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+strokes[name]+'"/></svg>';

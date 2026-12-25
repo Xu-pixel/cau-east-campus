@@ -168,8 +168,8 @@ kbd{font:600 12px "Segoe UI","Microsoft YaHei",sans-serif;padding:2px 6px;border
 small{display:block;text-align:center;font-size:12px;color:var(--dim)}
 #help{position:fixed;inset:0;margin:auto;width:min(380px,93vw);max-height:88dvh;padding:18px}
 #help::backdrop{background:#06091552}
-dl{margin:12px 0 0}
-dl div{display:flex;justify-content:space-between;align-items:center;border-top:var(--line);min-height:40px;gap:5px}
+#help dl{margin:12px 0 0}
+#help dl div{display:flex;justify-content:space-between;align-items:center;border-top:var(--line);min-height:40px;gap:5px}
 #help dt{flex:none;white-space:nowrap}
 #help dd{min-width:0;margin:0;text-align:right;font-size:13px;line-height:1.6;color:var(--dim)}
 #help .guide{display:block;padding-block:9px}
@@ -651,6 +651,96 @@ dl div{display:flex;justify-content:space-between;align-items:center;border-top:
  #arrival[data-stage=devices] .a-paper{max-height:100dvh}
  #arrival[data-stage=devices] #aStage{padding-right:max(6%,env(safe-area-inset-right))}
 }
+/* A single, optional reading prompt. Only its label changes while walking. */
+#placePrompt{position:absolute;pointer-events:auto;bottom:calc(var(--above) + 34px);left:50%;translate:-50% 0;
+ max-width:min(88vw,390px);min-height:46px;padding:6px 13px 6px 7px;gap:9px;
+ color:#fffef5;background:#123f37f2;border:1px solid #ffffff65;border-radius:28px;
+ box-shadow:0 3px 14px #06241e38,0 1px 3px #06241e2e}
+#placePrompt b{font-size:15px;overflow:hidden;text-overflow:ellipsis}
+#placePrompt>svg{width:15px;margin-left:-5px;display:none}
+.pg-book{display:grid;place-items:center;flex:none;color:#174b40;background:#f6e9c5;width:32px;height:32px;border-radius:50%}
+.pg-open{font-size:13px;color:#e2f6ed;line-height:1.1;border-left:1px solid #ffffff49;padding-left:10px}
+#placePrompt kbd{background:#ffffff1a;border:1px solid #ffffff53;text-align:center;padding:1px 5px;line-height:16px}
+#hud:has(aside:not([hidden])) #placePrompt{display:none}
+body:has(#placeGuide[open]) #hud{visibility:hidden}
+#placeGuide{--pg-green:#0d624e;--pad:24px;--edge:max(18px,env(safe-area-inset-top),env(safe-area-inset-bottom));
+ color-scheme:light;color:#193e35;background:#fffef8;position:fixed;inset:0;margin:auto var(--right) auto auto;
+ width:min(406px,100vw - var(--left) - var(--right));max-width:none;max-height:none;
+ padding:0;border:0;border-radius:23px;box-shadow:0 14px 60px #051e1840,0 1px 5px #051e182b;overflow:hidden}
+#placeGuide::backdrop{background:linear-gradient(90deg,#061d191a,#071e1a62)}
+.pg-sheet{display:flex;flex-direction:column;max-height:calc(100dvh - 2 * var(--edge));text-align:left}
+.pg-top{position:relative;overflow:hidden;flex:none;color:#fffef5;background:linear-gradient(115deg,#0c5040,#236753);
+ padding:26px var(--pad) 23px}
+.pg-art{position:absolute;bottom:0;right:3px;width:43%;pointer-events:none}
+.pg-art svg{display:block;width:100%;height:auto;stroke-width:1.12;color:#bcd9bc}
+.pg-art::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#165945,transparent 25%)}
+.pg-category,#pgTitle{position:relative;text-shadow:0 1px 4px #0b503f}
+.pg-category{display:flex;align-items:center;gap:7px;font-weight:500;font-size:13px;color:#f4e6bd;letter-spacing:.035em}
+.pg-category svg{width:17px}
+#pgTitle{font-size:27px;line-height:1.28;margin:9px 0 0;letter-spacing:.025em;max-width:72%;text-wrap:balance}
+.pg-close{position:absolute;top:7px;right:8px;width:44px;height:44px;z-index:1;border-radius:50%}
+.pg-close svg{height:32px;width:32px;border-radius:50%;padding:7px;background:#0a3f35a6;border:1px solid #ffffff63}
+.pg-body{padding:18px var(--pad) 14px;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;user-select:text;
+ font-size:15px;line-height:1.75;scrollbar-width:thin;scrollbar-color:#b7c9bc transparent}
+.pg-body p,.pg-body dl,.pg-body dd{margin:0}
+.pg-body dl>div{margin-top:14px}
+.pg-body dt{display:flex;align-items:center;gap:8px;font-weight:700;color:var(--pg-green)}
+.pg-body dt::before{content:"";background:#d4a059;height:13px;width:3px;flex:none;border-radius:2px}
+.pg-body dd{color:#38544c}
+.pg-sources,.pg-near,.pg-actions{display:flex;align-items:center;flex-wrap:wrap}
+.pg-sources{margin-top:5px;gap:0 18px}
+.pg-sources a,.pg-near button{display:inline-flex;align-items:center;gap:3px;min-height:44px;font-size:14px;color:var(--pg-green);font-weight:600}
+.pg-sources a{text-decoration:underline;text-decoration-color:#96b8ae;text-underline-offset:4px}
+.pg-sources svg,.pg-near svg{width:15px;height:15px}
+.pg-near{gap:0 14px;border-top:1px solid #dfe7dc;padding-top:5px;margin-top:12px;font-size:13px;color:#586e65}
+.pg-sources:not(:empty)+.pg-near{margin-top:3px}
+.pg-near button{color:#315f52;font-weight:500}
+.pg-sources:empty,.pg-near:empty{display:none}
+.pg-actions{flex:none;padding:14px var(--pad) 18px;gap:12px;border-top:1px solid #e0e8dd}
+.pg-actions button{flex:1;min-height:46px;border-radius:14px;font-weight:650;font-size:15px;color:var(--pg-green);background:#e8f0e6}
+.pg-actions .pg-resume{flex:1.32;color:white;background:var(--pg-green)}
+#placeGuide :is(.pg-body:focus-visible,.pg-body :focus-visible,.pg-actions :focus-visible){outline-color:#1d7f63}
+.pg-body:focus-visible,.pg-close:focus-visible{outline-offset:-4px}
+@media(hover:hover){
+ #placePrompt:hover{background:#0c5b49}
+ .pg-close:hover svg{background:#06372d}
+ .pg-near button:hover,.pg-sources a:hover{color:#082f24;text-decoration:underline;text-underline-offset:4px}
+ .pg-map:hover{background:#dae9da}
+ .pg-actions .pg-resume:hover{background:#094c39}
+}
+@media(pointer:coarse),(max-width:680px){
+ #placePrompt kbd{display:none}
+ #placePrompt>svg{display:block}
+}
+@media(max-width:680px){
+ #placePrompt{bottom:calc(var(--above) + 60px)}
+}
+@media(max-width:680px) and (min-height:491px){
+ #placeGuide{--pad:clamp(18px,5.3vw,24px);width:100%;inset:auto 0 0;margin:0;border-radius:24px 24px 0 0}
+ #placeGuide::backdrop{background:#041d1a46}
+ .pg-sheet{max-height:min(82dvh,100dvh - env(safe-area-inset-top) - 20px)}
+ .pg-top{padding-block:22px 20px}
+ #pgTitle{font-size:25px}
+ .pg-art{width:min(43%,153px)}
+ .pg-body{padding-block:16px 8px}
+ .pg-actions{padding-bottom:max(14px,env(safe-area-inset-bottom))}
+}
+@media(max-height:490px){
+ #placeGuide{--pad:18px;--edge:max(8px,env(safe-area-inset-top),env(safe-area-inset-bottom))}
+ .pg-top{padding-block:10px}
+ #pgTitle{font-size:21px;margin-top:3px}
+ .pg-art{width:118px;right:42px}
+ .pg-body{padding-block:10px}
+ .pg-actions{padding-block:8px}
+}
+@media(max-height:490px) and (orientation:landscape){
+ #placePrompt{left:auto;right:var(--right);translate:0;max-width:max(45vw,245px)}
+}
+@media(prefers-reduced-motion:no-preference){
+ #placeGuide[open]{animation:pgReveal .16s ease-out}
+ @keyframes pgReveal{from{opacity:.7;transform:translateY(8px)}}
+}
+@media(prefers-reduced-motion:reduce){#placeGuide button:active{transform:none}}
 /* On-foot tasks and transport share the top controls on every screen. */
 #arrival h1[tabindex]:focus-visible{outline:none}
 #journey,#rideRail{position:absolute;pointer-events:auto;left:var(--left);color:#193f36;background:#fffff8f5;border:1px solid #fff8;
@@ -1076,6 +1166,7 @@ dl div{display:flex;justify-content:space-between;align-items:center;border-top:
  <div class="row"><strong>漫游操作</strong><button class="close" data-close="help" aria-label="关闭说明"></button></div>
  <dl>
   <div><dt>步行 · 加速</dt><dd><kbd>W A S D</kbd>　<kbd>Shift</kbd></dd></div>
+  <div class="guide"><dt>地点介绍</dt><dd>走近地标，点下方地名或按 <kbd>E</kbd> 看介绍。手机也可以轻点提示中那栋楼的正面</dd></div>
   <div class="guide"><dt>环顾</dt><dd>首次按 <kbd>WASD</kbd> 或单击画面锁定鼠标。<kbd>Esc</kbd> 释放，单击或按 <kbd>P</kbd> 恢复。触屏直接拖动</dd></div>
   <div><dt>缩放</dt><dd>滚轮或双指缩放</dd></div>
   <div class="guide"><dt>触屏操作</dt><dd>左下角滑动移动，其他区域右滑向右看，上滑向上看</dd></div>

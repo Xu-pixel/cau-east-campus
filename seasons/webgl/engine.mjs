@@ -48,11 +48,12 @@ export async function init(canvas,qualityPreset,starter,lightChange,advance,opti
  const gpu=adapter||'WebGL 2';
  const dedicated=/NVIDIA|Radeon RX|Intel.*Arc/i.test(gpu);
  const maxDimension=min(gl.capabilities.maxTextureSize,ctx.getParameter(ctx.MAX_RENDERBUFFER_SIZE));
- // Only the D3D11 fast path needs a third, full-float attachment. Prefer
- // direct MRT on memory-limited devices even when the adapter supports both.
+ // D3D11 can stall on the first full MRT draw even after compileAsync.
+ // A smaller scene budget doesn't change the driver. Keep the packed
+ // path on Windows when its trial draw succeeds, even in the touch UI.
  const windows=/Direct3D11|D3D11/i.test(gpu)||(!adapter&&/^Win/i.test(navigator.userAgentData?.platform||navigator.platform));
  let usePacked;
- try{usePacked=probeHDR(T,gl,windows&&!compact)}
+ try{usePacked=probeHDR(T,gl,windows)}
  catch(error){gl.dispose();throw error}
  Object.assign(canvas.dataset,{renderBudget:budget.id,hdrPath:usePacked?'packed':'mrt',retiredTextures:'0',releasedDetailBytes:'0'});
  gl.setClearColor(0,0);gl.autoClear=true;

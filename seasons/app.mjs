@@ -9,6 +9,7 @@ import {pinchButtons} from './pinchButtons.mjs';
 import {watchGraphics} from './recovery.mjs';
 import {arrangeMap,scaleDistance} from './mapLabels.mjs';
 import {campusHUD} from './campusHUD.mjs';
+import {createPlaceGuide} from './placeGuide.mjs';
 import {withRideParking} from './rideCourse.mjs';
 import {loadPaths,walkTo} from './paths.mjs';
 import {advance,hideLoader,fail} from './loader.mjs';
@@ -140,7 +141,7 @@ stations.push(
  ['南区俯瞰',[-19,132,278,34,9,378,60],[79.33,1.67,348.75,83.36,21.5,398,68]],
  ['主楼广场',null,[-214.69,1.67,397.78,-228.49,15.6,365.5,52.15]],
  ['主席像近景',[-222.88,8.96,385.16,-223.31,9.14,381.15,32.6],[-222.1,1.67,391.54,-223.31,7.18,381.15,38.7]],
- ['国际学院',null,[189.47,1.67,244.29,202.89,8.224,264.21,58.54]],
+ ['国际学院',null,[206.62,1.67,244.29,206.62,7.54,268.26,63]],
  ['北厅与 ICB',null,[196.07,1.67,249.52,200.52,3.72,262.33,61.72]],
  ['学院西侧',null,[164.4,1.67,281.37,177,8.67,271.77,71.84]],
  ['操场东南角',null,[203.92,1.67,226.72,223.85,6.46,223.13,61.1]],
@@ -238,7 +239,7 @@ const stroll=new Map([
 const exitIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg>';
 const touch=matchMedia('(pointer:coarse)').matches;
 // One entry point. Old deep links select the same presets as the in-page controls.
-import {campus,startsFor} from './campus.mjs';
+import {campus,startsFor,localName} from './campus.mjs';
 const starts=new Map([
  ...field.starts,
  ...startsFor({base:0,first:firstStart,second:secondStart,garden:gardenStart,faculty:facultyStart,market:marketStart,dining:diningStart,academic:academicStart})
@@ -302,7 +303,7 @@ async function start(webgl,starter,profile,guard){
   engine.render(dt,onFoot,moving,save,elapsed);
   geometry.sweep()
  }
- let journey=null,originPlan=null,brakeFor=0;
+ let journey=null,guide=null,originPlan=null,brakeFor=0;
  const startLight=Number(search.get('light')??([48,49].includes(+location.hash.slice(1))?'1':[11,51].includes(+location.hash.slice(1))?'0':'4'));
  let calendar=[1,813,0],keeping=false,busy=false;
  const evening=m=>m<0?skyRig(...calendar).lamp>.42:m===1||m>=5;
@@ -899,6 +900,7 @@ async function start(webgl,starter,profile,guard){
   target.set(u,v,w);distance=hypot(u-x,v-y,w-z);
   const raised=atGarden(i)?gardenPose(i-gardenStart):field.pose(i);
   p=raised?.deck?raised:nav.spawn(x,z);groundY=nav.footHeight(p);
+  guide?.focus(null);
   locationTitle(...p,photoViews[i-photoStart]?.label||stations[i][0]);
   path=[];rotated=guided=paused=false;progress=cruise=0;
   rig.snap(yaw,pitch);clearRate();engine.discontinuity();changed=true;updateButton();
@@ -934,12 +936,17 @@ async function start(webgl,starter,profile,guard){
   if(!result.length){hint(hypot(x-p[0],z-p[1])<.45?'已到达':'这里无法到达，请选择附近的步道',2100);return}
   path=result;rotated=guided=paused=false;cruise=0;updateButton();changed=true
  }
+ function viewRay(clientX,clientY){
+  const ray=new T.Raycaster();
+  ray.setFromCamera(new T.Vector2(...sensor(clientX*2/innerWidth-1,1-clientY*2/innerHeight,cam.aspect,walk)),cam);
+  return ray.ray
+ }
  function pick(clientX,clientY){
   if(ride.active)return;
   if(flight.height){hint('飞行中可在地图上点选传送');return}
-  let ray=new T.Raycaster();ray.setFromCamera(new T.Vector2(...sensor(clientX*2/innerWidth-1,1-clientY*2/innerHeight,cam.aspect,walk)),cam);
+  const ray=viewRay(clientX,clientY);
   let point=null;
-  const {origin,direction}=ray.ray;
+  const {origin,direction}=ray;
   const raised=walk&&(field.pick(p,origin,direction)||galleryPick(p,origin,direction));
   if(raised){autoWalk(raised[0],raised[1],true);return}
   const below=t=>origin.y+t*direction.y<=nav.height(origin.x+t*direction.x,origin.z+t*direction.z);
@@ -949,7 +956,7 @@ async function start(webgl,starter,profile,guard){
     if(below(t)){
      let a=prev,b=t;
      for(let j=0;j<12;j++){const m=(a+b)/2;if(below(m))b=m;else a=m}
-     point=ray.ray.at((a+b)/2,new T.Vector3());break
+     point=ray.at((a+b)/2,new T.Vector3());break
     }
     prev=t
    }
@@ -1058,6 +1065,10 @@ async function start(webgl,starter,profile,guard){
   let a=touches.get(e.pointerId);touches.delete(e.pointerId);
   if(!a||a.dismiss||a.len>6||performance.now()-a.t>400)return;
   if(tap&&a.t-tap.t<370&&hypot(a.x-tap.x,a.y-tap.y)<23){tap=null;mouseTap=null;pick(a.x,a.y);return}
+  // A tap on the highlighted facade can open its card. Do not take over a
+  // stick gesture, mouse lock, a drag or the first tap on the ground.
+  if(e.pointerType==='touch'&&stickId<0&&!touches.size&&guide?.available&&
+   guide.tapFacade(viewRay(a.x,a.y),altitude))return;
   tap=a;
   // A real click is the browser gesture that grants relative mouse input.
   // Leave touch, stylus, click-drag and panel dismissal unlocked.
@@ -1078,7 +1089,7 @@ async function start(webgl,starter,profile,guard){
  }
  const movingKeys=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
  addEventListener('keydown',e=>{
-  if(guard.lost||inWelcome()||journey?.menu||busy||$('help').open||e.ctrlKey||e.altKey||e.metaKey)return;
+  if(guard.lost||inWelcome()||guide?.active||journey?.menu||busy||$('help').open||e.ctrlKey||e.altKey||e.metaKey)return;
   const target=e.target instanceof Element?e.target:null;
   let k=e.code;
   if(film){
@@ -1108,6 +1119,10 @@ async function start(webgl,starter,profile,guard){
   if(flight.height&&(k==='KeyE'||k==='KeyQ')){
    e.preventDefault();
    if($('calendar').hidden&&$('cameraBox').hidden&&$('mapBox').hidden)keys.add(k);
+   return
+  }
+  if(k==='KeyE'&&guide?.available&&$('cameraBox').hidden&&$('calendar').hidden){
+   if(!e.repeat)guide.open();
    return
   }
   if(k==='Space'){
@@ -1367,7 +1382,7 @@ async function start(webgl,starter,profile,guard){
   ['西门',[-480.98,122.1,.108]],['校医院',[-364.5,192.34,.112]],
   ...facultyForecourts,...marketForecourts,...diningForecourts,...academicForecourts,...field.forecourts,
   ['东南门',[-54.99,444.1,.057]],['一号公寓',[83.36,360.41,.292]],['百年校钟',[107.77,360.56,.055]],
-  ['国际学院',[189.47,244.29,.292]],['体育馆南公交站',[-37.63,246.08,.041]],['图书馆',[0,1,.29]],['体育馆',[-37,185,.17]],['第三教学楼',[-135.89,-2.43,.21]],
+  ['国际学院',[206.62,244.29,.24]],['体育馆南公交站',[-37.63,246.08,.041]],['图书馆',[0,1,.29]],['体育馆',[-37,185,.17]],['第三教学楼',[-135.89,-2.43,.21]],
   ['工学院',[-54,-64,.24]],['三号公寓',[73,5.5,.28]],
   ['信电学院',[-155.9,-145.48,.246]],['曾宪梓报告厅',[-138.7,-71.1,.274]],
   ['水院',waterForecourt],['水利实验室',[-84.59,-148.27,.121]]
@@ -1492,6 +1507,7 @@ async function start(webgl,starter,profile,guard){
   }else{
    groundY=nav.footHeight(p);pitch=approach?approach[2]:pin ? .08 : -.035;rig.snap(yaw,pitch)
   }
+  guide.focus(inAir?null:pin?.[0],p,yaw);
   clearRate();engine.discontinuity();updateButton();changed=true;
   hint(pin?'已到达 · '+pinTitle(pin):offset>1?'已传送至附近道路':'已传送',1600)
  }
@@ -1627,7 +1643,7 @@ async function start(webgl,starter,profile,guard){
   measured='';pauseSampling();showRate()
  }
  function sampleRate(now,moving){
-  if(!moving||inWelcome()||journey.menu||!$('cameraBox').hidden||!$('mapBox').hidden||!$('calendar').hidden||
+  if(!moving||inWelcome()||guide.active||journey.menu||!$('cameraBox').hidden||!$('mapBox').hidden||!$('calendar').hidden||
      $('help').open||document.hidden||revealing||detailTask){pauseSampling();return}
   if(stamp&&now-stamp>450)pauseSampling();
   if(stamp&&now>stamp){
@@ -1683,6 +1699,11 @@ async function start(webgl,starter,profile,guard){
   placeMap((l+r)/2,(n+s)/2,max(135,(r-l)*1.38+70,(s-n)*map.width/map.height*1.24+50));
   $('walkMap').focus({preventScroll:true})
  }
+ guide=createPlaceGuide({pins,forecourts,buildings,
+  prepare:()=>{prepareChoice();pauseSampling()},
+  resume:()=>{focusView();prev=performance.now();changed=true},
+  locate:([name,x,z])=>{mapToggle(true);placeMap(x,z,220);$('mapTip').textContent='地图中心 · '+localName(name)}
+ });
  journey=campusHUD({pins,ride,state:()=>({p,yaw,walk,air:flight.height,path,paused}),actions:{
   hint,prepare:prepareChoice,focus:focusView,identity:selectIdentity,mount,exit:goFoot,map:showRoute,
   handbrake:()=>{brakeFor=1.4},
@@ -1707,6 +1728,7 @@ async function start(webgl,starter,profile,guard){
   const gate=campus.gates.includes(name);
   yaw=gate?atan2(p[0]-pin[1],pin[2]-p[1]):atan2(pin[1]-p[0],p[1]-pin[2]);
   pitch=gate?.024:.16;rig.snap(yaw,pitch);optics.fov=personalFov;controls[1]();
+  guide.focus(name,p,yaw);
   locationTitle(...p,name);clearRate();engine.discontinuity();updateButton();changed=true;
   journey.start({...plan});loadMesh();
   const dest=plan.to&&pins.find(a=>a[0]===plan.to);
@@ -1751,6 +1773,7 @@ async function start(webgl,starter,profile,guard){
  // Opening a bookmark while the role picker is on screen is a same-page
  // navigation. A valid camera link takes precedence over an older choice.
  function readCameraLink(){
+  if(guide.active)guide.close();
   if(!fromAlbum())jump(homeStation,true);
   else if(dismissWelcome())focusView()
  }
@@ -1809,12 +1832,14 @@ async function start(webgl,starter,profile,guard){
    }
    endStory()
   }
-  const covered=inWelcome();
+  const covered=inWelcome()||guide.active;
   if(!covered&&!journey.menu&&!$('help').open){
    const count=Math.ceil(dt*90);
    for(let i=0;i<count;i++)update(dt/count);
    journey.update(now)
   }
+  guide.update(now,p,yaw,walk&&!covered&&!revealing&&!flight.height&&!ride.active&&!isPhoto(place)&&
+   !journey.menu&&!$('help').open&&$('mapBox').hidden&&$('cameraBox').hidden&&$('calendar').hidden&&!document.body.classList.contains('hide'));
   if(walk&&(p[0]-titleX)**2+(p[1]-titleZ)**2>=36)locationTitle(...p);
   if(changed){settled=0;adaptUntil=now+2020}
   // The illustrated welcome and quick map cover the entire canvas. Finish

@@ -45,8 +45,11 @@ try{
   assert(Number(await page.getAttribute('#view','data-geometry-released'))>0);
   assert(Number(await page.getAttribute('#view','data-released-detail-bytes'))>0);
   await screenshot('before');
+  await page.click('#placePrompt[data-place="沿河路"]');
+  await page.waitForSelector('#placeGuide[open]');
   await page.evaluate(()=>window.disconnectThisView());
   await page.waitForSelector('#recoverScene',{timeout:10000});
+  assert(!await page.isVisible('#placeGuide'));
   assert.equal(await page.getAttribute('#view','data-context'),'lost');
   assert(await page.isVisible('#recoverMap')&&await page.isVisible('#fallback'));
   assert.match(await page.getAttribute('#fallback','href'),/renderer=webgl.*#296$/);

@@ -64,7 +64,10 @@ try{
   const mark=await checkpoint();
   assert(mark[1].includes('2 / 3')&&mark[3].includes('北门'));
   await shot('check-in');
+  await p.tap('#placePrompt[data-place="体育馆"]');
+  await p.waitForSelector('#placeGuide[open]');
   await lose();await shot('interrupted');
+  assert(!await p.isVisible('#placeGuide'));
   const navigation=p.waitForEvent('domcontentloaded',{timeout:45000});
   await p.evaluate(()=>window.restoreGraphics());
   await navigation;await play();
