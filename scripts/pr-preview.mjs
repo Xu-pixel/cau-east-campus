@@ -49,9 +49,23 @@ async function render(folder,tag){
   }
   await p.addStyleTag({content:'#hud,#aim{display:none!important}'});
   for(const id of [1,5]){
-   console.log(tag,'View',id);
-   await p.evaluate(id=>location.hash=String(id),id);
-   await p.evaluate(()=>new Promise(r=>{let n=4;function next(){if(--n)requestAnimationFrame(next);else r(true)}requestAnimationFrame(next)}));
+   // SwiftShader can spend tens of seconds per frame. Synchronize on the
+   // camera change and a completed paint, including the initial #1 view.
+   const title=await p.evaluate(async id=>{
+    const hash='#'+id;
+    if(location.hash!==hash){
+     const previous=document.title;
+     const moved=new Promise(resolve=>addEventListener('hashchange',resolve,{once:true}));
+     location.hash=hash;
+     await moved;
+     if(location.hash!==hash||document.title===previous)throw Error('Camera did not switch to '+hash)
+    }
+    await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+    const {draw}=document.querySelector('#view').dataset;
+    if(draw&&draw!=='full')throw Error('Incomplete WebGL frame at '+hash);
+    return document.title
+   },id);
+   console.log(tag,'View',id,title);
    if(errors.length)throw Error(errors[0]);
    await p.screenshot({path:out+'/'+tag+'-'+id+'.jpg',quality:91})
   }
