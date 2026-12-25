@@ -3,6 +3,7 @@
 // X 向东，Z 向南。景观总图补花园和广场支路。宽度、楼高及小路为估计。
 import {metric,SX,SZ,DX,DZ,localZ,ZAt,localPoint} from './survey.mjs';
 import {plan3} from './residence.mjs';
+import {waterEntrance} from './gateWalkPlan.mjs';
 import {teaching} from './teaching.mjs';
 import {firstHallPlan,firstDoor} from './firstHallPlan.mjs';
 import {secondHallPlan as second,secondDoor} from './secondHallPlan.mjs';
@@ -274,7 +275,7 @@ export function grounds(api){
   ['图书馆',10,-87,0,-38],['求是园',4,5,.6,-3,1],['西门厅',-30,-98,-31.8,-98,2],
   ['地库入口',-18,-140,-29,-140,1],['体育馆',DX(48.8),DZ(187),DX(-2.5),DZ(186)],
   ['东操场',152,140,151,141],['三号公寓',107,-3.02,81,-3.02],['工学院',-90,-62,-69.6,-62.2],
-  ['第三教学楼',-132,18,-128.6,8.25],['食品学院',-132,59,DX(foodX),DZ(foodPorch.start+1.8),1],['水院',-98,-180,-100,-196,1],
+  ['第三教学楼',-132,18,-128.6,8.25],['食品学院',-132,59,DX(foodX),DZ(foodPorch.start+1.8),1],['水院',-98,-180,...waterEntrance,1],
   ['水利实验室',-113,-156,-95,-148,2],['信电学院',-158,-137.9,-141,-137.9,1],['训练中心',-175,-22,-175,0,2],
   ['主楼',-216,331,-216,351.56],['礼农园',-216,385,-216,385,2],
   ['第一教学楼',DX(axis),DZ((north+south)/2),DX(firstDoor[0]),DZ(firstDoor[1]),1],

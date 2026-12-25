@@ -31,12 +31,19 @@ try{
  page.on('requestfailed',req=>errors.push(req.url()+' '+req.failure()?.errorText));
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,512))});
- await site.goto('cinema');
+ // Touch links normally use WebGL 2 with a shorter preset list. This check
+ // exercises every volume on WebGPU while keeping the touch layout and
+ // the mobile texture budget.
+ const url=new URL(site.base);
+ url.search=new URLSearchParams({start:'cinema',device:'mobile',renderer:'webgpu'}).toString();
+ await page.goto(url.href,{timeout:120000});
  await page.waitForSelector('#loader[hidden]',{state:'attached',timeout:120000});
  await page.waitForSelector('#view[data-light="ready"]');
  assert.equal(requests.filter(r=>/\/gi\d+-/.test(r.path)).length,1,'Only the initial field is requested at startup');
  report.device=await page.textContent('#device');
- assert.match(report.device,/^WebGPU/,'The calendar requires the WebGPU renderer');
+ report.engine=await page.getAttribute('#view','data-engine');
+ assert.match(report.engine||'',/\bwebgpu\b/i,'The calendar requires the WebGPU renderer');
+ assert.equal(await page.getAttribute('#view','data-device'),'mobile');
  assert.equal(regularCount,156);
  assert.equal(await page.inputValue('#clockSlider'),'813');
  await page.tap('#calendarToggle');

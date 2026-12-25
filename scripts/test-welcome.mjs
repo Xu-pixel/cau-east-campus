@@ -9,6 +9,7 @@ import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {campus} from '../seasons/campus.mjs';
 import {streets,groves} from '../seasons/streetViews.mjs';
+import {neViews} from '../grade/neViews.mjs';
 
 const out=resolve('artifacts/checks/welcome');
 mkdirSync(out,{recursive:true});
@@ -115,9 +116,9 @@ try{
  await click('#aGoMap');
  const map=await snap();assert(map.path>0&&map.done===undefined);
  assert.equal((await leg()).path,0);assert((await snap()).position[0]>170);
- // These ten links must leave every older camera ID intact. Walk to the
+ // These links must leave every older camera ID intact. Walk to the
  // other end and back, including the busiest rows of parked vehicles.
- for(const [j,[name,[x,,z],end]] of [...streets,...groves].entries()){
+ for(const [j,[name,[x,,z],end]] of [...streets,...groves,...neViews].entries()){
   const id=281+j;
   await page.evaluate(n=>{location.hash=String(n)},id);
   await page.waitForFunction(label=>document.title.includes(label),name,{timeout:10000});
@@ -128,7 +129,7 @@ try{
    assert(Math.hypot(result.position[0]-u,result.position[1]-v)<.13,name+' endpoint')
   }
  }
- console.log('Street and grove views 281–290 plus 20 local walks OK.');
+ console.log('Street, grove and northeast views 281–298 plus 36 local walks OK.');
  assert.deepEqual(errors,[]);
  writeFileSync(resolve(out,'walks.json'),JSON.stringify(audit,null,2));
  console.log(audit.length,'complete legs. Resume, restart, vehicle handoff, arbitrary meal, quick map and ICB OK.')

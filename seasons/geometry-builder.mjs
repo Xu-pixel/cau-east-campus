@@ -10,18 +10,61 @@ import {shootIndex} from './leaf-template.mjs';
 import {plantingIndex} from './planting-index.mjs';
 
 function patchGeometry(b){
- const p=b.position;
- const n=new Float32Array(p.length);
- for(let i=0;i<n.length;i++)n[i]=b.normal[i]/127;
+ // snorm8x4 is a native WebGPU vertex format. Preserve the source
+ // signed bytes exactly and leave the fourth component unused.
+ const n=new Int8Array(b.position.length/3*4);
+ for(let i=0,j=0;i<b.normal.length;i+=3,j+=4){
+  n[j]=b.normal[i];n[j+1]=b.normal[i+1];n[j+2]=b.normal[i+2]
+ }
  const coords=Uint16Array.from(b.uv,x=>x*257);
  return {...b,normal:n,uv:coords}
+}
+
+// Planting removes old tufts by filtering indices. Partition first so the
+// original grid origin, cell bounds and every LOD range stay unchanged.
+// A vertex may belong to several cells. Keep their union in source order.
+function compactPlanting(mesh){
+ const count=mesh.position.length/3,used=new Uint32Array(count);
+ for(const {index} of mesh.cells)for(let i=0;i<index.length;i++){
+  const v=index[i];
+  if(v>=count)throw RangeError('地被顶点索引越界');
+  used[v]=1
+ }
+ let size=0;
+ for(let v=0;v<count;v++)if(used[v])used[v]=++size;
+ if(size!==count){
+  for(const [name,stride] of [['position',3],['normal',3],['color',4],['uv',2]]){
+   const src=mesh[name],dst=new src.constructor(size*stride);
+   let j=0;
+   for(let v=0;v<count;v++)if(used[v]){
+    for(let k=0;k<stride;k++)dst[j++]=src[v*stride+k]
+   }
+   mesh[name]=dst
+  }
+ }
+ for(const cell of mesh.cells){
+  const src=cell.index;
+  // A filtered single-cell mesh may still point into a full-size buffer.
+  // Transfer just the live indices, preserving Uint16/Uint32 and draw order.
+  if(size===count&&src.byteLength===src.buffer.byteLength)continue;
+  const dst=new src.constructor(src.length);
+  for(let j=0;j<src.length;j++)dst[j]=used[src[j]]-1;
+  cell.index=dst
+ }
+}
+
+export function prepareMesh(b,gpu){
+ const mesh=partitionMesh(b);
+ if(!gpu)return mesh;
+ if(b.name.startsWith('08 景观/地被细节')||b.name.startsWith('23 冬季/地被细节'))compactPlanting(mesh);
+ return patchGeometry(mesh)
 }
 
 // Shared by the module worker and the cooperative fallback. Mesh order,
 // survey coordinates and LOD ranges must match the offline scene.
 export async function generateCampus({gpu,wood},emit,advance,pause){
  const use=useFields(),crowns=shootIndex(),planting=plantingIndex(),plazaBands=[];
- const send=b=>emit(partitionMesh(gpu?patchGeometry(b):b));
+ const send=b=>emit(prepareMesh(b,gpu));
  const options={filteredJoints:gpu,plazaBands:gpu?plazaBands:null,emit(b){
   if(gpu){
    displaceBark(b,K,wood);

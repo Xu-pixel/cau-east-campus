@@ -14,6 +14,27 @@ const server=process.argv[2]?null:await preview({preview:{host:'127.0.0.1',port:
 const origin=new URL(process.argv[2]||server.resolvedUrls.local[0]).origin;
 const browser=await launchBrowser();
 try{
+ // A shared import must not make the device screen or map wait for a 3D mesh.
+ const entry=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+ const early=[];
+ try{
+  await entry.route(/^https?:/,route=>{
+   const url=new URL(route.request().url());
+   if(url.origin===publicOrigin||relay.has(url.pathname)||/\/(?:three-|engine-|app-)|\.(bin|hdr|jpg)$/.test(url.pathname)){
+    early.push(url.pathname);
+    return route.abort()
+   }
+   return route.continue()
+  });
+  await entry.goto(origin+'/',{waitUntil:'domcontentloaded'});
+  await entry.waitForSelector('[data-device="mobile"]');
+  await entry.tap('#quickCampus');
+  await entry.waitForFunction(()=>/\d+\s*米.*步行/.test(document.getElementById('aResult')?.textContent));
+  await entry.tap('[data-back="devices"]');
+  await entry.waitForSelector('[data-device="desktop"]');
+  assert.deepEqual(early,[]);
+  console.log('Device selection and walking map work without any Blob requests')
+ }finally{await entry.close()}
  for(const query of ['/#125','/?renderer=webgl#photo-21']){
   const p=await browser.newPage({viewport:{width:980,height:550}});
   const errors=[],files=new Set(),unresolved=new Set();

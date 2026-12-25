@@ -13,6 +13,9 @@ import {alumniHeight} from './lanternWalkPlan.mjs';
 import {gateWalkHeight} from './gateWalkPlan.mjs';
 import {avenueTrip,avenueRoute,avenueStep,avenueLevel} from './outerAvenuePlan.mjs';
 import {DX,localZ} from './survey.mjs';
+import {neWalls} from './neBoundary.mjs';
+import {boundaryGrid} from './boundaryGrid.mjs';
+const fenced=boundaryGrid(neWalls);
 // Disc-to-rectangle collision. Short substeps prevent tunnelling at low framerates.
 // A* uses the same obstacles with a little more clearance for smooth paths.
 export function navigation(data){
@@ -58,6 +61,7 @@ export function navigation(data){
  function open(x,z,pad=.286){
   if(x<xmin+pad||x>xmax-pad||z<zmin+pad||z>zmax-pad)return false;
   if(data.layout&&!paved(x,z,pad>=.366?.34:pad>.30?.125:0))return false;
+  if(data.layout&&fenced(x,z,pad))return false;
   let list=bucket.get(idx(x,z));if(!list)return true;
   for(let [l,b,r,f] of list){
    let u=Math.max(l-x,x-r,0),v=Math.max(b-z,z-f,0);

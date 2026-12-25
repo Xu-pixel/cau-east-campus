@@ -72,6 +72,7 @@ function bank(engine,material,leaf){
 export function createGroundCover(engine,nav){
  const {cam,data,scene}=engine;
  let plants;
+ function prime(){plants??=coverPatches(withRideParking(data),scene.children,nav,stats)}
  const material=coverMaterial(engine);
  const grass=bank(engine,material,false),leaves=bank(engine,material,true);
  const stats={faces:0,trees:0,beds:0,visited:0,roots:0,plots:0,quality:0,tufts:0,leafGroups:0,triangles:0,drawCalls:0,refreshes:0};
@@ -88,7 +89,7 @@ export function createGroundCover(engine,nav){
   quality=max(0,min(3,round(quality)));
   const radius=ranges[quality];
   if(!quality||mode===2||y>radius+7||!Number.isFinite(x+y+z))return hide();
-  if(!plants)plants=coverPatches(withRideParking(data),scene.children,nav,stats);
+  prime();
   const snow=weather===3;
   lamp=max(0,min(1,lamp));
   const signature=round(lamp*1000)+1024*(season+4*(weather+4*quality));
@@ -117,5 +118,5 @@ export function createGroundCover(engine,nav){
   for(const {mesh,g} of [grass,leaves]){scene.remove(mesh);g.dispose()}
   material.dispose()
  }
- return {update,stats,dispose}
+ return {prime,update,stats,dispose}
 }

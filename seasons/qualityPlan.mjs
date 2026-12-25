@@ -6,7 +6,8 @@ const levels=[
  {id:'high',label:'高清',preset:'auto',density:2},
  {id:'fine',label:'电影',preset:'fine',density:3}
 ];
-const choices=['auto','smooth','high','fine'];
+export const qualityChoices=[{id:'auto',label:'自动'},...levels.map(({id,label})=>({id,label}))];
+const choices=qualityChoices.map(({id})=>id);
 const groundChoices=['auto','off','light','natural','dense'];
 const storageKey='cau.graphics.v1';
 const valid=(value,options)=>options.includes(value)?value:'auto';
@@ -28,15 +29,28 @@ export function saveGraphics(options){
  }catch{ /* Browser storage can be disabled, including in private tabs. */ }
 }
 
-export function qualityPlan({webgl=false,touch=false,options}={}){
- const ceiling=webgl||touch?1:2;
+// Only a hint for the entrance. No GPU context, renderer download or persistent
+// device detection. A capped 8 GB value alone says nothing about the GPU.
+// A local hint, never a gate: a small memory class or a chat webview
+// benefits from a direct route map without requesting the 3D engines.
+export function suggestMap(memory,agent=''){
+ return (memory>0&&memory<=4)||/MicroMessenger\/|\bQQ\/|QQBrowserLite\//i.test(agent)
+}
+
+export function recommendDevice({touch=false,memory=0,threads=0}={}){
+ if(touch)return 'mobile';
+ return (memory>0&&memory<=4)||(threads>0&&threads<=4)?'laptop':'desktop'
+}
+
+export function qualityPlan({webgl=false,touch=false,device,options}={}){
+ const ceiling=webgl||touch||device==='laptop'||device==='mobile'?1:2;
  let settings,index,quietUntil,slow,fast;
  function reset(){slow=fast=0}
  function select(value,restore=false){
   const before=settings;
   settings=graphicsOptions(value);
   if(!restore&&before?.quality===settings.quality)return;
-  index=settings.quality==='auto'?ceiling:choices.indexOf(settings.quality);
+  index=settings.quality==='auto'?ceiling:levels.findIndex(level=>level.id===settings.quality);
   quietUntil=0;reset()
  }
  select(options);

@@ -37,6 +37,7 @@ try{
  const delayed='/gi'+String(slot(390)).padStart(3,'0')+'-';
  const latest=String(slot(1018));
  await site.goto(snow?'snow':'');
+ if(!snow)await p.click('[data-device="desktop"]');
  await p.waitForSelector('#loader[hidden]',{state:'attached',timeout:60000});
  const ms=Math.round(performance.now()-start);
  await p.waitForSelector('#view[data-light="ready"]');

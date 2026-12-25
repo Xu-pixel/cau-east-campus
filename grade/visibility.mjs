@@ -9,7 +9,7 @@ export function campusMeshes(scene,material){
  function attach(b){
   const {name,zone,cover,tree,street,snow,season}=b;
   const railing=name.endsWith(' · 环廊玻璃'),peony=name.endsWith(' · 牡丹花冠')||name.endsWith(' · 谷仓花瀑'),vine=name.endsWith(' · 水塔攀藤叶');
-  const attrs={position:new T.BufferAttribute(b.position,3),normal:new T.BufferAttribute(b.normal,3,true),
+  const attrs={position:new T.BufferAttribute(b.position,3),normal:new T.BufferAttribute(b.normal,b.normal.length===b.position.length?3:4,true),
                tint:new T.BufferAttribute(b.color,4),uv:new T.BufferAttribute(b.uv,2,true)};
   for(const c of b.cells){
    const box=new T.Box3().copy(c.box);

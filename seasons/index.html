@@ -154,6 +154,13 @@ kbd{font:600 12px "Segoe UI","Microsoft YaHei",sans-serif;padding:2px 6px;border
 @media(hover:hover){#placeResults button:hover{background:#347367}}
 @media(max-width:560px){#placeSearch{font-size:16px}#placeSearch::placeholder{font-size:13px}}
 #mapBox small{display:block;color:var(--dim);line-height:1.5}
+#mapBox .mapCaption{display:flex;align-items:center;justify-content:space-between;gap:2px 12px;flex-wrap:wrap}
+.mapLegend{display:inline-flex;align-items:center;white-space:nowrap;gap:5px;font-size:12px}
+.mapLegend i{width:14px;height:3px;border-radius:1px;background:#476453}
+.mapLegend i+i{margin-left:5px;background:#a46033}
+#mapBox .mapLegend i{background:#9dd4b2}
+#mapBox .mapLegend i+i{background:#edab73}
+@media(max-height:420px){#mapBox .mapLegend{display:none}}
 #mapTools #plusMap,#mapTools #minusMap{font-size:18px;min-width:34px}
 #map{width:100%;height:auto;aspect-ratio:141/117;border-radius:11px;margin:10px 0;display:block;cursor:crosshair;touch-action:none}
 #hud:has(#mapBox:not([hidden])){background:#070d154a}
@@ -161,8 +168,8 @@ kbd{font:600 12px "Segoe UI","Microsoft YaHei",sans-serif;padding:2px 6px;border
 small{display:block;text-align:center;font-size:12px;color:var(--dim)}
 #help{position:fixed;inset:0;margin:auto;width:min(380px,93vw);max-height:88dvh;padding:18px}
 #help::backdrop{background:#06091552}
-dl{margin:12px 0 0}
-dl div{display:flex;justify-content:space-between;align-items:center;border-top:var(--line);min-height:40px;gap:5px}
+#help dl{margin:12px 0 0}
+#help dl div{display:flex;justify-content:space-between;align-items:center;border-top:var(--line);min-height:40px;gap:5px}
 #help dt{flex:none;white-space:nowrap}
 #help dd{min-width:0;margin:0;text-align:right;font-size:13px;line-height:1.6;color:var(--dim)}
 #help .guide{display:block;padding-block:9px}
@@ -329,7 +336,7 @@ dl div{display:flex;justify-content:space-between;align-items:center;border-top:
  #placeResults>*{min-height:37px;white-space:normal}
  #mapTools{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin:0}
  #mapTools button{grid-column:span 2}
- #mapTools :is(#minusMap,#plusMap){grid-column:span 3}
+ #mapTools :is(#minusMap,#plusMap){grid-column:span 2}
  #mapModes button{padding:0 10px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -424,7 +431,7 @@ dl div{display:flex;justify-content:space-between;align-items:center;border-top:
 }
 #arrival :focus-visible{outline:3px solid #3e8d79;outline-offset:3px}
 #arrival button{transition:background-color .16s,color .15s,box-shadow .16s,border-color .16s,scale .15s}
-#arrival button:active{scale:.96}
+#arrival button:active{transform:none;scale:.96}
 #arrival svg{width:20px;height:20px;stroke-width:1.8}
 #arrival .a-poster{position:relative;min-width:0;overflow:hidden;isolation:isolate;background:#98cfc8}
 #aPrint{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
@@ -609,6 +616,131 @@ dl div{display:flex;justify-content:space-between;align-items:center;border-top:
 #arrival .a-name small{color:#30675e;transform:none;font-size:clamp(9px,calc(var(--poster-title) * .186),15px);letter-spacing:.28em}
 #arrival .a-short .a-name{display:none}
 #arrival .a-short .a-brand{top:6px}
+/* Choose a renderer before loading any 3D assets. */
+#arrival[data-stage=devices] .a-footer{display:none}
+#arrival .a-devices [data-device=desktop] .a-role-icon{background:#e1edf0;color:#286980}
+#arrival .a-devices button:has(.a-suggest){background:#f2faf0;box-shadow:0 4px 12px #123e2d08,0 0 0 1.5px #53937b}
+.a-suggest{display:inline-block;vertical-align:2px;margin-left:9px;padding:2px 8px;border-radius:12px;font-size:12px;line-height:1.5;font-weight:600;background:var(--accent);color:white}
+#arrival[data-stage=devices] .a-links{border-top:1px solid var(--border);padding-top:clamp(8px,1.7dvh,16px)}
+#arrival[data-stage=devices] #quickCampus{width:100%;border-radius:12px}
+#arrival[data-stage=devices] #quickCampus span{font-size:13px;font-weight:400;color:var(--muted);border-left:1px solid #cad6c9;padding-left:12px;margin-left:4px}
+#arrival .a-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:clamp(18px,3.65dvh,36px)}
+#arrival .a-heading h1{margin:0}
+#aSwitchDevice{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:44px;flex:none;padding:0 8px;border-radius:12px;color:var(--accent);text-decoration:none;font-size:14px;font-weight:600}
+#arrival #aSwitchDevice svg{width:17px;height:17px}
+@media(hover:hover){
+ #aSwitchDevice:hover{background:#e6f0e6}
+ #arrival .a-devices button:has(.a-suggest):hover{background:#e4f3e5;box-shadow:0 6px 22px #123e2d13,0 0 0 1.5px var(--accent)}
+}
+@media(max-width:800px),(max-aspect-ratio:9/10){
+ #arrival[data-stage=devices] #aStage{padding-top:clamp(18px,3dvh,28px);padding-bottom:max(16px,env(safe-area-inset-bottom))}
+ #arrival[data-stage=devices] .a-links{margin-top:16px;padding-top:10px}
+ #arrival .a-devices button{min-height:76px}
+ #arrival .a-heading{margin-bottom:8px}
+ #aSwitchDevice{font-size:13px}
+ .a-suggest{font-size:11px;vertical-align:1px}
+}
+@media(max-height:650px){
+ #arrival[data-stage=devices] #aStage{padding-block:12px max(8px,env(safe-area-inset-bottom))}
+ #arrival[data-stage=devices] .a-links{margin-top:10px;padding-top:4px}
+ #arrival[data-stage=devices] #quickCampus span{font-size:12px}
+ #arrival .a-devices button{min-height:62px}
+ #arrival .a-heading{margin-bottom:4px}
+}
+@media(max-height:475px) and (orientation:landscape){
+ #arrival[data-stage=devices] .a-paper{max-height:100dvh}
+ #arrival[data-stage=devices] #aStage{padding-right:max(6%,env(safe-area-inset-right))}
+}
+/* A single, optional reading prompt. Only its label changes while walking. */
+#placePrompt{position:absolute;pointer-events:auto;bottom:calc(var(--above) + 34px);left:50%;translate:-50% 0;
+ max-width:min(88vw,390px);min-height:46px;padding:6px 13px 6px 7px;gap:9px;
+ color:#fffef5;background:#123f37f2;border:1px solid #ffffff65;border-radius:28px;
+ box-shadow:0 3px 14px #06241e38,0 1px 3px #06241e2e}
+#placePrompt b{font-size:15px;overflow:hidden;text-overflow:ellipsis}
+#placePrompt>svg{width:15px;margin-left:-5px;display:none}
+.pg-book{display:grid;place-items:center;flex:none;color:#174b40;background:#f6e9c5;width:32px;height:32px;border-radius:50%}
+.pg-open{font-size:13px;color:#e2f6ed;line-height:1.1;border-left:1px solid #ffffff49;padding-left:10px}
+#placePrompt kbd{background:#ffffff1a;border:1px solid #ffffff53;text-align:center;padding:1px 5px;line-height:16px}
+#hud:has(aside:not([hidden])) #placePrompt{display:none}
+body:has(#placeGuide[open]) #hud{visibility:hidden}
+#placeGuide{--pg-green:#0d624e;--pad:24px;--edge:max(18px,env(safe-area-inset-top),env(safe-area-inset-bottom));
+ color-scheme:light;color:#193e35;background:#fffef8;position:fixed;inset:0;margin:auto var(--right) auto auto;
+ width:min(406px,100vw - var(--left) - var(--right));max-width:none;max-height:none;
+ padding:0;border:0;border-radius:23px;box-shadow:0 14px 60px #051e1840,0 1px 5px #051e182b;overflow:hidden}
+#placeGuide::backdrop{background:linear-gradient(90deg,#061d191a,#071e1a62)}
+.pg-sheet{display:flex;flex-direction:column;max-height:calc(100dvh - 2 * var(--edge));text-align:left}
+.pg-top{position:relative;overflow:hidden;flex:none;color:#fffef5;background:linear-gradient(115deg,#0c5040,#236753);
+ padding:26px var(--pad) 23px}
+.pg-art{position:absolute;bottom:0;right:3px;width:43%;pointer-events:none}
+.pg-art svg{display:block;width:100%;height:auto;stroke-width:1.12;color:#bcd9bc}
+.pg-art::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#165945,transparent 25%)}
+.pg-category,#pgTitle{position:relative;text-shadow:0 1px 4px #0b503f}
+.pg-category{display:flex;align-items:center;gap:7px;font-weight:500;font-size:13px;color:#f4e6bd;letter-spacing:.035em}
+.pg-category svg{width:17px}
+#pgTitle{font-size:27px;line-height:1.28;margin:9px 0 0;letter-spacing:.025em;max-width:72%;text-wrap:balance}
+.pg-close{position:absolute;top:7px;right:8px;width:44px;height:44px;z-index:1;border-radius:50%}
+.pg-close svg{height:32px;width:32px;border-radius:50%;padding:7px;background:#0a3f35a6;border:1px solid #ffffff63}
+.pg-body{padding:18px var(--pad) 14px;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;user-select:text;
+ font-size:15px;line-height:1.75;scrollbar-width:thin;scrollbar-color:#b7c9bc transparent}
+.pg-body p,.pg-body dl,.pg-body dd{margin:0}
+.pg-body dl>div{margin-top:14px}
+.pg-body dt{display:flex;align-items:center;gap:8px;font-weight:700;color:var(--pg-green)}
+.pg-body dt::before{content:"";background:#d4a059;height:13px;width:3px;flex:none;border-radius:2px}
+.pg-body dd{color:#38544c}
+.pg-sources,.pg-near,.pg-actions{display:flex;align-items:center;flex-wrap:wrap}
+.pg-sources{margin-top:5px;gap:0 18px}
+.pg-sources a,.pg-near button{display:inline-flex;align-items:center;gap:3px;min-height:44px;font-size:14px;color:var(--pg-green);font-weight:600}
+.pg-sources a{text-decoration:underline;text-decoration-color:#96b8ae;text-underline-offset:4px}
+.pg-sources svg,.pg-near svg{width:15px;height:15px}
+.pg-near{gap:0 14px;border-top:1px solid #dfe7dc;padding-top:5px;margin-top:12px;font-size:13px;color:#586e65}
+.pg-sources:not(:empty)+.pg-near{margin-top:3px}
+.pg-near button{color:#315f52;font-weight:500}
+.pg-sources:empty,.pg-near:empty{display:none}
+.pg-actions{flex:none;padding:14px var(--pad) 18px;gap:12px;border-top:1px solid #e0e8dd}
+.pg-actions button{flex:1;min-height:46px;border-radius:14px;font-weight:650;font-size:15px;color:var(--pg-green);background:#e8f0e6}
+.pg-actions .pg-resume{flex:1.32;color:white;background:var(--pg-green)}
+#placeGuide :is(.pg-body:focus-visible,.pg-body :focus-visible,.pg-actions :focus-visible){outline-color:#1d7f63}
+.pg-body:focus-visible,.pg-close:focus-visible{outline-offset:-4px}
+@media(hover:hover){
+ #placePrompt:hover{background:#0c5b49}
+ .pg-close:hover svg{background:#06372d}
+ .pg-near button:hover,.pg-sources a:hover{color:#082f24;text-decoration:underline;text-underline-offset:4px}
+ .pg-map:hover{background:#dae9da}
+ .pg-actions .pg-resume:hover{background:#094c39}
+}
+@media(pointer:coarse),(max-width:680px){
+ #placePrompt kbd{display:none}
+ #placePrompt>svg{display:block}
+}
+@media(max-width:680px){
+ #placePrompt{bottom:calc(var(--above) + 60px)}
+}
+@media(max-width:680px) and (min-height:491px){
+ #placeGuide{--pad:clamp(18px,5.3vw,24px);width:100%;inset:auto 0 0;margin:0;border-radius:24px 24px 0 0}
+ #placeGuide::backdrop{background:#041d1a46}
+ .pg-sheet{max-height:min(82dvh,100dvh - env(safe-area-inset-top) - 20px)}
+ .pg-top{padding-block:22px 20px}
+ #pgTitle{font-size:25px}
+ .pg-art{width:min(43%,153px)}
+ .pg-body{padding-block:16px 8px}
+ .pg-actions{padding-bottom:max(14px,env(safe-area-inset-bottom))}
+}
+@media(max-height:490px){
+ #placeGuide{--pad:18px;--edge:max(8px,env(safe-area-inset-top),env(safe-area-inset-bottom))}
+ .pg-top{padding-block:10px}
+ #pgTitle{font-size:21px;margin-top:3px}
+ .pg-art{width:118px;right:42px}
+ .pg-body{padding-block:10px}
+ .pg-actions{padding-block:8px}
+}
+@media(max-height:490px) and (orientation:landscape){
+ #placePrompt{left:auto;right:var(--right);translate:0;max-width:max(45vw,245px)}
+}
+@media(prefers-reduced-motion:no-preference){
+ #placeGuide[open]{animation:pgReveal .16s ease-out}
+ @keyframes pgReveal{from{opacity:.7;transform:translateY(8px)}}
+}
+@media(prefers-reduced-motion:reduce){#placeGuide button:active{transform:none}}
 /* On-foot tasks and transport share the top controls on every screen. */
 #arrival h1[tabindex]:focus-visible{outline:none}
 #journey,#rideRail{position:absolute;pointer-events:auto;left:var(--left);color:#193f36;background:#fffff8f5;border:1px solid #fff8;
@@ -742,6 +874,158 @@ dl div{display:flex;justify-content:space-between;align-items:center;border-top:
  #arrival[data-stage=setup] .a-back{min-height:34px}
 }
 </style>
+<style>
+/* The setting comes before the device cards because choosing a device starts 3D. */
+#arrival[data-stage=devices] #quickCampus.a-recommended{background:#dcefe2;color:#0a4d37;box-shadow:inset 0 0 0 1px #85b09c}
+#arrival[data-stage=devices] #quickCampus.a-recommended span{color:#225439;border-color:#a2c9b1;font-weight:600}
+#aQuality{margin:0 0 clamp(15px,3dvh,30px)}
+#aQuality>div:first-child{display:flex;align-items:baseline;justify-content:space-between;gap:6px;margin-bottom:7px}
+#aQualityTitle{font-size:15px;letter-spacing:.04em}
+#aQualityHint{font-size:13px;color:#50695d;text-align:right;text-wrap:pretty}
+.a-levels{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:4px;background:#e9ede3;border-radius:15px}
+.a-levels label{position:relative;cursor:pointer;touch-action:manipulation}
+#arrival .a-levels input{position:absolute;inset:0;opacity:0;height:100%;width:100%;padding:0}
+.a-levels span{display:grid;place-items:center;min-height:42px;border-radius:11px;font-size:14px;font-weight:600;pointer-events:none}
+.a-levels input:checked+span{color:white;background:var(--accent);box-shadow:0 1px 4px #123e2d24}
+.a-levels input:focus-visible+span{outline:2px solid #ae5a21;outline-offset:1px}
+#arrival .a-devices [data-device=laptop] .a-role-icon{background:#faecd8;color:#975824}
+#arrival[data-stage=devices] .a-depart{font-size:14px;margin:16px 0 0;color:var(--muted)}
+@media(pointer:coarse){.a-levels span{min-height:44px}}
+@media(max-width:800px),(max-height:650px){
+ #aQualityHint{font-size:12px}
+ #aQualityTitle{font-size:14px}
+ #aQuality{margin-bottom:15px}
+}
+@media(max-width:800px),(max-aspect-ratio:9/10){
+ #arrival[data-stage=devices] .a-paper{max-height:min(100dvh,max(70dvh,520px))}
+}
+@media(max-height:650px){
+ #arrival[data-stage=devices] .a-paper{max-height:min(100dvh,max(76dvh,436px))}
+ #aQuality{margin-bottom:12px}
+ #arrival[data-stage=devices] .a-depart{margin-top:10px;font-size:13px}
+}
+@media(max-height:650px) and (min-width:700px),(max-height:475px) and (orientation:landscape){
+ #arrival[data-stage=devices] .a-paper{max-height:100dvh}
+}
+@media(max-height:460px){
+ #arrival[data-stage=devices] :is(h1,.a-back){margin-bottom:6px}
+ #arrival[data-stage=devices] .a-links{margin-top:7px;padding-top:1px}
+ #arrival .a-devices{gap:6px}
+ #arrival .a-devices button{min-height:48px;padding-block:4px}
+ #arrival .a-devices small{display:none}
+ #arrival .a-devices .a-role-icon{height:34px;width:34px}
+ #arrival .a-devices .a-role-icon svg{width:21px;height:21px}
+ #aQuality>div:first-child{margin-bottom:3px}
+ #aQuality{margin-bottom:10px}
+ /* The stage heading still receives keyboard focus after a route selection. */
+ #arrival[data-stage=devices]:has(#aRoute) h1{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+}
+@media(max-height:360px){
+ #arrival[data-stage=devices] #aStage{padding-block:5px max(5px,env(safe-area-inset-bottom))}
+ #arrival[data-stage=devices] h1{font-size:18px}
+ #arrival .a-devices button{min-height:44px}
+ #arrival .a-devices{gap:5px}
+}
+
+/* Keep the text label on the narrowest phones. Prefer shrinking iconography
+   over squeezing any of the navigation hit areas. */
+#sceneOptions{position:absolute;right:var(--right);top:max(18px,env(safe-area-inset-top));display:flex;align-items:center;gap:8px}
+#sceneOptions #calendarToggle{position:static}
+#qualityToggle{pointer-events:auto;min-width:48px;min-height:46px;gap:8px;padding:0 16px;border-radius:26px;font-weight:600;
+ border:1px solid #ffffff4d;background:#131b23bf;box-shadow:0 5px 22px #0a071224;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+#qualityToggle svg{color:#b7eed3;width:20px;height:20px}
+#qualityToggle[aria-expanded=true]{background:#d0eddb;color:#163f34}
+#qualityToggle[aria-expanded=true] svg{color:inherit}
+#hud:has(aside:not([hidden])) #sceneOptions{visibility:hidden}
+@media(min-height:540px){
+ #hud:has(#cameraBox.quickQuality) #qualityToggle{visibility:visible}
+ #cameraBox.quickQuality{top:calc(max(18px,env(safe-area-inset-top)) + 60px);bottom:auto;
+  max-height:calc(100dvh - var(--above) - max(18px,env(safe-area-inset-top)) - 60px)}
+}
+@media(max-width:1100px){#photoBar{top:calc(max(18px,env(safe-area-inset-top)) + 54px)}}
+@media(max-width:810px){
+ #calendarToggle #sunLabel,#calendarToggle kbd{display:none}
+ #calendarToggle{padding-inline:12px;min-width:48px;min-height:48px}
+ #hud:has(#cameraBox:not([hidden])) #travel{visibility:hidden}
+}
+@media(max-width:680px){
+ #qualityToggle{padding-inline:13px;font-size:13px;min-height:48px}
+}
+@media(max-width:455px){
+ #travel button{min-width:44px;padding-inline:7px}
+ #travel :is(#identity,#transport) svg{display:none}
+ #travel :is(#identity,#transport) span{display:inline}
+}
+@media(max-width:405px){
+ #travel svg{display:none}
+ #sceneOptions{gap:6px}
+}
+@media(max-width:368px){
+ #qualityToggle svg{display:none}
+ #qualityToggle{padding-inline:9px}
+ #travel button{padding-inline:3px}
+ #sceneOptions{gap:4px}
+}
+@media(max-width:342px){
+ #travel{left:max(10px,env(safe-area-inset-left));gap:1px}
+ #sceneOptions{right:max(10px,env(safe-area-inset-right))}
+}
+
+/* A compact view of the camera's actual quality controls. */
+#quickQualitySummary,#qualityDefaults{display:none}
+#cameraBox.quickQuality{display:flex;flex-direction:column;padding-bottom:8px}
+#cameraBox.quickQuality>*{flex-shrink:0}
+#cameraBox.quickQuality>:not(:first-child,#advanced,#assetStatus),
+#cameraBox.quickQuality :is(#save,#rendererName,#sliders,#device,#heightReadout,.settings,summary){display:none}
+#cameraBox.quickQuality #quickQualitySummary{display:inline;margin-right:auto;color:#ffdcaa;font-size:13px;padding-left:6px}
+#cameraBox.quickQuality #advanced{border:0;margin-bottom:0}
+#cameraBox.quickQuality #assetStatus{order:1;padding:2px 4px 5px}
+#cameraBox.quickQuality #qualityDefaults{display:flex;min-height:40px;padding-inline:7px;color:#d0eddb}
+#cameraBox.quickQuality:has(#detailChoice:not([hidden]) #upgradeTextures:enabled) #assetStatus :is(#detailInfo,#retryDetail){display:none}
+#detailChoice{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 4px 4px 10px;font-size:12px;line-height:1.55;color:#d5e2df;text-wrap:pretty}
+#detailChoice #upgradeTextures{min-height:40px;padding-inline:10px;border:1px solid #c8f5da4a;background:#93d7b71c;color:#d0eddb}
+#detailChoice #upgradeTextures:disabled{cursor:wait;opacity:.7}
+#performanceReadout,#detailInfo{font-variant-numeric:tabular-nums}
+@media(pointer:coarse){
+ #cameraBox.quickQuality .close,#cameraBox.quickQuality #qualityDefaults,#detailChoice #upgradeTextures{min-height:44px;min-width:44px}
+ #qualityControls select{min-height:44px;font-size:16px;padding-inline:5px}
+ #qualityControls .row{min-height:50px}
+}
+@media(max-height:440px){
+ #cameraBox.quickQuality>.row:first-child{padding-block:2px}
+ #cameraBox.quickQuality #qualityControls{padding-block:3px;margin-block:0}
+ #cameraBox.quickQuality #qualityState{margin-top:1px}
+}
+@media(max-height:440px) and (min-width:550px){
+ #hud:has(#cameraBox.quickQuality) #travel{visibility:hidden}
+ #cameraBox.quickQuality{width:min(528px,calc(100vw - var(--left) - var(--right)))}
+ #cameraBox.quickQuality #qualityControls{display:grid;grid-template-columns:1fr 1fr;column-gap:15px}
+ #cameraBox.quickQuality #qualityControls small{grid-column:1/-1}
+ #cameraBox.quickQuality #qualityControls select{width:66%}
+}
+@media(hover:hover){
+ .a-levels input:not(:checked):hover+span{background:#f9fff7}
+ #qualityToggle[aria-expanded=false]:hover{background:#182a32e8}
+ #detailChoice #upgradeTextures:enabled:hover{background:#93d7b737}
+}
+
+#loadActions{display:flex;align-items:center;justify-content:center;flex-wrap:wrap}
+#recoverMap{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;color:#fff7dc;text-underline-offset:5px}
+#recoverScene{min-height:44px;padding:0 15px;background:#fff7dc;color:#134734;font-weight:600}
+#loader:has(#recoverScene:not([hidden])) .arrival{top:68%;max-height:calc(32% - var(--edge));padding-inline:8px;gap:9px}
+#loader:has(#recoverScene:not([hidden])) .motto{display:none}
+@media(max-height:540px){
+ #loader:has(#recoverScene:not([hidden])){--axis:30%}
+ #loader:has(#recoverScene:not([hidden])) .arrival{top:58%;max-height:calc(42% - var(--edge))}
+}
+@media(max-width:420px){
+ #loadActions :is(#retry,#fallback,#recoverMap){padding-inline:7px;letter-spacing:0}
+}
+@media(prefers-reduced-motion:no-preference){
+ .a-levels span{transition:background-color .14s,color .14s}
+ .a-levels input:active+span{scale:.96}
+}
+</style>
 </head>
 <body>
 <canvas id="view" aria-label="中国农业大学东校区三维校园漫游" tabindex="0"></canvas>
@@ -760,7 +1044,10 @@ dl div{display:flex;justify-content:space-between;align-items:center;border-top:
   <div id="flightHeight"><span>离地 m</span><b id="meters">0.0</b><span id="ceiling"></span></div>
   <button id="descend" aria-label="下降" aria-keyshortcuts="Shift Q" title="按住 Shift 下降"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 7 7 7-7M5 12l7 7 7-7"/></svg></button>
  </div>
- <button id="calendarToggle" aria-controls="calendar" aria-expanded="false" aria-keyshortcuts="L" title="四季、日照与天气（L）"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg><span id="sunLabel">季节与天气</span><kbd>L</kbd></button>
+ <div id="sceneOptions">
+  <button id="qualityToggle" aria-controls="cameraBox" aria-expanded="false" title="画质与草丛密度"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h9m5 0h4M3 12h3m5 0h10M3 18h11m5 0h2"/><circle cx="14.5" cy="6" r="2.5"/><circle cx="8.5" cy="12" r="2.5"/><circle cx="16.5" cy="18" r="2.5"/></svg>画质</button>
+  <button id="calendarToggle" aria-controls="calendar" aria-expanded="false" aria-keyshortcuts="L" title="四季、日照与天气（L）"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg><span id="sunLabel">季节与天气</span><kbd>L</kbd></button>
+ </div>
  <aside id="calendar" class="panel" aria-label="季节、时间与天气" hidden>
   <div class="row"><h2>季节与天气</h2><button class="close" data-close="calendar" aria-label="关闭光影设置"></button></div>
   <div class="sectionHead">季节</div>
@@ -814,7 +1101,8 @@ dl div{display:flex;justify-content:space-between;align-items:center;border-top:
  <div id="stick" hidden><div id="knob"></div></div>
  <aside id="cameraBox" class="panel" aria-label="相机与场景" hidden>
   <div class="row">
-   <strong>相机与场景</strong><small id="rendererName" style="color:#cbcbb7;letter-spacing:.1em">WebGPU</small>
+   <strong id="cameraTitle">相机与场景</strong><span id="quickQualitySummary"></span><small id="rendererName" style="color:#cbcbb7;letter-spacing:.1em">WebGPU</small>
+   <button type="button" id="qualityDefaults" aria-label="恢复默认画质" title="画质和草丛密度恢复自动">恢复默认</button>
    <button id="save" title="保存不含界面的 PNG 图片"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M3 15v5h18v-5"/></svg>保存画面</button>
    <button class="close" data-close="camera" aria-label="关闭相机设置"></button>
   </div>
@@ -828,11 +1116,12 @@ dl div{display:flex;justify-content:space-between;align-items:center;border-top:
   <details id="advanced">
    <summary>镜头与画质<span id="qualitySummary"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
    <div id="qualityControls">
-    <div class="row"><label for="quality">漫游画质</label><select id="quality" aria-describedby="qualityState"><option value="auto">自动（推荐）</option><option value="smooth">流畅</option><option value="high">高清</option><option value="fine">电影</option></select></div>
+    <div class="row"><label for="quality">漫游画质</label><select id="quality" aria-describedby="qualityState"><option value="auto">自动（推荐）</option><option value="eco">省电</option><option value="smooth">流畅</option><option value="high">高清</option><option value="fine">电影</option></select></div>
     <div class="row"><label for="groundDensity">草丛密度</label><select id="groundDensity"><option value="auto">跟随画质</option><option value="off">关闭</option><option value="light">稀疏</option><option value="natural">自然</option><option value="dense">茂密</option></select></div>
     <small id="qualityState" role="status"></small>
     <small id="performanceReadout" hidden></small>
    </div>
+   <div id="detailChoice" hidden><span id="detailHint"></span><button type="button" id="upgradeTextures">加载高清材质</button></div>
    <div id="sliders"></div>
    <div id="device"></div>
    <small id="heightReadout" title="相对图书馆广场，前方八米的地形纵坡。路缘和台阶只计入脚下高度。"></small>
@@ -868,18 +1157,20 @@ dl div{display:flex;justify-content:space-between;align-items:center;border-top:
    <div id="placeResults" role="listbox" aria-label="匹配的地标" hidden></div>
   </div>
   <div id="mapTools">
-   <button id="mainMap">主校区</button><button id="northMap">北区</button><button id="meMap">定位</button><button id="minusMap" aria-label="缩小地图">−</button><button id="plusMap" aria-label="放大地图">＋</button>
+   <button id="mainMap">主校区</button><button id="northMap">北区</button><button id="neMap" aria-label="东北片区与家属区边界">东北</button><button id="meMap">定位</button><button id="minusMap" aria-label="缩小地图">−</button><button id="plusMap" aria-label="放大地图">＋</button>
   </div>
-  <canvas id="map" width="1410" height="1170" aria-label="点选道路或地名前往"></canvas><small id="mapTip" role="status"></small>
+  <canvas id="map" width="1410" height="1170" aria-label="点选道路或地名前往"></canvas><small class="mapCaption"><span id="mapTip" role="status"></span><span class="mapLegend"><i></i>校界<i></i>家属区分界</span></small>
  </aside>
 </div>
 <dialog id="help" class="panel" aria-label="漫游操作">
  <div class="row"><strong>漫游操作</strong><button class="close" data-close="help" aria-label="关闭说明"></button></div>
  <dl>
   <div><dt>步行 · 加速</dt><dd><kbd>W A S D</kbd>　<kbd>Shift</kbd></dd></div>
+  <div class="guide"><dt>地点介绍</dt><dd>走近地标，点下方地名或按 <kbd>E</kbd> 看介绍。手机也可以轻点提示中那栋楼的正面</dd></div>
   <div class="guide"><dt>环顾</dt><dd>首次按 <kbd>WASD</kbd> 或单击画面锁定鼠标。<kbd>Esc</kbd> 释放，单击或按 <kbd>P</kbd> 恢复。触屏直接拖动</dd></div>
   <div><dt>缩放</dt><dd>滚轮或双指缩放</dd></div>
   <div class="guide"><dt>触屏操作</dt><dd>左下角滑动移动，其他区域右滑向右看，上滑向上看</dd></div>
+  <div class="guide"><dt>画质与草丛</dt><dd>点右上角「画质」调节。画面卡顿时可选「省电」，或单独调低草丛密度。按 <kbd>C</kbd> 打开完整相机面板</dd></div>
   <div class="guide"><dt>身份与任务</dt><dd><kbd>I</kbd> 换身份或起点。新生按 <kbd>R</kbd> 前往下一站，再按暂停。<kbd>G</kbd> 从起点重新开始</dd></div>
   <div class="guide"><dt>出行方式</dt><dd><kbd>J</kbd> 选车，<kbd>W S</kbd> 前进或倒车，<kbd>A D</kbd> 转向，空格刹车。骑行时按 <kbd>V</kbd> 切换视角，<kbd>X</kbd> 下车</dd></div>
   <div class="guide"><dt>地图传送</dt><dd><kbd>M</kbd> 打开地图，点地名或道路。切换到步行后可规划路线</dd></div>
@@ -981,7 +1272,7 @@ dl div{display:flex;justify-content:space-between;align-items:center;border-top:
     <div class="counter" aria-hidden="true"><div class="digits"></div></div>
    </div>
   </div>
-  <div><a id="retry" href="">重新加载</a><a id="fallback" href="/?renderer=webgl" hidden>打开 WebGL 流畅版</a></div>
+  <div id="loadActions"><button type="button" id="recoverScene" hidden>恢复漫游</button><a id="retry" href="">重新加载</a><a id="fallback" href="/?renderer=webgl" hidden>打开 WebGL 流畅版</a><a id="recoverMap" href="/?map=1" hidden>只看地图</a></div>
  </div>
 </div>
 <script type="module" src="/main.ts"></script>

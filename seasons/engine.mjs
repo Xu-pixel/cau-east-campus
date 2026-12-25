@@ -34,7 +34,8 @@ import finishes from './finishes.wgsl';
 import weathering from './wear.wgsl';
 import {westShade} from './westShade.mjs';
 const lightingSource=radiance.replace('// @finishes',finishes).replace('// @wear',weathering).replace('// @lamps',lampShader(lamps)).replace('// @horizon',horizon).replace('// @westShade',westShade(true));
-import {resolutionPlan} from './resolution.mjs';
+import {resolutionPlan,renderBudget} from './resolution.mjs';
+import {replaceTextures,frameQueue,completeBatch,monitorDevice,uploadOperation,releaseUploadedPixels} from './renderResources.mjs';
 import {postChain} from './post.mjs';
 import {CampusCamera,reverseDepth,drawPerspective} from './depth.mjs';
 const {Fn,vec3,vec4,uniform,attribute,texture,uv,cameraPosition,positionWorld,normalLocal,select,mix,If,float,normalize,sampler,wgslFn}=N;
@@ -51,7 +52,8 @@ async function fullSkies(){
 }
 function hdr({width,height,data}){
  const src=new T.DataTexture(data,width,height,T.RGBAFormat,T.HalfFloatType);
- src.wrapS=T.RepeatWrapping;src.magFilter=T.LinearFilter;src.minFilter=T.LinearMipmapLinearFilter;src.generateMipmaps=true;src.needsUpdate=true;return src
+ // The sky bake samples only mip zero. The baked atlas owns the mip chain.
+ src.wrapS=T.RepeatWrapping;src.magFilter=src.minFilter=T.LinearFilter;src.needsUpdate=true;return src
 }
 function nodeMaterial(fragment){
  const m=new T.NodeMaterial();m.fragmentNode=fragment;m.side=T.DoubleSide;m.toneMapped=false;return m
@@ -73,39 +75,44 @@ export function recommendedQuality(){
  // opt-in to 4x MSAA, even in a small or standard-DPI window.
  return 'auto'
 }
-export async function init(canvas,quality=recommendedQuality(),starter,lightChange,advance){
- let renderer;
+export async function init(canvas,quality=recommendedQuality(),starter,lightChange,advance,options={}){
+ const budget=renderBudget(options);
+ let renderer,lifetime;
  try{
   if(!navigator.gpu)throw Error('WebGPU 不可用');
   renderer=new T.WebGPURenderer({canvas,alpha:false,antialias:false,powerPreference:'high-performance',trackTimestamp:false});
-  await renderer.init();
+  lifetime=monitorDevice(renderer,canvas);
+  await lifetime.run(()=>renderer.init());
   if(!renderer.backend.isWebGPUBackend)throw Error('浏览器没有提供原生 WebGPU');
  }catch(cause){
+  lifetime?.check();
   throw Object.assign(Error('无法初始化 WebGPU',{cause}),{code:'WEBGPU_INIT'})
  }
  const device=renderer.backend.device;
- let error=null;
- device.addEventListener('uncapturederror',e=>{error??=e.error;console.error(e.error.message)});
- renderer.onDeviceLost=()=>canvas.dispatchEvent(new Event('gpucontextlost'));
+ Object.assign(canvas.dataset,{renderBudget:budget.id,renderTargets:'1',retiredTextures:'0',gpuQueuePeak:'0',releasedDetailBytes:'0'});
+ const queue=frameQueue(device.queue,budget.queue,peak=>{canvas.dataset.gpuQueuePeak=String(peak)});
+ let frameError=null;
+ device.addEventListener('uncapturederror',e=>{frameError??=e.error;console.error(e.error.message)});
+ const waitForQueue=()=>lifetime.run(()=>device.queue.onSubmittedWorkDone());
  const gpu='WebGPU · '+[device.adapterInfo?.vendor,device.adapterInfo?.architecture,'TSL'].filter(Boolean).join(' · ');
  advance?.(30);
  const scene=new T.Scene(),cam=new CampusCamera(56,1,.14,1290);
  renderer.setClearColor(0xffffff,1);renderer.outputColorSpace=T.SRGBColorSpace;
  const lens={lock:false,ev:0,grain:1},shared={px:uniform(new T.Vector2())};
  const sun=uniform(v()),key=uniform(v()),sky=uniform(v()),look=uniform(new T.Vector4()),season=uniform(0),climate=uniform(new T.Vector4()),exposure=uniform(1);
- await progress('正在加载校园材质');
- const [bank,skies]=await Promise.all([materialBank(T,starter,null,true),starter?starter.slice(17,19).map(previewSky):fullSkies()]);
+ await lifetime.run(()=>progress('正在加载校园材质'));
+ const [bank,skies]=await lifetime.run(()=>Promise.all([materialBank(T,starter,null,true),starter?starter.slice(17,19).map(previewSky):fullSkies()]));
  advance?.(33);
- await progress('正在加载树叶与地表纹理');
+ await lifetime.run(()=>progress('正在加载树叶与地表纹理'));
  const day=texture(hdr(skies[0])),dusk=texture(hdr(skies[1]));
  const surfaces=texture(bank.surfaces);
  // Run the mesh worker in parallel with the procedural texture generators.
  async function plantTextures(){
-  await yieldToBrowser();
+  await lifetime.run(yieldToBrowser);
   const shrub=texture(boxwood());
-  await yieldToBrowser();
+  await lifetime.run(yieldToBrowser);
   const leaf=texture(leafTexture(T));
-  await yieldToBrowser();
+  await lifetime.run(yieldToBrowser);
   const winter=texture(winterPlantTexture(T));
   const markings=texture(fieldTexture(T));
   return {shrub,leaf,winter,markings}
@@ -115,9 +122,9 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
  const patina=uniform(1),wind=uniform(new T.Vector4(0,.82,0,0));
  advance?.(37,240,'图书馆与广场');
  const [{data,K,plazaBands,wear,surface,planting:roots,shoots:branchesByCell},
-  {shrub,leaf,winter,markings}]=await Promise.all([
-   loadCampus({gpu:true,wood:bank.wood?.image},attach,advance),plantTextures()
-  ]);
+  {shrub,leaf,winter,markings}]=await lifetime.run(()=>Promise.all([
+   loadCampus({gpu:true,wood:bank.wood?.image},mesh=>{lifetime.check();attach(mesh)},advance),plantTextures()
+  ]));
  const hull=shadowReceivers(data);
  const cracks=texture(prepareLampMap(bank.cracks,data,parts));
  const tile=i=>{
@@ -137,7 +144,7 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
  const noise=tile(0),granite=tile(1),bark=texture(bank.wood??fallbackBark());
  // Only the lookup and its mip chain are sampled by the three main passes.
  const solar=uniform(new T.Vector3()),winterClear=uniform(0);
- const atlasSky=new T.RenderTarget(3072,832,{type:T.HalfFloatType,depthBuffer:false});
+ const atlasSky=new T.RenderTarget(...budget.atlas,{type:T.HalfFloatType,depthBuffer:false});
  atlasSky.texture.wrapS=T.RepeatWrapping;
  atlasSky.texture.generateMipmaps=true;
  atlasSky.texture.minFilter=T.LinearMipmapLinearFilter;
@@ -145,7 +152,7 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
  const skyPass=new T.QuadMesh(nodeMaterial(wgslFn(skySource)(N.screenUV,solar,season,day,dusk,sampler(day),noise,sampler(noise),winterClear)));
  skyPass.material.depthTest=skyPass.material.depthWrite=false;
  const shadowCams=[194,976].map((span,i)=>{
-  const size=2048,rt=new T.RenderTarget(size,size,{type:T.UnsignedByteType,depthBuffer:true});
+  const size=budget.shadow,rt=new T.RenderTarget(size,size,{type:T.UnsignedByteType,depthBuffer:true});
   rt.texture.magFilter=rt.texture.minFilter=T.NearestFilter;
   const camera=new T.OrthographicCamera(-span/2,span/2,span/2,-span/2,1,2200);
   // Anchor the solar grid to the polar axis. A vertical up vector rotates
@@ -157,16 +164,16 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
  const planting=undergrowth(roots),crowns=canopy(branchesByCell);
  for(const m of parts){
   const attrs=m.geometry.attributes;
-  attrs.normal.normalized=false;attrs.tint.normalized=true;
+  attrs.normal.normalized=attrs.normal.itemSize===4;attrs.tint.normalized=true;
  }
  const irradiance=bakedLight(T,lightChange);
- await yieldToBrowser();
+ await lifetime.run(yieldToBrowser);
  advance?.(81,240,'环境光照与标牌');
  const occ=texture(occlusionMap(data,wear));
- await yieldToBrowser();
+ await lifetime.run(yieldToBrowser);
  const {geometry,atlas}=textSigns(data);
  advance?.(85);
- await progress('正在加载天空与玻璃反射');
+ await lifetime.run(()=>progress('正在加载天空与玻璃反射'));
  const tint=attribute('tint','vec4'),id=tint.a.mul(255).round();
  // The alpha channel of the HDR buffer holds distance. Use stratified
  // coverage at cutout edges instead of writing sample coverage into alpha.
@@ -297,32 +304,41 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
  const makeTarget=samples=>new T.RenderTarget(4,4,{
   type:T.HalfFloatType,depthTexture:new T.DepthTexture(4,4,T.FloatType),samples
  });
- // Keep depth sample counts stable for the two pipelines. Movement
- // never reallocates a render target or changes the canvas dimensions.
+ // Keep depth sample counts stable for the two pipelines. Movement never
+ // reallocates the main target or changes the canvas dimensions.
  const single=makeTarget(0),film=makeTarget(4);
- let target,refining=null;
+ let target,layout,mirrorWidth,mirrorHeight;
  const sceneSize={width:0,height:0};
  const post=postChain(renderer,cam,{lens,shared,exposure,look,sun,key,solar,shadow:shadowCams[0]});
  let mode=-1,cut=true,dirty=true,skyDirty=false,frames=0;
  function resize(){
+  if(lifetime.lost)return;
   const fine=quality==='fine';
-  const {output,effects}=resolutionPlan(innerWidth,innerHeight,devicePixelRatio,quality,device.limits.maxTextureDimension2D);
+  const {output,effects}=resolutionPlan(innerWidth,innerHeight,devicePixelRatio,quality,device.limits.maxTextureDimension2D,budget);
+  const key=[quality,output.width,output.height,effects.width,effects.height].join('/');
+  if(key===layout)return;
+  layout=key;
   target=fine?film:single;
   const unused=fine?single:film;
   unused.setSize(4,4);
   target.setSize(output.width,output.height);
   Object.assign(sceneSize,output);
   cam.aspect=output.width/output.height;cam.updateProjectionMatrix();
-  renderer.setSize(output.width,output.height,false);
+  if(canvas.width!==output.width||canvas.height!==output.height)renderer.setSize(output.width,output.height,false);
   const {width:w,height:h}=effects;
   const scale=fine?.64:quality==='auto'?.52:quality==='eco'?.35:.41;
+  const mw=Math.max(4,Math.round(w*scale)),mh=Math.max(4,Math.round(h*scale));
+  // Retain valid 4px bindings for the shader even in a dry winter scene.
+  // Grow each mirror only when its receiver actually enters the frustum.
   const current=renderer.getRenderTarget();
   try{
    for(const rt of [liquid,facade]){
-    rt.setSize(Math.round(w*scale),Math.round(h*scale));
+    if(mirrorWidth!==undefined&&((rt.width===mw&&rt.height===mh)||(rt.width===4&&rt.height===4)))continue;
+    rt.setSize(4,4);
     renderer.setRenderTarget(rt);renderer.clear(true,true,false)
    }
   }finally{renderer.setRenderTarget(current)}
+  mirrorWidth=mw;mirrorHeight=mh;
   post.resize(output,effects);cut=true
  }
  let envExposure=1,calendar=[1,690,0];
@@ -388,6 +404,7 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
   plane.set(axis==='x'?side:0,axis==='y'?side:0,axis==='z'?side:0,-offset*side)
  }
  function mirrorScene(axis,offset,side,dst,mat){
+  if(dst.width!==mirrorWidth||dst.height!==mirrorHeight)dst.setSize(mirrorWidth,mirrorHeight);
   reflectCamera(cam,mirror,axis,offset,side,capturePlane.value);
   mat.value.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
   dome.position.copy(mirror.position);
@@ -431,6 +448,7 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
  }
  function inBreeze(){return wind.value.y>0&&calendar[0]!==3&&calendar[2]!==3&&mode!==2}
  function render(dt,walk,moving=false,capture=false,airStep=dt){
+  if(lifetime.lost)return;
   const activeWind=inBreeze();
   if(activeWind&&!capture)wind.value.x+=Math.min(.15,airStep);
   wind.value.w=activeWind?1:0;
@@ -450,72 +468,73 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
    quality==='eco'?210:quality==='smooth'?330:quality==='auto'?590:800,cold);
   drawPerspective(renderer,target,scene,cam);
   post.render();frames++;cut=false;
-  // A slow native frame may span multiple RAFs. Avoid building a queue
-  // of stationary frames behind it. Input and captures always bypass this.
-  if(!moving&&!capture){
-   const done=device.queue.onSubmittedWorkDone();
-   refining=done;
-   const release=()=>{if(refining===done)refining=null};
-   done.then(release,release)
-  }
+  queue.submitted()
  }
  resize();
  label.textContent='正在计算日照与阴影';
  function prepareMaterials(){
-  return compileCampus({renderer,scene,cam,mirror,parts,signs,dome,reflected,target,liquid})
+  return lifetime.run(()=>compileCampus({renderer,scene,cam,mirror,parts,signs,dome,reflected,target,liquid}))
  }
  async function prepareTurns(){
-  const {turnWarmup}=await import('./turnWarmup.mjs');
-  return turnWarmup({T,renderer,scene,cam,mirror,reflected,surfaces,visibility,reflectCamera,surfacesInView,
-   makeTarget,get samples(){return target.samples}})
+  const {turnWarmup}=await lifetime.run(()=>import('./turnWarmup.mjs'));
+  const warm=turnWarmup({T,renderer,scene,cam,mirror,reflected,surfaces,visibility,reflectCamera,surfacesInView,
+   makeTarget,get samples(){return target.samples}});
+  return (...args)=>!lifetime.lost&&warm(...args)
  }
+ const upload=submit=>lifetime.run(()=>uploadOperation(device,submit));
+ const nextFrame=()=>lifetime.run(()=>new Promise(requestAnimationFrame));
  // Limit each deferred upload to 8 MiB. Three owns the allocation and
  // mipmaps. Only the new, unbound RGBA8 banks and half-float sky are staged.
  async function stageMap(map){
-  await new Promise(requestAnimationFrame);
+  await nextFrame();
   const {width,height,depth=1,data}=map.image;
-  const budget=8*1024*1024;
-  if(data.byteLength<=budget||map.flipY||map.format!==T.RGBAFormat||
+  const uploadBytes=8*1024*1024;
+  if(data.byteLength<=uploadBytes||map.flipY||map.format!==T.RGBAFormat||
      !(map.type===T.UnsignedByteType||map.type===T.HalfFloatType)){
-   renderer.initTexture(map);
-   return
+   return upload(()=>renderer.initTexture(map))
   }
-  map.source.dataReady=false;
-  try{renderer.initTexture(map)}finally{map.source.dataReady=true}
+  await upload(()=>{
+   map.source.dataReady=false;
+   try{renderer.initTexture(map)}finally{map.source.dataReady=true}
+  });
   const texture=renderer.backend.get(map).texture;
   const bytesPerRow=width*4*data.BYTES_PER_ELEMENT;
-  const rows=Math.max(1,Math.floor(budget/bytesPerRow));
+  const rows=Math.max(1,Math.floor(uploadBytes/bytesPerRow));
   const layers=Math.max(1,Math.floor(rows/height));
   // Group whole array layers, or split a single large HDR into row bands.
   for(let z=0;z<depth;z+=layers)for(let y=0;y<height;y+=rows){
-   await new Promise(requestAnimationFrame);
+   await nextFrame();
    const h=Math.min(rows,height-y),count=Math.min(layers,depth-z);
    const offset=(z*height+y)*width*4;
-   device.queue.writeTexture({texture,origin:[0,y,z]},data.subarray(offset,offset+width*h*count*4),
-    {bytesPerRow,rowsPerImage:h},[width,h,count])
+   await upload(()=>device.queue.writeTexture({texture,origin:[0,y,z]},data.subarray(offset,offset+width*h*count*4),
+    {bytesPerRow,rowsPerImage:h},[width,h,count]));
+   // On a shared-memory GPU the browser may keep each write's staging
+   // copy alive until the fence completes, even across multiple RAFs.
+   if(budget.id!=='desktop')await waitForQueue()
   }
-  renderer.backend.generateMipmaps(map)
+  if(map.generateMipmaps)await upload(()=>renderer.backend.generateMipmaps(map))
  }
  let uploading=false;
  async function enhance(notify){
-  const [textures,skies]=await Promise.all([materialBank(T,null,notify,true),fullSkies()]);
-  const next=[textures.surfaces,prepareLampMap(textures.cracks,data,parts,cracks.value),...skies.map(hdr)];
+  const [textures,skies]=await lifetime.run(()=>completeBatch([materialBank(T,null,notify,true),fullSkies()]));
+  const skyMaps=skies.map(hdr);
+  const next=[textures.surfaces,prepareLampMap(textures.cracks,data,parts,cracks.value),...skyMaps];
   const nodes=[surfaces,cracks,day,dusk];
   if(textures.wood){next.push(textures.wood);nodes.push(bark)}
   // Keep rendering the preview until every mip chain is complete.
   uploading=true;
   try{
    for(const map of next)await stageMap(map);
-   await device.queue.onSubmittedWorkDone()
+   await waitForQueue();
+   lifetime.check();
+   canvas.dataset.retiredTextures=String(replaceTextures(nodes,next,renderer))
   }catch(error){
    // These candidates have never been bound. Keep the active preview
    // usable (including lazy samplers) and release the aborted upgrade.
    for(const map of next)map.dispose();
    throw error
   }finally{uploading=false}
-  // Three lazily clones bindings for objects that enter the frustum later.
-  // Disposing the small original textures would clear those sampler references.
-  for(const [i,node] of nodes.entries())node.value=next[i]
+  canvas.dataset.releasedDetailBytes=String(releaseUploadedPixels(renderer,[textures.surfaces,textures.wood,...skyMaps]));
   // Swapping scans and HDRs changes the sky, not the solar depth maps.
   skyDirty=cut=true;
   return textures.surfaces.image.width
@@ -523,7 +542,8 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
  return {data,renderer,gpu,T,N,rideLights:{sun,key,sky},cam,scene,lens,shared,render,resize,setMode,enhance,irradiance,prepareMaterials,prepareTurns,
   sceneSize,
   get uploading(){return uploading},
-  get refining(){return refining!==null},
+  get refining(){return queue.refining},
+  get backpressured(){return queue.backpressured},
   get needsSamples(){return post.needsSamples()},
   inBreeze,setWind(v){wind.value.y=Math.min(1.6,Math.max(0,v));cut=true},
   get windState(){return wind.value.toArray()},
@@ -531,6 +551,12 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
   resetExposure(){exposure.value=envExposure},
   get exposure(){return exposure.value},set exposure(value){exposure.value=value},
   discontinuity(){cut=true},setQuality(q){if(q!==quality){quality=q;resize()}},
-  async ready(){await device.queue.onSubmittedWorkDone();if(error)throw Error(error.message.slice(0,320))}
+  async ready(){
+   await waitForQueue();
+   if(frameError){
+    const cause=frameError;frameError=null;
+    throw Error(cause.message.slice(0,320),{cause})
+   }
+  }
  }
 }

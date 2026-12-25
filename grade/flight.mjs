@@ -4,7 +4,7 @@ export const flightLimit=80;
 const {floor,min,max,exp,ceil}=Math;
 const clamp=(n,l,r)=>max(l,min(r,n));
 
-// Build once, on the first clearance check. World-space triangles are available even for
+// Build once before releasing CPU mesh storage. World-space triangles are available even for
 // culled buildings. Half-metre cells also catch thin parapets and overhangs.
 export function roofGrid(bounds,meshes){
  const [left,right,north,south]=bounds;
@@ -36,8 +36,9 @@ export function roofGrid(bounds,meshes){
 export function flightController(bounds,meshes){
  const [l,r,n,s]=bounds;
  let roof,level=0,rise=0,goal=0,blocked=false;
+ function prime(){roof??=roofGrid(bounds,meshes)}
  function floorAt(x,z){
-  roof??=roofGrid(bounds,meshes);
+  prime();
   const top=roof(x,z);
   return top?max(3,top+1.2-altitude(x,z)):3
  }
@@ -67,5 +68,5 @@ export function flightController(bounds,meshes){
   blocked=x!==p[0]||z!==p[1];
   return level!==old
  }
- return {start,stop,brake,step,clearLanding,get height(){return level},get blocked(){return blocked}}
+ return {prime,start,stop,brake,step,clearLanding,get height(){return level},get blocked(){return blocked}}
 }

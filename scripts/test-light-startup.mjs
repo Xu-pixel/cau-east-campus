@@ -5,14 +5,16 @@ import {resolve} from 'node:path';
 import {preview} from 'vite';
 import {launchBrowser} from './browser.mjs';
 
-const args=process.argv.slice(2),masked=args.includes('--masked');
+const args=process.argv.slice(2),masked=args.includes('--masked'),touch=args.includes('--touch');
 const outDir=resolve(args.find(a=>!a.startsWith('--'))||'dist');
 const browser=await launchBrowser();
 let server;
 try{
  server=await preview({configFile:false,build:{outDir},preview:{host:'127.0.0.1',port:0,open:false}});
- const url=new URL('?start=night&renderer=webgl',server.resolvedUrls.local[0]);
- const page=await browser.newPage({viewport:{width:1140,height:690}});
+ const url=new URL(touch?'?renderer=webgl&light=3#291':'?start=night&renderer=webgl',server.resolvedUrls.local[0]);
+ const page=await browser.newPage(touch?
+  {viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:2}:
+  {viewport:{width:1140,height:690}});
  const errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',e=>{if(e.type()==='error')errors.push(e.text().slice(0,240))});
@@ -34,7 +36,10 @@ try{
    if(document.querySelector('#loader')?.hidden)m.play??=now;
    if(!canvas)return;
    const {draw,detail,light}=canvas.dataset;
+   m.path=canvas.dataset.hdrPath;
+   m.budget=canvas.dataset.renderBudget;
    if(draw==='lite'||draw==='full')m[draw]??=now;
+   if(detail==='preview')m.preview??=now;
    if(detail==='ready')m.detail??=now;
    if(light==='ready')m.light??=now
   };
@@ -50,14 +55,21 @@ try{
  await page.goto(url.href,{waitUntil:'domcontentloaded',timeout:120000});
  await page.waitForSelector('#loader[hidden]',{state:'attached',timeout:120000});
  await page.keyboard.down('w');await page.waitForTimeout(570);await page.keyboard.up('w');
- await page.waitForSelector('#view[data-light="ready"][data-detail="ready"][data-draw="full"]',{timeout:120000});
+ await page.waitForSelector(`#view[data-light="ready"][data-detail="${touch?'preview':'ready'}"][data-draw="full"]`,{timeout:120000});
  // A driver can mark a program linked before the first real draw completes.
  // Force presentation before reading the last frame gap.
  await page.screenshot();
  await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))));
  const m=await page.evaluate(()=>window.lightTiming);
- console.log('WebGL 2 startup (ms)',{masked,...m});
- assert(m.lite>0&&m.full>=m.lite&&m.play&&m.detail>=m.full&&m.light);
+ console.log('WebGL 2 startup (ms)',{masked,touch,...m});
+ assert(m.lite>0&&m.full>=m.lite&&m.play&&m.light);
+ if(touch){
+  assert.equal(m.budget,'mobile');
+  assert(m.preview>0&&!m.detail);
+  await page.tap('#placePrompt[data-place="水院西侧通道"]');
+  await page.waitForSelector('#placeGuide[open]');
+  await page.tap('.pg-resume')
+ }else assert(m.detail>=m.full);
  assert.deepEqual(errors,[])
 }finally{
  await browser.close();

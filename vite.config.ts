@@ -80,6 +80,9 @@ export default defineConfig(({mode})=>({
       manualChunks(id) {
         // Public virtual modules include native absolute paths on Windows.
         id = id.replaceAll('\\','/')
+        // In Blob builds the plaza shield fetches its mesh at module scope.
+        // Keep the entry's download helper out of that async geometry chunk.
+        if (mode==='blob' && id.endsWith('/seasons/download.mjs')) return 'download'
         if (id.endsWith('/three/build/three.core.js')) return 'three-core'
         if (id.endsWith('/three/build/three.webgpu.js')) return 'three-webgpu'
         if (id.endsWith('/three/build/three.module.js')) return 'three-webgl'
