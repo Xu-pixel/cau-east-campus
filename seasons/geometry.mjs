@@ -1,5 +1,6 @@
 import {surfaceLookup} from '../grade/surfaceIndex.mjs';
 import {yieldToBrowser} from './yield.mjs';
+import {ownMobileMesh} from './retireGeometry.mjs';
 
 function run(worker,options,attach,advance){
  let startup;
@@ -17,8 +18,11 @@ function run(worker,options,attach,advance){
    try{
     if(data.error)reject(Object.assign(Error(data.error),{workerReported:true}));
     else if(data.progress)advance(...data.progress);
-    else if(data.meshes)for(const mesh of data.meshes)attach(mesh);
-    else if(data.result)resolve(data.result);
+   else if(data.meshes)for(const mesh of data.meshes){
+    if(options.gpu&&options.mobile)ownMobileMesh(mesh);
+    attach(mesh)
+   }
+    else if(data.result)resolve(data);
     else reject(Error('无效的建模消息'))
    }catch(error){reject(error)}
   };
@@ -27,12 +31,16 @@ function run(worker,options,attach,advance){
  }).finally(()=>clearTimeout(startup))
 }
 
-export async function loadCampus(options,attach,advance=()=>{}){
+function spawn(){return new Worker(new URL('./geometry-worker.mjs',import.meta.url),{type:'module'})}
+export async function loadCampus(options,attach,advance=()=>{},store){
  let result,worker,started=false;
  if(typeof Worker==='function'&&import.meta.url){
   try{
-   worker=new Worker(new URL('./geometry-worker.mjs',import.meta.url),{type:'module'});
-   result=await run(worker,options,mesh=>{started=true;attach(mesh)},advance)
+   worker=spawn();
+   const request=store?.read?{...options,archive:'read'}:options;
+   const response=await run(worker,request,mesh=>{started=true;attach(mesh)},advance);
+   result=response.result;
+   store?.ready(options,spawn,response.archive)
   }catch(error){
    // Never replay a partial stream into a live scene.
    // A working worker has already run the builder. Replaying a rejected

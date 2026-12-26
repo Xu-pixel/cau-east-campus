@@ -28,7 +28,7 @@ export function bikes(s,api,x,z,n,dir,gap=.89,y=.032,empty=[]){
  }
 }
 
-export function lampPost(s,x,z,dx,dz,h=4.6){
+export function lampPost(s,x,z,dx,dz,h=4.6,power=0){
  const {box,post,glow,K,block}=s;
  const dark=0x444d50;
  post(0x454946,K.metal,x,.018,z,.124,.23,8);
@@ -37,6 +37,7 @@ export function lampPost(s,x,z,dx,dz,h=4.6){
  const X=x+dx*.83,Z=z+dz*.83;
  box(0xfff1ce,K.light,X,h-.11,Z,dx?.62:.142,.058,dx?.142:.62);
  box(0xbbb8ac,K.metal,x,h-.42,z,.142,.038,.142);
+ if(power)s.fixture(X,h-.144,Z,power,dx?dx>0?1:2:dz>0?3:4);
  block(x,z,.23,.23,.28);glow(X,Z,h*1.03,h*1.26,.65)
 }
 

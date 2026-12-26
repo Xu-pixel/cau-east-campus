@@ -123,7 +123,7 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
  advance?.(37,240,'图书馆与广场');
  const [{data,K,plazaBands,wear,surface,planting:roots,shoots:branchesByCell},
   {shrub,leaf,winter,markings}]=await lifetime.run(()=>Promise.all([
-   loadCampus({gpu:true,wood:bank.wood?.image},mesh=>{lifetime.check();attach(mesh)},advance),plantTextures()
+   loadCampus({gpu:true,wood:bank.wood?.image,mobile:options.device==='mobile'},mesh=>{lifetime.check();attach(mesh)},advance,options.store),plantTextures()
   ]));
  const hull=shadowReceivers(data);
  const cracks=texture(prepareLampMap(bank.cracks,data,parts));
@@ -166,7 +166,7 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
   const attrs=m.geometry.attributes;
   attrs.normal.normalized=attrs.normal.itemSize===4;attrs.tint.normalized=true;
  }
- const irradiance=bakedLight(T,lightChange);
+ const irradiance=bakedLight(T,lightChange,data);
  await lifetime.run(yieldToBrowser);
  advance?.(81,240,'环境光照与标牌');
  const occ=texture(occlusionMap(data,wear));

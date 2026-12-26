@@ -43,7 +43,7 @@ fn radiance(p:vec3f,n0:vec3f,tint:vec4f,f:vec4f,st:vec2f,eye:vec3f,sun:vec3f,key
  let walk=k==4||k==5||k==23||k==26;
  let bed=k==7||k==8;
  let flatGround=top&&(walk||k==61||k==13||k==27||k==28||street||k==29||k==0||k==1||k==8);
- let lightUV=(p.xz+vec2f(576.,344.))/vec2f(960.,800.);
+ let lightUV=(p.xz+vec2f(576.,784.))/vec2f(960.,1280.);
  let inMap=all(lightUV>=vec2f(0.))&&all(lightUV<=vec2f(1.));
  let lightLod=clamp(log2(footprint*5.),0.,6.);
  let map=select(vec2f(1.,0.),textureSampleLevel(ground,clampS,lightUV,lightLod).rg,inMap);
@@ -711,6 +711,11 @@ fn radiance(p:vec3f,n0:vec3f,tint:vec4f,f:vec4f,st:vec2f,eye:vec3f,sun:vec3f,key
   let skyFactor=select(.27+.73*open,.49+.51*open,frost);
   let bounced=probe.rgb*mix(.945,.691,zenith)*(.26+.74*occlusion);
   indirect=mix(indirect,indirect*skyFactor+bounced,blend);
+  if(isDusk){
+   let pool=textureSampleLevel(bounceMap,clampS,vec2f(lightUV.x,(1824.+clamp(lightUV.y,.003,.997)*224.)/2048.),0.);
+   let radiance=mix(mix(pool.r,pool.g,smoothstep(0.,4.,p.y)),mix(pool.b,pool.a,smoothstep(10.,20.,p.y)),smoothstep(4.,10.,p.y));
+   indirect+=vec3f(1.,.714,.456)*radiance*.249*look.w*(1.-.55*blend)*(1.-smoothstep(20.,32.,p.y))*(.42+.58*occlusion);
+  }
  }
  indirect*=materialAO;
  // Cool winter skylight reaches the shaded side of the brick lane. Add
@@ -1023,7 +1028,8 @@ fn radiance(p:vec3f,n0:vec3f,tint:vec4f,f:vec4f,st:vec2f,eye:vec3f,sun:vec3f,key
     col+=albedo*vec3f(1.,.795,.498)*(faceLight+canopy*.34)*(.45+.55*max(0.,n.z));
    }
   }
-  let groundLight=map.g*exp(-max(p.y-.42,.0)*.396)*select(1.,.62+.28*zenith,k==38);
+  let gradeRise=3.42*smoothstep(110.,651.,-p.z);
+  let groundLight=map.g*exp(-max(p.y-gradeRise-.42,.0)*.396)*select(1.,.62+.28*zenith,k==38);
   let lane=1.-smoothstep(10.,17.,abs(p.x+161.));
   let coldPool=lane*smoothstep(-168.,-156.,p.z)*(1.-smoothstep(-110.,-107.,p.z));
   col+=mix(vec3f(1.09,.704,.409),vec3f(.476,.608,.702),coldPool)*albedo*groundLight*mix(1.17,1.68,coldPool)*occlusion;
@@ -1193,7 +1199,7 @@ fn aerial(light:vec3f,dist:f32,mu:f32,key:vec3f,sky:vec3f,look:vec4f,climate:vec
 }
 fn diffuseLayer(atlas:texture_2d<f32>,s:sampler,q:vec2f,id:f32)->vec4f{
  let uv=clamp(q,vec2f(.004),vec2f(.996));
- let pack=textureSampleLevel(atlas,s,vec2f(uv.x,(uv.y+id)/12.),0.);
+ let pack=textureSampleLevel(atlas,s,vec2f(uv.x,(uv.y+id)*(152./2048.)),0.);
  return vec4f(pack.rgb*pack.rgb*1.05725,pack.a);
 }
 fn diffuseProbe(atlas:texture_2d<f32>,s:sampler,q:vec2f,y:f32)->vec4f{

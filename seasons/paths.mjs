@@ -1,7 +1,8 @@
 import {makeWalkMesh} from '../grade/walkMesh.mjs';
+import sketch from './overview.json' with {type:'json'};
 let ready;
 export function loadPaths(){
- return ready??=import('./groundAtlas.mjs').then(m=>m.groundAtlas()).then(makeWalkMesh)
+ return ready??=import('./groundAtlas.mjs').then(m=>m.groundAtlas()).then(data=>makeWalkMesh(data,sketch.courts))
 }
 export function pathLength(start,path){
  let total=0;

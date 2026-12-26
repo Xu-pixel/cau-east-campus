@@ -87,8 +87,8 @@ function forecourt(s){
   for(const y of [.596,.483])box(white,K.plain,x,y,247.212,.527,.022,.022)
  }
  // Street lamps terminate the short white fences, not the raised landing.
- for(const x of [243.26,257.24,272.89,284.68])lampPost(s,x,253.84,0,-1.354,4.475);
- lampPost(s,224.282,237.732,1.124,0,4.193);
+ for(const x of [243.26,257.24,272.89,284.68])lampPost(s,x,253.84,0,-1.354,4.475,.85);
+ lampPost(s,224.282,237.732,1.124,0,4.193,.835);
  const x=288.39,z=254.083;
  box(0x743833,K.metal,x,.051,z,.742,1.88,.637);
  box(0xa44039,K.frame,x,.156,z-.302,.623,1.668,.08);

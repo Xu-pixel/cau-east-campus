@@ -172,9 +172,13 @@ export function cityDetail({box,flat,face,front,tube,post,oval,hoop,block,halo,s
  ridge(-694,-458,1.35,660,0x637391,36.1,10.1,.76);
  ridge(-635,-380,1.19,600,0x5d6d82,28.7,8.54,-1.31);
  group('13 远景/校界外天际线',false);
+ const approaches=[];
  for(let j=0;j<19;j++){
   for(const [x,z] of [[-592,-364+48*j],[399,-369+47*j],[-553+j*51,528],[103+j*13,-333-j*25]]){
    const h=R(20,68);if(x===-592)continue;
+   if(z===528||x===399){
+    approaches.push([x,z,Math.round(h/m),x===399?'W':'N',j]);continue
+   }
    box(0xac9b8e,city,x,-.31,z,32,h,21);
    box(0xc7bfb0,stone,x,h-.37,z,32.4,.46,21.3)
   }
@@ -228,5 +232,22 @@ export function cityDetail({box,flat,face,front,tube,post,oval,hoop,block,halo,s
   let z=j*28,x=R(-576,-570),h=R(14,26);
   if(z>219&&z<315)continue;
   island(x,z,8,3,Math.floor(h/m),neutral[1+j+7&3],j+7&7,'E',0)
+ }
+ // Keep the distant silhouettes, add terrace steps, roof plant and shaded
+ // bays to the elevations facing the two approach streets. This pass never
+ // consumes the seed shared with the campus or the western skyline.
+ seed=341511;
+ for(const [x,z,levels,side,j] of approaches){
+  const east=side==='W',style=[1,4,5,0,6,2,4][(j+(east?1:0))%7];
+  const focus=east?Math.abs(z-54)<143:Math.abs(x+168)<206;
+  island(x,z,east?7:10,east?9:7,levels,neutral[(j*3+(east?3:0))%7],style,side,focus?2:1)
+  // A recessed second ridge avoids looking out through a sequence of
+  // identical gaps onto the empty horizon. No close-up fixtures this far.
+  if(j<18){
+   const setback=R(44,71);
+   const back=[0xa9acaf,0x9e9a94,0xa5998d,0x959695][j%4];
+   island(east?x+setback:x+25.5,east?z+23.5:z+setback,13,5,
+    5+(j*5+(east?3:0))%7,back,(j+2)%6,side,0)
+  }
  }
 }

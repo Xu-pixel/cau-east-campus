@@ -124,7 +124,7 @@ export async function init(canvas,qualityPreset,starter,lightChange,advance,opti
    U[key].value=make(T)
   }
  }
- const [{data,wear,surface}]=await Promise.all([loadCampus({gpu:false},attach,advance),generateSurfaces()]);
+ const [{data,wear,surface}]=await Promise.all([loadCampus({gpu:false,mobile:options.device==='mobile'},attach,advance,options.store),generateSurfaces()]);
  const hull=shadowReceivers(data);
  prepareLampMap(cracks,data,parts);
  U.uSurface.value=makeSurfaceTexture(T,surface);
@@ -136,7 +136,7 @@ export async function init(canvas,qualityPreset,starter,lightChange,advance,opti
   if(mesh.userData.railing)mesh.material=glassRail;
   else if(usePacked)mesh.layers.enable(opaqueLayer)
  }
- const irradiance=bakedLight(T,lightChange);
+ const irradiance=bakedLight(T,lightChange,data);
  U.uGround.value=occlusionMap(T,data,wear);
  const label=textSigns(data,scene,U);
  const auraG=new T.BufferGeometry(),points=[],size=[],uvs=[],ndx=[];

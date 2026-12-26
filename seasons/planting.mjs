@@ -8,6 +8,7 @@ import surface from './bladeNormals.wgsl';
 import growth from './growth.wgsl';
 import breeze from './wind.wgsl';
 import {sz,cell,plantingCells,plantingCache} from './planting-index.mjs';
+import {nightGrid} from './nightField.mjs';
 export function undergrowth(index){
  const cells=plantingCells(index.cells),backdrop=plantingCells(index.backdrop,16);
  const cache=plantingCache(256,40*1024*1024,patch=>patch.byteLength);
@@ -68,7 +69,10 @@ export function undergrowth(index){
   function soil(x,z,attribute,idx){
    const u=Math.min(212,Math.max(-184,x)),v=Math.min(254,Math.max(-164,z));
    const i=Math.floor(283+(u+184)*3.5+(x-u)*.705),j=Math.floor(535+(v+164)*3.22+(z-v)*.7075);
-   const u0=Math.floor((x+576)*1792/960),v0=Math.floor((z+344)*2048/800);
+   // R/G follow the campus-wide light atlas. The wear value in B keeps its
+   // own denser centre and the piecewise mapping above.
+   const u0=Math.floor((x-nightGrid.x)*1792/nightGrid.spanX);
+   const v0=Math.floor((z-nightGrid.z)*2048/nightGrid.spanZ);
    const k=4*(u0+1792*v0),inMap=u0>=0&&v0>=0&&u0<1792&&v0<2048;
    attribute.setXYZ(idx,(imprint[4*(i+1792*j)+2]||0)/255,inMap?imprint[k]/255:1,inMap?imprint[k+1]/255:0)
   }

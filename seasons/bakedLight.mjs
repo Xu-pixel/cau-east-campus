@@ -3,12 +3,15 @@ import {unpack} from './inflate.mjs';
 export {unpack};
 import {slotIndex} from './lightSlots.mjs';
 import {download} from './download.mjs';
+import {makeNightField} from './nightField.mjs';
 
 // Keep only a few recent compressed fields. A slow reply for a previous sky
 // can populate the cache, but must never replace the visitor's current one.
-export function bakedLight(T,redraw=()=>{}){
- const pixels=new Uint8Array(144*152*12*4);
- const volume=new T.DataTexture(pixels,144,152*12,T.RGBAFormat,T.UnsignedByteType);
+export function bakedLight(T,redraw=()=>{},data){
+ const atlas=new Uint8Array(144*2048*4);
+ const pixels=atlas.subarray(0,144*152*12*4);
+ atlas.set(makeNightField(data),pixels.length);
+ const volume=new T.DataTexture(atlas,144,2048,T.RGBAFormat,T.UnsignedByteType);
  volume.name='预烘焙漫反射和天空遮蔽';
  volume.minFilter=volume.magFilter=T.LinearFilter;
  const cache=new Map(),pending=new Map();

@@ -5,6 +5,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#181a20">
+<meta name="description" content="从东南门出发，在中国农业大学东校区查步行路线、探访地标，或给朋友寄一张四季明信片。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="中国农业大学 · 东校区漫游">
+<meta property="og:description" content="从校门到宿舍，从图书馆到商业街。沿着校园地图走一走，收藏喜欢的风景。">
+<meta property="og:locale" content="zh_CN">
 <title>中国农业大学 | 东校区</title>
 <style>
 :root{
@@ -65,7 +70,56 @@ footer{position:absolute;left:var(--left);right:var(--right);bottom:var(--bottom
 .row button{padding:0 7px}
 .row .close{width:34px;height:34px;margin-right:-5px;border-radius:50%}
 #save{margin-left:auto}
-#story{width:100%;background:#a5bbca21;border:1px solid #bdd6e52e;color:#fff;justify-content:center;letter-spacing:.095em;gap:1em;margin-top:9px}
+.camera-moments{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:9px}
+.camera-moments button{justify-content:center;min-height:44px;gap:8px;letter-spacing:.03em;font-size:14px}
+#story{background:#a5bbca21;border:1px solid #bdd6e52e;color:#fff}
+#postcard{color:#133d32;background:#e5f1de;font-weight:600}
+#postcard:hover{background:#c7e8cd}
+#postcard:active{transform:scale(.96)}
+#postcard kbd{color:#30604e}
+@media(max-width:480px),(pointer:coarse){.camera-moments kbd{display:none}.camera-moments button{font-size:13px;padding-inline:4px;gap:5px}}
+@media(max-width:360px){.camera-moments button svg{display:none}}
+#nightStart{position:relative;display:flex;justify-content:space-between;width:100%;isolation:isolate;overflow:hidden;
+ min-height:60px;gap:8px;margin-top:9px;padding:8px 12px 8px 15px;border-radius:12px;
+ color:#fff6db;background:linear-gradient(110deg,#192a42 30%,#324968 71%,#616686);border:1px solid #c1d6ea36}
+#nightStart:hover{border-color:#f0ce8b9c}
+#nightStart>span{text-align:left;font-size:16px;line-height:1.4;font-weight:650;letter-spacing:.055em}
+#nightStart small{display:block;color:#d2dcef;font-weight:400;font-size:11px;line-height:1.45;letter-spacing:.02em}
+#nightStart .nt-sky{position:absolute;right:25px;bottom:0;width:159px;height:63px;z-index:-1;stroke:none;fill:none}
+#nightStart>svg:last-child{width:17px;height:17px}
+#nightStrip{position:absolute;pointer-events:auto;top:calc(max(18px,env(safe-area-inset-top)) + 57px);left:var(--left);
+ display:flex;align-items:center;gap:2px;overflow:hidden;max-width:calc(100vw - var(--left) - var(--right));
+ border-radius:17px;border:1px solid #ffe6b342;padding:4px 5px 6px 12px;color:#fffaef;
+ background:linear-gradient(125deg,#102037ed,#192639e0);box-shadow:0 6px 21px #0002;backdrop-filter:blur(16px)}
+#nightStrip:after{content:"";height:2px;width:var(--at);background:#f6c984;position:absolute;bottom:0;left:0}
+#nightStrip .nt-place{display:grid;gap:2px;min-width:0;width:110px;margin-right:4px}
+#nightStrip small{font-size:10px;color:#f6c984;letter-spacing:.09em;white-space:nowrap}
+#nightCount{font-variant-numeric:tabular-nums;margin-left:6px;letter-spacing:.04em}
+#nightTitle{font-size:14px;line-height:1.4;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#nightStrip button{height:42px;width:38px;min-width:34px;flex:0 0 auto;border-radius:12px}
+#nightStrip svg{width:18px;height:18px}
+#nightStrip button:is(:hover,:focus-visible){background:#ffffff1e}
+#nightStrip button:focus-visible{outline-offset:-2px}
+#nightStrip #nightCard{background:#ffdfa6;color:#24334b}
+#nightStrip #nightCard:hover{background:#fff0d7}
+#nightStrip #nightLight{color:#ffda8d}
+#nightLight[aria-pressed="true"] .nt-sun,#nightLight[aria-pressed="false"] .nt-moon,
+#hud:has(aside:not([hidden])) #nightStrip,#hud:has(#nightStrip:not([hidden])) #journey{display:none}
+@media(max-width:430px),(pointer:coarse){
+ #nightStrip{left:var(--left);gap:0;border-radius:16px;padding:3px 4px 5px 11px}
+ #nightStrip button{width:clamp(36px,11vw,44px);height:44px}
+ #nightStrip .nt-place{width:101px}
+}
+@media(max-width:360px){
+ #nightStart .nt-sky{right:15px;width:134px;height:54px}
+ #nightStrip button{width:35px}
+ #nightStrip .nt-place{width:90px}
+}
+@media(max-height:455px) and (min-width:720px) and (pointer:coarse){
+ #nightStrip{top:auto;bottom:var(--bottom);left:var(--left)}
+ #hud:has(#nightStrip:not([hidden])) .tips{visibility:hidden}
+ #hud:has(#nightStrip:not([hidden])) #tools{margin-left:auto}
+}
 #story:hover{background:#fff2}
 #story svg{width:17px;height:17px}
 #story kbd{font-size:11px;opacity:.82}
@@ -118,6 +172,10 @@ kbd{font:600 12px "Segoe UI","Microsoft YaHei",sans-serif;padding:2px 6px;border
 #qualityControls select:hover{background:#434a55}
 #qualityState,#performanceReadout,#heightReadout,#device{font-size:12px;line-height:1.6;display:block;text-align:left;letter-spacing:0}
 #qualityState{color:#f7e5ca;margin-top:6px}
+#sceneStorage{display:flex;align-items:center;gap:10px;border-top:1px solid #ffffff24;padding:10px 0 1px;margin-top:10px;grid-column:1/-1}
+#storeState{flex:1;font-size:12px;line-height:1.55;color:#d3e3e2}
+#sceneStorage button{flex:none;font-size:13px;color:#e4f6eb;border:1px solid #aedcc24f;background:#baebc613;min-height:36px;border-radius:9px;padding:5px 10px}
+#sceneStorage button:hover{background:#baebc626}
 #performanceReadout{font-variant-numeric:tabular-nums;color:#dbe8f1;text-wrap:balance;margin-top:3px}
 #device,#heightReadout{color:#c0c6ce;overflow-wrap:anywhere;margin:0 6px 3px}
 #advanced .settings{margin-bottom:4px}
@@ -475,6 +533,16 @@ small{display:block;text-align:center;font-size:12px;color:var(--dim)}
 .a-links{display:flex;justify-content:space-evenly;align-items:center;margin-top:clamp(16px,3.2dvh,35px)}
 .a-links i{width:1px;background:#cad6c9;height:15px}
 #arrival .a-links button,#arrival .a-back{gap:8px;font-weight:600;color:#335e51;min-height:44px;padding:0 7px}
+#arrival[data-stage=roles] .a-links button{white-space:nowrap;padding:0 4px;gap:6px}
+#arrival .a-links #nightCampus{color:#354e71}
+#arrival .a-links #nightCampus svg{fill:#edc07d44}
+@media(max-width:385px),(max-width:825px) and (orientation:landscape){
+ #arrival[data-stage=roles] .a-links button{padding:0 2px;font-size:13px;gap:4px}
+ #arrival[data-stage=roles] .a-links button svg{width:17px;height:17px}
+}
+@media(max-width:327px){
+ #arrival[data-stage=roles] .a-links button svg{display:none}
+}
 #arrival .a-back{margin:0 0 13px -7px}
 .a-footer{font-weight:500;font-size:12px;color:var(--muted);padding:10px 14px max(23px,env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:center;gap:8px;line-height:1.55;font-variant-numeric:tabular-nums}
 #aEngine:before{content:"";display:inline-block;background:#d19854;width:7px;height:7px;border-radius:50%;margin-right:9px;vertical-align:1px}
@@ -505,6 +573,25 @@ small{display:block;text-align:center;font-size:12px;color:var(--dim)}
 #arrival[data-stage=atlas] #aStage{margin:0;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:14px max(18px,4vw) 0;height:100%;grid-template-rows:auto 1fr;overflow:visible}
 #arrival[data-stage=atlas] .a-back{justify-self:start;margin-bottom:4px}
 #arrival[data-stage=atlas] h1{font-size:20px;margin:0 0 5px;letter-spacing:.12em}
+#arrival .a-route-actions{display:flex;align-items:center;justify-self:end;gap:7px}
+#arrival .a-route-actions button{min-width:44px;min-height:44px;gap:6px;font-size:14px;padding:0 10px;color:var(--accent);font-weight:600;white-space:nowrap;border-radius:13px}
+#arrival .a-route-actions svg{width:19px;height:19px}
+#arrival .a-route-actions :disabled{opacity:.58}
+#arrival #aPrintRoute{background:#e2efe6}
+@media(max-width:540px){
+ #arrival .a-route-actions{gap:3px}
+ #arrival .a-route-actions button{font-size:13px;padding:0 6px;gap:3px}
+ #arrival .a-route-actions svg{display:none}
+}
+@media(max-width:349px){
+ #arrival #aShare svg{display:inline-block}
+ #arrival #aShare span{position:absolute;overflow:hidden;clip-path:inset(50%);width:1px;height:1px}
+}
+@media(hover:hover){#arrival #aShare:hover{background:#e6f0e6}}
+.manual-copy{margin:auto;padding:22px;border:0;border-radius:22px;color:#173d33;background:#fffcf4;width:min(92%,360px);box-shadow:0 12px 60px #08211e55;color-scheme:light}
+.manual-copy::backdrop{background:#071b19a6}
+.manual-copy input{display:block;width:100%;height:44px;padding:0 10px;font-size:16px;margin:13px 0;background:white;border:1px solid #95b0a2;border-radius:10px;user-select:text;-webkit-user-select:text}
+.manual-copy button{background:#12644e;color:white;width:100%;height:44px;border-radius:11px;justify-content:center}
 #aAtlas{grid-column:1/-1;height:100%;min-height:0;min-width:0;display:grid;grid-template-columns:minmax(250px,320px) 1fr;gap:24px;align-items:start;padding:8px 0 0}
 .a-plot{position:relative;width:100%;height:100%;overflow:hidden;border-radius:19px;background:#dae7d5;box-shadow:inset 0 0 0 1px #32533e24}
 #aCanvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
@@ -615,6 +702,9 @@ small{display:block;text-align:center;font-size:12px;color:var(--dim)}
 #arrival .a-name{font-size:var(--poster-title);text-shadow:0 2px 0 #fff9de63;transform:translate(-50%,-50%);letter-spacing:.05em}
 #arrival .a-name small{color:#30675e;transform:none;font-size:clamp(9px,calc(var(--poster-title) * .186),15px);letter-spacing:.28em}
 #arrival .a-short .a-name{display:none}
+#arrival.a-night .a-name{color:#fff4d0;text-shadow:0 2px 3px #0e1d39b8}
+#arrival.a-night .a-name small{color:#ffe1aa}
+#arrival.a-night #nightCampus{color:#223e71;background:#e6ecf5;border-radius:13px}
 #arrival .a-short .a-brand{top:6px}
 /* Choose a resource budget before loading any 3D assets. */
 #arrival[data-stage=devices] .a-footer{display:none}
@@ -784,6 +874,13 @@ body:has(#placeGuide[open]) #hud{visibility:hidden}
 #rideRail button{padding:0 12px;background:#e2eee6}
 #rideRail #jBrake{touch-action:none;background:#f8dce4;color:#812e4c;user-select:none}
 #rideRail #jBrake.braking{background:#963752;color:#fff}
+#rideRail #jBell{background:#fae8b8;color:#6f4513}
+#rideRail #jBell:active{background:#f4c969}
+@media(max-width:570px){
+ #rideRail #jBell{padding-inline:8px;min-width:40px}
+ #rideRail #jBell svg{display:block;width:20px;height:20px}
+ #rideRail #jBell span{display:none}
+}
 #rideRail #jExit{color:#fff;background:#145d49}
 .j-speed{font-size:11px;color:#536c63;min-width:64px;white-space:nowrap}
 #jSpeed{font-size:20px;color:#0b523e;font-variant-numeric:tabular-nums}
@@ -877,6 +974,72 @@ body:has(#placeGuide[open]) #hud{visibility:hidden}
  #arrival[data-stage=setup] h1{font-size:18px;margin-bottom:7px}
  #arrival[data-stage=setup] .a-cta{margin-top:5px}
  #arrival[data-stage=setup] .a-back{min-height:34px}
+}
+/* Postcards use the same native dialog and plain CSS as the campus guide. */
+#postOffice{
+ margin:auto;color-scheme:light;color:#173b33;background:#f8f7ef;
+ width:min(calc(100vw - 32px),966px);height:min(89vh,850px);
+ height:min(calc(100dvh - max(24px,env(safe-area-inset-top)) - max(24px,env(safe-area-inset-bottom))),850px);
+ max-width:none;max-height:none;padding:0;border:none;border-radius:24px;isolation:isolate;
+ box-shadow:0 12px 70px #001a1480,0 0 0 1px #fff4;font:inherit;overscroll-behavior:contain;
+}
+#postOffice[open]{display:grid;grid-template-rows:auto minmax(100px,1fr) auto}
+#postOffice::backdrop{background:rgba(4,20,20,.76)}
+#postOffice button{min-height:44px;padding:0 14px;font-weight:600;border-radius:12px;gap:7px}
+#postOffice button:active,#arrival #aShare:active,.manual-copy button:active{transform:scale(.96)}
+#postOffice :focus-visible,.manual-copy :focus-visible{outline:2px solid #39886d;outline-offset:1px}
+#postOffice header{display:flex;align-items:center;justify-content:space-between;padding:7px 10px 7px 22px}
+#postOffice h2{font-size:19px;margin:0;letter-spacing:.05em}
+#postOffice [data-close-card]{padding:0;width:44px;border-radius:50%}
+#postOffice [data-close-card] svg{width:22px;height:22px}
+.pc-view{display:grid;grid-template:100% / 100%;place-items:center;min-width:0;min-height:0;
+ background:radial-gradient(ellipse at 60% 27%,#e7eee4,#cbd9cd);padding:19px 22px;overflow:hidden}
+#pcImage,#pcWait{grid-area:1/1}
+#pcImage{max-height:100%;max-width:100%;user-select:auto;-webkit-user-select:auto;-webkit-touch-callout:default;
+ box-shadow:0 7px 18px #10372628,0 1px 4px #00281924;outline:1px solid #0001}
+#pcImage:not([src]){visibility:hidden}
+#pcWait{background:#fcfbf5ed;padding:12px 22px;border-radius:10px}
+.pc-bottom{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:14px 19px 10px}
+.pc-choices,.pc-actions{display:flex;align-items:center;gap:6px}
+.pc-choices i{width:16px;height:16px;border-radius:50%;background:#fffaf0;box-shadow:0 0 0 1px #14372e44,inset 0 0 0 2px #fff6}
+.pc-choices [data-stock=ink] i{background:#123e38}
+#postOffice [data-stock]{color:#50665f;padding:0 11px}
+#postOffice [data-stock][aria-pressed=true]{color:#154d3c;box-shadow:inset 0 0 0 1.5px #337860;background:#e7eee5}
+#pcNote{flex:1;width:0;height:44px;padding:0 12px;background:#fffef9;border:1px solid #ccd7ce;border-radius:11px;
+ font:inherit;font-size:16px;color:#183d32;user-select:text;-webkit-user-select:text}
+#pcNote::placeholder{color:#60766d;font-size:14px}
+#pcStatus{grid-column:1/-1;color:#52685e;text-align:center;font-size:12px;min-height:18px;line-height:1.5;margin:1px 0 0;text-wrap:pretty}
+#pcSave{background:#12644e;color:white}
+#pcShare{background:#e3ece3;color:#134f40}
+#postOffice button:disabled{opacity:.6;cursor:wait}
+@media(hover:hover){
+ #postOffice button:hover{background-color:#d7e4d9}
+ #pcSave:hover{background:#084734}
+}
+@media(max-width:750px){
+ #postOffice{width:calc(100vw - 20px);border-radius:19px}
+ .pc-view{padding:12px}
+ .pc-bottom{grid-template-columns:minmax(0,1fr);gap:8px;padding:12px}
+ .pc-actions>*{flex:1}
+ #postOffice button{font-size:14px;padding-inline:9px}
+ #postOffice [data-stock]{padding:0 9px}
+ #pcNote{padding-inline:8px}
+ #postOffice header{padding:4px 6px 4px 16px}
+ #postOffice h2{font-size:17px}
+ #pcStatus{font-size:11px}
+}
+@media(max-height:480px) and (min-width:560px){
+ #postOffice[open]{grid-template-columns:minmax(0,1fr) 258px;grid-template-rows:auto 1fr;height:96dvh}
+ #postOffice header{grid-column:2;grid-row:1}
+ .pc-view{grid-area:1 / 1 / -1 / 2;padding:10px}
+ .pc-bottom{display:flex;flex-direction:column;align-items:stretch;padding:2px 12px 8px;gap:9px;overflow:auto}
+ .pc-choices,.pc-actions{flex-wrap:wrap}
+ #pcNote,#pcSave{flex:1 0 100%}
+ #postOffice [data-stock]{flex:1}
+ #pcCopy,#pcShare{flex:1}
+}
+@media(prefers-reduced-motion:reduce){
+ #postOffice button{transition:none}
 }
 </style>
 <style>
@@ -1031,6 +1194,16 @@ body:has(#placeGuide[open]) #hud{visibility:hidden}
   <button id="mapToggle" aria-controls="mapBox" aria-expanded="false" aria-keyshortcuts="M" title="地图传送与步行（M）"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2Zm6-2v16m6-14v16"/></svg>地图<kbd>M</kbd></button>
   <button id="fly" aria-pressed="false" aria-keyshortcuts="V" title="双击空格起飞或降落（也可按 V）"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 18-7-7 18-3-8Z M11 13 21 3"/></svg><span id="flyLabel">飞行</span><kbd>空格 ×2</kbd></button>
  </nav>
+ <nav id="nightStrip" aria-label="夜游东区" hidden>
+  <div class="nt-place" aria-live="polite" aria-atomic="true">
+   <small>夜游东区<span id="nightCount"></span></small><strong id="nightTitle"></strong>
+  </div>
+  <button id="nightPrev" aria-label="上一站"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+  <button id="nightNext" aria-label="下一站"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+  <button id="nightLight"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="nt-sun"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2.3 2.3M17.7 17.7 20 20M4 20l2.3-2.3M17.7 6.3 20 4"/></g><path class="nt-moon" d="M20.8 14.8A9.5 9.5 0 0 1 9 3a9.25 9.25 0 1 0 11.8 11.8Z"/></svg></button>
+  <button id="nightCard" title="制作明信片（O）" aria-label="制作此处的明信片"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h3l2-3h6l2 3h3a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="4"/></svg></button>
+  <button id="nightDone" aria-label="结束夜游，留在这里" title="留在这里自由漫游"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12m0-12L6 18"/></svg></button>
+ </nav>
  <nav id="photoBar" aria-label="实拍机位" hidden>
   <button id="photoPrev" aria-label="上一处实拍机位" title="上一处（[）"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
   <button id="photoTitle" aria-live="polite" title="查看全部实拍机位（C）"><span id="photoCount"></span><span id="photoName"></span></button>
@@ -1103,7 +1276,26 @@ body:has(#placeGuide[open]) #hud{visibility:hidden}
    <button id="save" title="保存不含界面的 PNG 图片"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M3 15v5h18v-5"/></svg>保存画面</button>
    <button class="close" data-close="camera" aria-label="关闭相机设置"></button>
   </div>
-  <button id="story" aria-keyshortcuts="T" title="播放时单击画面或按 Esc 返回"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3l11 7-11 7Z" fill="currentColor"/></svg>60 秒电影导览 <kbd>T</kbd></button>
+  <div class="camera-moments">
+   <button id="postcard" aria-keyshortcuts="O" aria-haspopup="dialog" title="把当前风景做成明信片（O）"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 7l10 7L22 7M2 18l6-6m8 0 6 6"/></svg>制作明信片 <kbd>O</kbd></button>
+   <button id="story" aria-keyshortcuts="T" title="播放时单击画面或按 Esc 返回"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3l11 7-11 7Z" fill="currentColor"/></svg>60 秒电影导览 <kbd>T</kbd></button>
+  </div>
+  <button type="button" id="nightStart" aria-controls="nightStrip">
+   <span>夜游东区<small>六处取景地 · 昼夜切换</small></span>
+   <svg class="nt-sky" aria-hidden="true" viewBox="0 0 160 64">
+    <circle fill="#ffe6ae" cx="118" cy="23" r="14"/><circle fill="#ffe6ae" opacity=".11" cx="118" cy="23" r="19"/>
+    <path fill="#f4ecd5" d="m43 10 1 3 3 1-3 1-1 3-1-3-3-1 3-1zm97 4 .6 1.7 1.9.5-1.9.5-.6 1.8-.5-1.8-1.8-.5 1.8-.5zM22 29h2v2h-2zm65-19h1v1h-1z"/>
+    <path fill="#405371" d="M2 64V51l26-13 16 6 22-4 36-11 24 7 30-6v34z"/>
+    <path fill="#233953" d="M26 64V37h38V23h32v14h42v27z"/>
+    <path fill="#162738" d="M59 26h41v38H59zM25 42h34v22H25zm75 0h40v22h-40z"/>
+    <path stroke="#f2c289" stroke-width="1.6" d="M58 25h43M64 22h31M24 39h34m43 0h37M63 49h33"/>
+    <path stroke="#ffe6ae" stroke-width="3" stroke-linecap="square" d="M66 31v2m9-2v2m17-2v2M75 41v2m8-2v2m9-2v2M40 45v2m7-2v2m7-2v2m52-2v2m14-2v2m7-2v2M47 54v2m59-2v2m7-2v2"/>
+    <path fill="#ca9d6b" d="M66 51h27v13H66z"/><path stroke="#16283a" stroke-width="3" d="M67 52v12m8-12v12m9-12v12m8-12v12"/>
+    <path fill="#13273b" d="M0 64h65V61H38L26 50h-9zm113 0h47V53l-8 1-7-11-8 12-7-2z"/>
+    <path fill="#112638" d="m33 30-10 18h4l-9 12h29L36 47h5zm95 6-7 14h3l-7 12h23l-9-13h4zM56 42l-9 20h17zm45 1-8 20h17z"/>
+   </svg>
+   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+  </button>
   <div id="fieldTrips">
    <label for="routePicker">实拍路线</label><select id="routePicker"></select>
    <button type="button" id="beginTrip" title="切换到所选路线的光照和机位，开始自动步行">出发</button>
@@ -1117,6 +1309,7 @@ body:has(#placeGuide[open]) #hud{visibility:hidden}
     <div class="row"><label for="groundDensity">草丛密度</label><select id="groundDensity"><option value="auto">跟随画质</option><option value="off">关闭</option><option value="light">稀疏</option><option value="natural">自然</option><option value="dense">茂密</option></select></div>
     <small id="qualityState" role="status"></small>
     <small id="performanceReadout" hidden></small>
+    <div id="sceneStorage" hidden><small id="storeState" role="status"></small><button id="storeButton" type="button" aria-describedby="storeState">预存校园</button></div>
    </div>
    <div id="detailChoice" hidden><span id="detailHint"></span><button type="button" id="upgradeTextures">加载高清材质</button></div>
    <div id="sliders"></div>

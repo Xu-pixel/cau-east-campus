@@ -18,7 +18,7 @@ const captions={
  alum:'重访老校门和记忆里的地标'
 };
 export function needWelcome(url){
- return !url.hash&&['/','/index.html'].includes(url.pathname)&&
+ return !url.hash&&url.searchParams.get('night')!=='1'&&['/','/index.html'].includes(url.pathname)&&
   !['start','light','preview','story'].some(key=>url.searchParams.has(key))
 }
 export const inWelcome=()=>shown;
@@ -68,20 +68,36 @@ function chooseDevice(route){
  };
  if(!route)$('quickCampus').onclick=()=>openAtlas()
 }
+function cover(night){
+ if(root.classList.contains('a-night')===night)return;
+ root.classList.toggle('a-night',night);
+ if(shown)paintCampus(background,night)
+}
 function chooseRole(){
  choice=null;
  const change=device&&!returning?`<a id="aSwitchDevice" href="/" aria-label="切换设备，当前为${device==='auto'?'自动识别':devices[device][0]}">${icon(device==='auto'?'laptop':device)}切换设备</a>`:'';
  scene('roles',`<span class="a-small">校园漫游</span><div class="a-heading"><h1>从这里出发</h1>${change}</div>
  <div class="a-roles">${Object.entries(roleNames).map(([k,title])=>`<button data-role="${k}"><span class="a-role-icon">${icon(k)}</span><span><b>${title}</b><small>${captions[k]}</small></span>${icon('next')}</button>`).join('')}</div>
  <div class="a-links"><button id="quickCampus">${icon('map')}只看地图</button><i></i>
+ ${returning?'':'<button id="nightCampus">'+icon('moon')+'夜游东区</button><i></i>'}
  <button id="freeCampus">${icon(returning?'back':'enter')}${returning?'返回漫游':'直接漫游'}</button></div>`);
  for(const b of section.querySelectorAll('[data-role]'))b.onclick=()=>{choice=character.choose(b.dataset.role);setup()};
  $('quickCampus').onclick=()=>openAtlas();
+ if(!returning){
+  const night=$('nightCampus');
+  night.onclick=()=>accept({classic:true,night:true});
+  night.onpointerenter=e=>{if(e.pointerType==='mouse')cover(true)};
+  night.onfocus=()=>cover(true);
+  night.onpointerleave=night.onblur=()=>{
+   if(stage==='roles'&&!night.matches(':focus-visible,:hover'))cover(false)
+  }
+ }
  $('freeCampus').onclick=()=>accept(returning?{resume:true}:{classic:true})
 }
 function scene(name,body,returnFocus){
  cleanup?.();cleanup=null;
  stage=name;pending=null;
+ if(name!=='wait')cover(false);
  root.dataset.stage=name;
  section.innerHTML=body;
  section.scrollTop=0;
@@ -161,7 +177,11 @@ function setup(){
 }
 async function openAtlas(plan){
  const back=plan?'setup':launch3D&&!device?'devices':'roles';
- scene('atlas',`${top('返回',back)}<h1>校园地图</h1><div id="aAtlas">正在展开地图…</div>`,plan?'#aPlanMap':'#quickCampus');
+ const share=plan?'':`<div class="a-route-actions">
+ <button id="aShare" disabled aria-label="复制路线" title="复制这条步行路线的链接">${icon('link')}<span aria-live="polite">复制路线</span></button>
+ <button id="aPrintRoute" disabled aria-label="保存路线图" title="保存完整的步行路线图">${icon('download')}存图</button>
+ </div>`;
+ scene('atlas',`${top('返回',back)}<h1>校园地图</h1>${share}<div id="aAtlas">正在展开地图…</div>`,plan?'#aPlanMap':'#quickCampus');
  const slot=$('aAtlas');
  try{
   showQuickMap||=(await import('./quickAtlas.mjs')).showQuickMap;
@@ -176,11 +196,12 @@ function accept(plan){
  if(ready){enter(plan);return}
  const back=choice?'setup':'roles';
  scene('wait',`${top('返回选择',back)}
- <h1>${plan.role==='fresh'?'准备去报到':plan.role==='alum'?'欢迎回家':'马上出发'}</h1>
- <div class="a-depart">${icon('pick')}${plan.spawn||plan.from||'图书馆'}${plan.to?'　→　'+plan.to:''}</div>
+ <h1>${plan.night?'夜游东区':plan.role==='fresh'?'准备去报到':plan.role==='alum'?'欢迎回家':'马上出发'}</h1>
+ <div class="a-depart">${icon(plan.night?'moon':'pick')}${plan.night?'第一站 · 主楼广场':plan.spawn||plan.from||'图书馆'}${plan.to?'　→　'+plan.to:''}</div>
  <p id="aStatus" role="status"></p><div class="a-track"><i id="aFill"></i></div>
- <p class="a-disclaimer">${plan.role==='fresh'?'到达体育馆、宿舍和食堂就能完成迎新。按 R 可以自动步行。':'路边的校庆小粉车可以骑，按 J 打开出行菜单。'}</p>
- <button id="aWhile" class="a-action">${icon('map')}先看看地图</button>`,choice?'#aStart':plan.from?'#quickCampus':'#freeCampus');
+ <p class="a-disclaimer">${plan.night?'沿六处地标看昼夜变化，点相机就能制作一张校园明信片。':plan.role==='fresh'?'到达体育馆、宿舍和食堂就能完成迎新。按 R 可以自动步行。':'路边的校庆小粉车可以骑，按 J 打开出行菜单。'}</p>
+ <button id="aWhile" class="a-action">${icon('map')}先看看地图</button>`,choice?'#aStart':plan.from?'#quickCampus':plan.night?'#nightCampus':'#freeCampus');
+ cover(!!plan.night);
  pending=plan;
  $('aWhile').onclick=()=>openAtlas(choice);
  report()
@@ -209,7 +230,8 @@ function create(){
  document.body.append(root);
  section=$('aStage');background=$('aPrint');
  $('aRetry').href=location.href;
- const observer=new ResizeObserver(()=>{if(shown)paintCampus(background)});observer.observe(background);
+ const observer=new ResizeObserver(()=>{if(shown)paintCampus(background,root.classList.contains('a-night'))});
+ observer.observe(background);
  const progress=new MutationObserver(report);
  progress.observe($('school'),{attributes:true,childList:true,subtree:true,attributeFilter:['aria-valuenow','hidden']});
  root.addEventListener('keydown',e=>{
@@ -220,7 +242,7 @@ function create(){
   else section.querySelector('.a-back')?.click()
  });
  document.addEventListener('keydown',e=>{
-  if(!shown)return;
+  if(!shown||e.target.closest?.('#postOffice,.manual-copy'))return;
   if(!root.contains(e.target)){e.preventDefault();e.stopImmediatePropagation();section.querySelector('button')?.focus()}
  },true)
 }
@@ -232,6 +254,10 @@ export function dismissWelcome(){
  if(!shown)return false;
  cleanup?.();cleanup=null;
  pending=null;shown=false;root.hidden=true;inert(false);
+ // Drop the large 2D backing store while the 3D scene owns the screen.
+ // Its CSS dimensions, and therefore the next layout, are independent.
+ background.width=background.height=1;
+ root.classList.remove('a-night');
  return true
 }
 function enter(plan){
@@ -239,7 +265,10 @@ function enter(plan){
 }
 function showWelcome(reopen){
  if(!root)create();
- returning=reopen;shown=true;inert(true);root.hidden=false
+ returning=reopen;shown=true;inert(true);root.hidden=false;
+ if(background.width===1)requestAnimationFrame(()=>{
+  if(shown&&background.width===1)paintCampus(background,root.classList.contains('a-night'))
+ })
 }
 export function openWelcome(reopen=false){
  showWelcome(reopen);chooseRole()
@@ -284,7 +313,7 @@ export function resumeEntrance(saved,mode){
  const plan=check(saved.pending);
  if(plan){api(plan);return true}
  const route=saved.pending;
- if(route?.classic){api({classic:true,gender:route.gender});return true}
+ if(route?.classic){api({classic:true,night:route.night===true,gender:route.gender});return true}
  if(route?.from&&route.to&&[route.from,route.to].every(n=>campus.places.some(p=>p[0]===n))){
   api({from:route.from,to:route.to});return true
  }

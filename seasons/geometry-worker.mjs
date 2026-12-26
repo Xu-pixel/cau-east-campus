@@ -1,3 +1,5 @@
+import {archiveFile,removeArchive,withArchiveLock} from './sceneStorage.mjs';
+
 // Transfer each attribute once, even when multiple cells share it. Bound
 // each message so the page can attach the previous batch while we build.
 self.onmessage=async({data})=>{
@@ -19,7 +21,9 @@ self.onmessage=async({data})=>{
  }
  let last=-1;
  function advance(...progress){
-  // Many tree cells can finish within the same percentage point.
+  // A failed read can fall back late. Keep the visible percent monotonic
+  // while still showing what is being rebuilt.
+  progress[0]=Math.max(last,progress[0]);
   if(progress[0]===last&&!progress[2])return;
   last=progress[0];
   self.postMessage({progress})
@@ -28,8 +32,50 @@ self.onmessage=async({data})=>{
   // Blob builds await mesh downloads during module evaluation. Register the
   // handler first or the initial message can arrive while imports are pending.
   advance(34,260,'校园道路与校徽数据');
-  const {generateCampus}=await import('./geometry-builder.mjs');
-  const result=await generateCampus(data,emit,advance);
+  let result,archive;
+  if(data.archive==='write'){
+    const {archiveKey,writeArchive}=await import('./sceneArchive.mjs');
+    const key=archiveKey(self.location.pathname,data);
+    const written=await withArchiveLock(async()=>{
+     const {generateCampus}=await import('./geometry-builder.mjs');
+     const root=await navigator.storage.getDirectory();
+     const file=await root.getFileHandle(archiveFile,{create:true});
+     return writeArchive(await file.createWritable(),key,
+      (save,drain)=>generateCampus(data,save,()=>{},drain),storing=>self.postMessage({storing}))
+    });
+    self.postMessage({written});return
+  }
+  if(data.archive==='read'){
+   // Read everything into the worker before attaching. Corruption, evicted
+   // storage and stale build keys all fall back to the normal builder.
+   try{
+    const {archiveKey,readArchive}=await import('./sceneArchive.mjs');
+    const key=archiveKey(self.location.pathname,data);
+    const cached=await withArchiveLock(async()=>{
+     const root=await navigator.storage.getDirectory();
+     try{
+      const file=await root.getFileHandle(archiveFile);
+      advance(35,210,'读取本机预存');
+      return await readArchive(await file.getFile(),key,f=>advance(35+Math.floor(f*39),210))
+     }catch{
+      await removeArchive();return null
+     }
+    });
+    if(cached){
+     result=cached.result;archive={status:'hit',bytes:cached.bytes};
+     advance(76,220,'复原校园场景');
+     for(const batch of cached.batches)for(const mesh of batch)emit(mesh);
+     advance(80,240,'路面纹理与磨损')
+    }else archive={status:'invalid'}
+   }catch(error){
+    if(result)throw error;
+    archive={status:'unavailable'}
+   }
+  }
+  if(!result){
+   const {generateCampus}=await import('./geometry-builder.mjs');
+   result=await generateCampus(data,emit,advance)
+  }
   flush();
   const {planting,shoots}=result;
   include(result.wear);include(result.surface.data);
@@ -37,7 +83,7 @@ self.onmessage=async({data})=>{
    if(grid){include(grid.indices);include(grid.planes)}
   }
   for(const row of shoots.values())include(row);
-  self.postMessage({result},buffers)
+  self.postMessage({result,archive},buffers)
  }catch(error){
   self.postMessage({error:error.message||String(error)})
  }

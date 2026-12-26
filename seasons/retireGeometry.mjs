@@ -1,3 +1,16 @@
+// A geometry worker transfers each packed view exactly once. The campus
+// uses one shared BufferAttribute for its cells. Do not detach subarrays,
+// CPU builder data, replacement indices or anything owned by the renderer.
+const transferred=new WeakSet();
+export function ownMobileMesh(mesh){
+ function track(array){
+  if(array.byteOffset===0&&array.byteLength===array.buffer.byteLength&&typeof array.buffer.transfer==='function')
+   transferred.add(array)
+ }
+ track(mesh.position);track(mesh.normal);track(mesh.color);track(mesh.uv);
+ for(const cell of mesh.cells)track(cell.index)
+}
+
 // One copy of an immutable campus buffer is enough after its first upload.
 // CPU queries (roof clearance, soil, lamps and visibility boxes) MUST be built
 // first. A lost device is restored by rebuilding the scene from its source.
@@ -14,7 +27,10 @@ export function retireGeometry(engine,view){
   if(!empty.has(Type))empty.set(Type,new Type(0));
   // Count the original allocation. WebGPU may widen Uint16 indices during upload.
   bytes+=sizes.get(a);remaining--;
-  a.array=empty.get(Type)
+  a.array=empty.get(Type);
+  if(transferred.delete(array)){
+   try{array.buffer.transfer(0)}catch{/* The empty attribute still lets the GC release its former storage. */}
+  }
  }
  function track(a){
   if(!a||!a.isBufferAttribute||a.isInterleavedBufferAttribute||a.isInstancedBufferAttribute||
