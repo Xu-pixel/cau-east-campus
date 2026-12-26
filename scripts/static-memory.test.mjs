@@ -1,7 +1,7 @@
 import {test} from 'bun:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import {retireGeometry} from '../seasons/retireGeometry.mjs';
+import {ownMobileMesh,retireGeometry} from '../seasons/retireGeometry.mjs';
 import {plantingCache,plantingCells} from '../seasons/planting-index.mjs';
 import {campusMeshes} from '../grade/visibility.mjs';
 
@@ -42,6 +42,36 @@ test('retire only uploaded immutable campus buffers, deduplicate shared cells an
  assert.equal(b.index.array.length,3);assert.equal(a.index.count,3);
  assert.equal(a.index.array.buffer.byteLength,0);assert.equal(b.attributes.position.array.length,0);
  assert.equal(points.array.length,9);assert(extra.geometry.attributes.position.array.length>0)
+});
+
+test('mobile GPU detaches verified worker uploads, never subarrays, cold cells or widened indices',()=>{
+ const engine=campus(),{a,b}=engine;
+ const {position,normal,tint,uv}=a.attributes;
+ const shared=new Uint8Array(22);
+ tint.array=shared.subarray(2,14);
+ const cpu=position.array,cold=b.index.array,original=a.index.array;
+ const noTransfer=normal.array;
+ Object.defineProperty(noTransfer.buffer,'transfer',{value:undefined});
+ const blocked=uv.array;
+ Object.defineProperty(blocked.buffer,'transfer',{value:()=>{throw Error('unsupported transfer')}});
+ ownMobileMesh({position:cpu,normal:noTransfer,color:tint.array,uv:blocked,
+  cells:[{index:original},{index:cold}]});
+ const resident=new Map();
+ engine.renderer={backend:resident};
+ const mem=retireGeometry(engine);
+ const expanded=Uint32Array.from(original);
+ a.index.array=expanded;
+ for(const attr of [position,normal,tint,uv,a.index])resident.set(attr,{buffer:{size:attr.array.byteLength}});
+ mem.sweep(Infinity);
+ assert.equal(mem.pending,1);
+ assert.equal(cpu.byteLength,typeof ArrayBuffer.prototype.transfer==='function'?0:36);
+ assert.equal(position.array.byteLength,0);assert.equal(position.count,3);
+ assert.equal(shared.byteLength,22);assert.equal(noTransfer.byteLength,12);
+ assert.equal(blocked.byteLength,12);assert.equal(uv.array.byteLength,0);
+ assert.equal(original.byteLength,6);assert.equal(expanded.byteLength,12);
+ assert.equal(cold.byteLength,6);assert.equal(b.index.array,cold);
+ resident.set(b.index,{buffer:{size:6}});mem.sweep(Infinity);
+ assert.equal(mem.pending,0);assert.equal(mem.released,84)
 });
 
 test('WebGL retains cold cells and calls existing upload callbacks before freeing their arrays',()=>{

@@ -1,6 +1,6 @@
 // A small, self-contained travel print of the five-bay old gate. This is
 // painted once, independently of Three, while the campus is being prepared.
-export function paintCampus(canvas){
+export function paintCampus(canvas,night=false){
  const c=canvas.getContext('2d',{alpha:false});
  const w=canvas.clientWidth,h=canvas.clientHeight;
  if(!w||!h)return;
@@ -42,22 +42,43 @@ export function paintCampus(canvas){
    path('#feeacaaa','M-197 1 Q-88 -16 -34 -15 L-9 -41 Q56 -55 77 -25 Q126 -32 149 -9 L265 1Z')
   })
  }
- rect(gradient(t,0,'#68b4c3','#a8d9d7','#f8efd2','#ffe5aa'),l,t,r-l,b-t);
- oval('#fff7cfaa',312,-309,91);oval('#fff9d8',312,-309,73);
- cloud(-389,-363,1.04);cloud(466,-236,1.23);cloud(257,-265,.67);cloud(-240,-278,.88);
+ function glow(x,y,rx,ry,color){
+  c.save();c.translate(x,y);c.scale(rx,ry);
+  const wash=c.createRadialGradient(0,0,0,0,0,1);
+  wash.addColorStop(0,color);wash.addColorStop(1,color.slice(0,7)+'00');
+  rect(wash,-1,-1,2,2);c.restore()
+ }
+ // Keep the same branches and buildings when switching between prints.
+ if(night){
+  const saved=seed;
+  rect(gradient(t,0,'#0e203d','#24466a','#846783','#ffb77e'),l,t,r-l,b-t);
+  for(let j=0;j<132;j++){
+   const x=l+random()*(r-l),y=t+random()*(-270-t);
+   oval('#fff4cbcc',x,y,.6+random()*1.5);
+   if(j%16===0)local(x,y,.6+random(),()=>path('#ffedb3','M0 -6L1 -1L5 0L1 1L0 6L-1 1L-5 0L-1 -1Z'))
+  }
+  glow(176,-338,97,90,'#ffdf9655');
+  local(176,-338,.92,()=>path('#fff4ca','M9 -34A35 35 0 1 0 33 12A32 32 0 0 1 9 -34'));
+  seed=saved
+ }else{
+  rect(gradient(t,0,'#68b4c3','#a8d9d7','#f8efd2','#ffe5aa'),l,t,r-l,b-t);
+  oval('#fff7cfaa',312,-309,91);oval('#fff9d8',312,-309,73);
+  cloud(-389,-363,1.04);cloud(466,-236,1.23);cloud(257,-265,.67);cloud(-240,-278,.88)
+ }
  for(let i=0;i<20;i++){
   const x=l+random()*(r-l),y=-229-random()*365;
-  oval('#fff9df6e',x,y,8+random()*93,.42+random()*1.1,-.053)
+  oval(night?'#f7caad26':'#fff9df6e',x,y,8+random()*93,.42+random()*1.1,-.053)
  }
  for(const [x,y,k] of [[162,-431,.93],[196,-413,.64],[225,-455,.75],[-246,-332,.56],[-278,-356,.83]]){
-  local(x,y,k,()=>path('#406f76','M-20 -4 Q-4 -5 1 3 Q5 -10 23 -9 Q6 -6 1 8 Q-5 0 -20 -4'))
+  if(!night)local(x,y,k,()=>path('#406f76','M-20 -4 Q-4 -5 1 3 Q5 -10 23 -9 Q6 -6 1 8 Q-5 0 -20 -4'))
  }
  function block(x,y,w,col,detail){
-  rect(col,x,y,w,-y);rect('#f6e5bf',x-3,y-6,w+6,7);
+  rect(night?'#354965':col,x,y,w,-y);rect(night?'#bf9486':'#f6e5bf',x-3,y-6,w+6,7);
   rect('#729e9940',x+w-22,y,22,-y);
   for(let v=y+14;v<-8;v+=26){
    for(let u=x+7;u<x+w-24;u+=16){
-    rect(detail,u,v,9,15);rect('#ffeec688',u,v,9,3)
+    rect(night?((u*7+Math.round(v)*13)%11+11)%11<5?'#ffd991':'#263c58':detail,u,v,9,15);
+    rect('#ffeec688',u,v,9,3)
    }
    rect('#edecd65c',x,v+16,w,3)
   }
@@ -75,19 +96,19 @@ export function paintCampus(canvas){
    if(i%2===1)for(let j=0;j<7;j++)oval(colors[3],u+sz*(random()*2-1),v-sz*random(),1.7+random()*3,.8+random()*1.6,random()*2.2-1.1)
   }
  }
- const olive=['#366d57','#4d8a63','#82ad61','#c5d977'];
- const pine=['#154e49','#236754','#418355','#78a550'];
- const mint=['#578966','#84a964','#acc967','#efe194'];
+ const olive=night?['#102747','#10344a','#1b514f','#427464']:['#366d57','#4d8a63','#82ad61','#c5d977'];
+ const pine=night?['#0c1c33','#0e2842','#163e4d','#256366']:['#154e49','#236754','#418355','#78a550'];
+ const mint=night?['#12304a','#1d5058','#35675c','#719063']:['#578966','#84a964','#acc967','#efe194'];
  for(let x=l;x<r+68;x+=68){
   const h=-107-random()*71;
   rect('#496e56',x,h,5,-h);grove(x,h,63+random()*30,choose([olive,mint]))
  }
- rect(gradient(-82,0,'#607b46','#264f42'),l,-64,r-l,87);
- rect('#96a864',-240,-43,480,46);
+ rect(night?'#133a46':gradient(-82,0,'#607b46','#264f42'),l,-64,r-l,87);
+ rect(night?'#204c54':'#96a864',-240,-43,480,46);
  for(let x=-250;x<=250;x+=46)grove(x,-62,36,olive,20);
  // Long perspective paving and the avenue behind the central opening.
  path('#e8cf96','M-22 -51H22 L121 0H-121Z');
- rect(gradient(-4,b,'#f9d996','#edd299','#c9b890'),l,-4,r-l,b+10);
+ rect(night?gradient(-4,b,'#af7462','#555573','#1b3451'):gradient(-4,b,'#f9d996','#edd299','#c9b890'),l,-4,r-l,b+10);
  for(let j=0;j<=18;j++){
   const y=3+Math.pow(j,1.55)*3.44;
   line('#806e5633',1.1,l,y,r,y)
@@ -105,7 +126,8 @@ export function paintCampus(canvas){
   rect('#895139',x,-36,165,31);
   rect('#713b32',x+22,-124,117,78);
   for(let i=0;i<9;i++)for(let j=0;j<5;j++){
-   rect(['#738b77','#8faba1','#c9c78b','#b0b799'][Math.floor((i+j)/4)],x+27+i*12,-119+14*j,9.3,11)
+   const colors=night?['#ffb147','#ffdc85','#fff2c6','#ffcb6d']:['#738b77','#8faba1','#c9c78b','#b0b799'];
+   rect(colors[Math.floor((i+j)/4)],x+27+i*12,-119+14*j,9.3,11)
   }
   rect('#e9bc84',x+15,-45,130,6)
  }
@@ -147,6 +169,25 @@ export function paintCampus(canvas){
  for(const x of [-40,40]){
   rect('#566655',x-5,-44,10,46);rect('#c2b081',x-3,-42,8,40);rect('#254a4b',x-5,-45,10,6)
  }
+ if(night){
+  path('#111e387d','M-446 -226L-380 -246H380L446 -226L421 -201H-421Z');
+  path('#ffcf83','M-420 -201Q0 -190 420 -201L420 -198Q0 -187 -420 -198Z');
+  for(const x of [-294,-152,-51,51,152,294]){
+   glow(x,19,105,33,'#ffce74a6');
+   glow(x*1.17,99,43,141,'#ffb56151');
+   for(let j=0;j<7;j++){
+    const y=20+j*6+j*j*1.6;
+    oval('#ffdd8947',x*(1+y*.0017)+Math.sin(j*5)*6,y,10+j*1.6,1.3)
+   }
+   if(Math.abs(x)>200){glow(x,-84,117,81,'#ffa44966');continue}
+   line('#db9962',2,x,-152,x,-97);
+   glow(x,-116,78,73,'#ffac487e');
+   oval('#b83127',x,-117,19,18);oval('#fb6532',x,-117,16,18);oval('#ffa73e',x,-117,11,18);
+   oval('#ffdb72',x,-117,5,16);
+   for(const y of [-137,-101])rect('#ffd472',x-9,y,18,4);
+   line('#ffcb72',2,x,-98,x,-90);line('#eb5630',5,x,-92,x,-78)
+  }
+ }
  // Foreground canopies frame the artwork without covering the title.
  function tree(x,y,k,flip,palette){
   c.save();c.translate(x,y);c.scale(k*flip,k);
@@ -177,7 +218,7 @@ export function paintCampus(canvas){
  for(let i=0;i<195;i++){
   const x=l+random()*(r-l),y=random()*b;
   if(Math.abs(x)<200&&random()>.17)continue;
-  oval(choose(['#ffedaf','#e7b158','#837d4d52','#7988596e','#f9dd8d']),x,y,random()*9+1,random()*3+.4,random()-.55)
+  oval(choose(night?['#ffdea83d','#f5c88240','#354563','#385174','#ffcb8245']:['#ffedaf','#e7b158','#837d4d52','#7988596e','#f9dd8d']),x,y,random()*9+1,random()*3+.4,random()-.55)
  }
  // The commemorative bicycle on its kickstand.
  local(-60,104,1.28,()=>{
@@ -214,7 +255,8 @@ export function paintCampus(canvas){
  for(let i=0;i<42;i++){
   const x=l+random()*(r-l),y=t+random()*(b-t);
   if(Math.abs(x)<270&&y<-255)continue;
-  oval(choose(['#fbdd86','#e7ba51','#eeac39','#eff095']),x,y,random()*8+2,2.18,random()*PI)
+  if(night){glow(x,y,10,10,'#ffe26b80');oval('#ffe593',x,y,1.9)}
+  else oval(choose(['#fbdd86','#e7ba51','#eeac39','#eff095']),x,y,random()*8+2,2.18,random()*PI)
  }
  // Sparse paper flecks are part of the drawing, not a full-screen filter.
  for(let i=0;i<18000;i++)rect(i%2?'#fff9d629':'#0e403417',l+random()*(r-l),t+random()*(b-t),.8+random(),.86)

@@ -34,6 +34,13 @@ If WebGPU cannot initialize, the site switches to WebGL 2 and keeps the scene an
 
 On mobile, use the lower-left joystick to move, swipe to look around and pinch to zoom. Tap 出行 to choose a vehicle. Steer on the left, look around on the right and hold 刹车 to slow down.
 
+## Night walk, postcards and route maps
+
+- Select **夜游东区** on the role screen or in the camera panel, or open `/?night=1`. Visit six stops from the main building to the shopping street. Switch between daytime and night at each viewpoint, or start walking to explore on your own.
+- Select **制作明信片** in the camera panel or press **O**. Choose a paper or green border, add a caption and save a PNG with a viewpoint QR code. On **只看地图**, copy a walking route or use **存图** to save it without loading 3D.
+- Sound starts off. Enable it for weather and local campus sounds. Tap the bell or press **N** while cycling.
+- On eligible computers, **画质 → 预存校园** stores generated geometry locally for return visits. The same control cancels or clears it. See [usage and limits](docs/campus-experience.md).
+
 ## Northeast and residential areas
 
 All eight views have place cards. Four extra cards cover the west crossing by the water engineering building, the residential entrance north of the gate, the riverside path and the north side of Dorm 3. Select 查看地图 to locate a card on the map. These stops leave the existing routes and destination list intact.

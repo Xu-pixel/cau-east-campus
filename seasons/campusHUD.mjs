@@ -22,7 +22,7 @@ export function campusHUD({pins,ride,state,actions}){
  <div id="jActions"><button id="jLead"></button><button id="jPath" title="查看任务路线" aria-label="查看任务路线">${icon('map')}</button></div>
  </div></section>
  <div id="rideRail" hidden><div class="j-speed"><b id="jSpeed">0</b> km/h</div>
- <div id="rideHint"></div><button id="jBrake">刹车</button><button id="jPOV" title="切换骑行视角（V）">${icon('eye')}<span></span></button>
+ <div id="rideHint"></div><button id="jBell" title="按铃（N）" aria-label="自行车铃" aria-keyshortcuts="N">${icon('bell')}<span>按铃</span></button><button id="jBrake">刹车</button><button id="jPOV" title="切换骑行视角（V）">${icon('eye')}<span></span></button>
  <button id="jExit" title="下车（X）">${icon('walk')}下车</button></div>`);
  document.body.insertAdjacentHTML('beforeend',`<dialog id="vehicleMenu" aria-labelledby="jVehicleTitle">
   <div class="j-line"><h2 id="jVehicleTitle">怎么出发？</h2><button id="jClose" aria-label="关闭出行方式">${icon('x')}</button></div>
@@ -66,6 +66,7 @@ export function campusHUD({pins,ride,state,actions}){
   $('rideRail').hidden=!ride.active;
   $('transport').setAttribute('aria-pressed',String(ride.active));
   $('jPOV').hidden=ride.kind!=='bike';
+  $('jBell').hidden=ride.kind!=='bike';
   $('jPOV').querySelector('span').textContent=ride.pov?'第三人称':'骑手视角';
   $('jPOV').setAttribute('aria-pressed',String(ride.pov));
   brake=false;lastBlocked=null;lastSpeed=-1;lastCheck=-1;
@@ -94,6 +95,7 @@ export function campusHUD({pins,ride,state,actions}){
  $('jExit').onclick=actions.exit;
  $('jOnFoot').onclick=()=>{menu.close();actions.exit()};
  $('jPOV').onclick=pov;
+ $('jBell').onclick=actions.bell;
  const stop=$('jBrake');
  stop.addEventListener('pointerdown',e=>{if(e.button===0){e.preventDefault();stop.setPointerCapture(e.pointerId);brake=true;stop.classList.add('braking')}});
  stop.onlostpointercapture=stop.onpointerup=stop.onpointercancel=()=>{brake=false;stop.classList.remove('braking')};

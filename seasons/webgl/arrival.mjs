@@ -1,6 +1,6 @@
 import {winterPlantDepthGLSL} from '../../grade/winterBotany.mjs';
 import {surfaceGLSL} from '../../grade/surface.mjs';
-import {sunFilter,directAndBounce,hazeAndOutput,fieldPhotos,leafColour,fragmentOutputs} from './sharedLight.mjs';
+import {sunFilter,mainHallWash,directAndBounce,hazeAndOutput,fieldPhotos,leafColour,fragmentOutputs} from './sharedLight.mjs';
 import {lookupIndirect} from './irradiance.mjs';
 import {lampsGLSL} from './lamps.mjs';
 
@@ -52,6 +52,7 @@ void main(){
  if(uSeason==6.&&n.y>.65)a=mix(a,vec3(.85,.88,.91),k==14?.34:.73);
  ${directAndBounce}
  if(!clay){
+  vec3 emit=vec3(0.);
   vec3 reflection=textureLod(uSky,reflect(-V,n),2.4).rgb;
   if(k==17&&abs(n.y)<.42){
    vec2 d=abs(fract(wall/vec2(3.31,3.1))-.5);
@@ -62,8 +63,15 @@ void main(){
    float hash=fract(dot(floor(wall*vec2(.3,.32)),vec2(.781,.344)));
    bool lit=k==21||k==72||(k==17&&hash>.84);
    c=mix(c,reflection*vec3(.11,.165,.217),.64);
-   if(evening&&lit)c+=vec3(.61,.52,.39);
+   if(evening&&lit)emit+=vec3(.61,.52,.39)*(.47+.55*hash);
+   // Keep some study rooms lit in the light material path too. Use
+   // transmittance already present on the glass, with no extra texture.
+   if(evening&&k==12&&p.y>3.68&&hash>.707){
+    emit+=mix(vec3(.536,.687,.829),vec3(.894,.626,.37),step(.825,hash))*(.41+.35*hash);
+   }
   }
+  ${mainHallWash}
+  c+=emit;
   if(k==10)c+=min(reflection,vec3(1.))*.11;
   if(k==13)c=mix(c,reflection,.62);
   if(evening&&k!=11&&k!=22&&uSeason!=5.)

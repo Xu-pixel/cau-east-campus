@@ -53,6 +53,15 @@ try{
   try{
    await p.goto(origin+query,{waitUntil:'domcontentloaded'});
    await p.waitForSelector('#loader[hidden]',{state:'attached',timeout:90000});
+   // Automatic WebGL uses the laptop budget, so a normal visit should
+   // keep the starter materials until the user explicitly opts in.
+   if(query.includes('webgl')){
+    await p.waitForSelector('#view[data-device="laptop"][data-detail="preview"]');
+    assert(![...files].some(f=>f==='lamps1024.bin'||f.endsWith('.jpg')));
+    await p.click('#qualityToggle');
+    await p.click('#upgradeTextures');
+    await p.keyboard.press('Escape')
+   }
    await p.waitForSelector('#view[data-detail="ready"][data-light="ready"]',{timeout:90000});
    const renderer=await p.textContent('#rendererName');
    if(query.includes('webgl'))assert.equal(renderer,'WebGL 2');

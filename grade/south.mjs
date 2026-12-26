@@ -5,6 +5,7 @@ import {international} from './international.mjs';
 // authoring grid separately: an east/west bay can straddle a survey break.
 import {DX,DZ,SX,SZ} from './survey.mjs';
 import {siteTools} from './siteTools.mjs';
+import {treeBeds,bellPlaza,longSeats,courtLayout} from './southCourtPlan.mjs';
 
 // The massing, colour bands and relative positions are photo-based. Widths,
 // openings, plantings and small furnishings still need an on-site check.
@@ -493,7 +494,7 @@ function courts(s,plan){
   const cx=(left+right)/2,cz=(north+south)/2,w=right-left,d=south-north;
   // Existing pitch rectangles, not a cadastral survey. OSM ways
   // 167166122 (west) and 167166118 (east) distinguish the two uses.
-  const west=left<10,cols=4,gap=2.16;
+  const {west,courts}=courtLayout(left,north,right,south),gap=2.16;
   group((west?'西':'东')+'球场 · 围网与开口');
   // Keep a way in from the central lane as well as the promenade.
   for(const x of [left,right]){
@@ -527,8 +528,7 @@ function courts(s,plan){
   }
   group(west?'西排球场 · 场线和网柱':'东篮球场 · 场线与篮架');
   flat(0x628f81,K.plain,cx,-.043,cz,w,d);
-  for(let j=0;j<cols;j++)for(let t of [-1,1]){
-   const x=left+(j+.5)*w/cols,z=cz+t*d/4;
+  for(const [x,z,j] of courts){
    if(west){
     flat(0x49807b,K.plain,x,-.032,z,14.9,31);
     volleyball(x,z);
@@ -557,7 +557,7 @@ function plaza(s,api){
  const {K,group,box,flat,quad,block,tree,glow,sign,pad}=s;
  const straw=0xe6a339,ochre=0xba7931;
  group('智农园 · 拾光之廊');
- for(const [l,r] of [[6,21.1],[26.4,59.7],[65.3,71.4],[85.1,105],[110.5,138.8],[144.1,157.45]]){
+ for(const [l,r] of longSeats){
   const w=r-l,x=(l+r)/2;
   pad(l,346.42,r,351.63);
   flat(0xb3a28c,K.pave,x,.026,348.22,w,3.3);
@@ -589,7 +589,7 @@ function plaza(s,api){
   }
  }
  group('智农园 · 广场与树岛');
- flat(0xc2bdb3,K.pave,82,-.02,369.43,153.3,20.86);
+ flat(0xc2bdb3,K.pave,bellPlaza[0],-.02,...bellPlaza.slice(1));
  for(const z of [360.6,361.32,365.41,372.13,376.36,377.09,379.6]){
   flat(0xe0dbcc,K.plain,82,.011,z,153.22,.27)
  }
@@ -600,8 +600,7 @@ function plaza(s,api){
  }
  // Trees are gathered into islands, leaving sightlines to the glass doors,
  // both towers, and the principal north-south gap by the bell.
- for(const [x,z,w] of [[15,362.45,8.8],[37.5,362.45,12.4],[59,362.45,12.3],[91,362.45,8.2],[124.5,362.45,15.4],[151.2,362.45,10.67],
-                        [15,375.58,8.8],[33.46,375.58,11.62],[59.3,375.58,10.6],[98.5,375.58,6.1],[131.6,375.58,8.54],[151,375.58,10.82]]){
+ for(const [x,z,w] of treeBeds){
   const d=z<365?3.2:2.62;
   box(0xb8ad99,K.stone,x,-.14,z,w,.47,d);
   box(0x708846,K.grass,x,.33,z,w-.32,.058,d-.33);

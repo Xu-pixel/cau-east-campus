@@ -29,6 +29,7 @@ export function siteTools(api,plan,area='南区'){
  const block=(x,z,w,d,ao=0)=>api.block(...ext(x,z,w,d),ao);
  const pad=(l,n,r,s)=>plan.pads.push([DX(l),DZ(n),DX(r),DZ(s),'pave']);
  const glow=(x,z,w,d,v)=>api.halo(...ext(x,z,w,d),v,true);
+ const fixture=(x,y,z,power,arm=0)=>api.info.push([DX(x),y,DZ(z),power,arm]);
  function sign(label,x,y,z,w,h,dir='n',color='#f9edcf',style=''){
   const width=dir==='e'||dir==='w'?DZ(z+w/2)-DZ(z-w/2):DX(x+w/2)-DX(x-w/2);
   api.sign(label,DX(x),y,DZ(z),width,h,dir,color,style)
@@ -38,5 +39,5 @@ export function siteTools(api,plan,area='南区'){
   block(x,z,.39,.39,.57)
  }
  const group=(s,shadow=true)=>api.group('25 校园/'+area+' · '+s,shadow);
- return {box,flat,quad,rod,post,block,pad,glow,sign,tree,group,K:api.K}
+ return {box,flat,quad,rod,post,block,pad,glow,fixture,sign,tree,group,K:api.K}
 }

@@ -7,7 +7,8 @@ import {withRideParking} from '../seasons/rideCourse.mjs';
 import {campus,spawnNames} from '../seasons/campus.mjs';
 import {directory,matches,mapPins} from '../seasons/placeSearch.mjs';
 import {choose,createJournal,welcomeRoute} from '../seasons/welcomePlan.mjs';
-import {walkTo,pathLength} from '../seasons/paths.mjs';
+import {walkTo,pathLength,loadPaths} from '../seasons/paths.mjs';
+import {crosses} from '../seasons/mapLabels.mjs';
 import {validateCampus} from './campus-manifest.mjs';
 import grid from '../assets/walk-grid.json' with {type:'json'};
 import atlas from '../seasons/overview.json' with {type:'json'};
@@ -15,7 +16,35 @@ const pins=mapPins(data.layout),rows=directory(pins,data.layout.gates);
 const nav=navigation(withRideParking(data));
 const get=n=>pins.find(a=>a[0]===n).slice(3,5);
 const names=q=>matches(rows,q).map(r=>r.name);
-const printed=packWalk(grid),mesh=makeWalkMesh(readWalk(printed));
+const printed=packWalk(grid),mesh=makeWalkMesh(readWalk(printed),atlas.courts);
+
+test('A walk past the games stays outside the courts, but the gates still admit players',async()=>{
+ const live=await loadPaths();
+ for(const [first,last] of [['东南门','国际学院'],['东南门','东门'],['百年校钟','体育馆'],['一号公寓','东门'],['一号公寓','图书馆']]){
+  for(const [a,b] of [[get(first),get(last)],[get(last),get(first)]]){
+   for(const path of [live.route(a,b),walkTo(nav,live,a,b)]){
+    assert.deepEqual(path.at(-1),b);
+    assert(pathLength(a,path)<Math.hypot(a[0]-b[0],a[1]-b[1])*1.8);
+    let prev=a;
+    for(const p of path){
+     for(const [l,n,r,s] of atlas.courts){
+      assert(!crosses((l+r)/2,(n+s)/2,(r-l)/2-.5,(s-n)/2-.5,prev,p),first+' to '+last)
+     }
+     prev=p
+    }
+   }
+  }
+ }
+ for(const player of [[120,303],[30,304]]){
+  const gate=get('东南门');
+  for(const [a,b] of [[gate,player],[player,gate]]){
+   const path=walkTo(nav,live,a,b);
+   assert.deepEqual(path.at(-1),b);
+   let prev=a;
+   for(const p of path){assert(nav.clear(prev,p,.286));prev=p}
+  }
+ }
+},20000);
 
 test('The inventory covers the actual campus, its Chinese nicknames, pinyin and initials',()=>{
  assert.equal(validateCampus(campus,atlas).length,campus.entries.length);

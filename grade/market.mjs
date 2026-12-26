@@ -143,7 +143,7 @@ function furniture(s,api){
  hedge(s,api,178.48,341.692,8.336,.939,.396);
  hedge(s,api,171.27,379.683,1.12,4.334,.537);
  for(const [x,z] of [[179.268,349.034],[192.706,362.08],[209.76,345.07],[169.815,384.341],[176.192,386.68]])
-  lampPost(s,x,z,x<183?1.12:-.886,0,4.471);
+  lampPost(s,x,z,x<183?1.12:-.886,0,4.471,.875);
  // The wide crossings are lit from their edges. A softer second
  // footprint takes that light to the centre line and the low posts.
  for(const [x,z,w,d] of [

@@ -3,7 +3,7 @@ export const lookupIndirect=`
 uniform sampler2D uRadiance;
 vec4 diffuseLayer(vec2 q,float id){
  vec2 uv=clamp(q,.004,.996);
- vec4 sampleLight=textureLod(uRadiance,vec2(uv.x,(uv.y+id)/12.),0.);
+ vec4 sampleLight=textureLod(uRadiance,vec2(uv.x,(uv.y+id)*(152./2048.)),0.);
  return vec4(sampleLight.rgb*sampleLight.rgb*1.05725,sampleLight.a);
 }
 vec4 field(vec3 pos){

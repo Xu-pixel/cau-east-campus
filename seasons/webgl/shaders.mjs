@@ -1,4 +1,4 @@
-import {sunFilter,directAndBounce,hazeAndOutput,fieldPhotos,leafColour,fragmentOutputs} from './sharedLight.mjs';
+import {sunFilter,mainHallWash,directAndBounce,hazeAndOutput,fieldPhotos,leafColour,fragmentOutputs} from './sharedLight.mjs';
 import {winterPlantGLSL,winterPlantDepthGLSL} from '../../grade/winterBotany.mjs';
 import {decemberGLSL,winterSkyGLSL} from './winterLight.mjs';
 import {lampsGLSL} from './lamps.mjs';
@@ -1327,34 +1327,7 @@ ${directAndBounce}
     float verge=smoothstep(-67.,-62.,p.x)*(1.-smoothstep(-48.,-42.,p.x))*smoothstep(62.,76.,p.z)*(1.-smoothstep(101.,151.,p.z));
     c+=lin*vec3(.514,.476,.365)*(.35+.27*cos((p.z-81.7)*.312))*verge*(1.-smoothstep(2.,5.,p.y));
   }
-  // BLD-01. Local facade washers and pedestal spots west of the lamp atlas.
-  if(evening&&!clay&&p.x > -290. && p.x < -169. && p.z>364.7 && p.z<386.){
-   float dx=abs(p.x+223.31);
-   float y=p.y+.407;
-   if(dx<3.6&&abs(p.z-381.15)<2.8&&y>-.22){
-    float spread=abs(fract(dx/1.33+.5)-.5)*1.33;
-    float beams=exp(-spread*spread*5.5/(.19+y*.37));
-    float sculpt=.055+.633*max(0.,dot(n,normalize(vec3(1.03,.596,.69))));
-    c+=lin*vec3(1.,.94,.808)*(sculpt+beams*.34)*(.42+.49*smoothstep(.7,4.,y));
-   }
-   if(k==21&&p.z<370.58){emit*=vec3(.29,.74,1.45);}
-   if(p.z>374.&&p.z<381.&&p.x< -234. && p.x> -246.){
-    c+=lin*vec3(.083,.071,.061);
-   }
-   if(p.z<370.58&&!pane&&k!=7&&k!=16){
-    float tower=1.-smoothstep(8.34,8.92,dx);
-    float band=abs(y-mix(15.8,19.97,tower));
-    float ledge=exp(-band*1.97)+tower*exp(-abs(y-15.79)*2.49);
-    float spacing=mix(3.281,3.322,smoothstep(.1,2.,p.x+223.31));
-    float side=spacing*abs(fract((dx-8.25)/spacing+.5)-.5);
-    float pillar=3.06*abs(fract(dx/3.06)-.5);
-    float down=exp(-.59*abs(y-7.41)-pillar*pillar*2.62);
-    float up=exp(-.38*abs(y-.49)-side*side*1.83);
-    float faceLight=.021+ledge*.49+mix(.74*up,.079+down*.71,tower);
-    float canopy=tower*exp(-abs(y-8.13)*1.86);
-    c+=lin*vec3(1.,.795,.498)*(faceLight+canopy*.34)*(.45+.55*max(0.,n.z));
-   }
-  }
+  ${mainHallWash}
  ${westShade(false)}
  if(evening && abs(p.x)<3.3 && abs(p.z-346.71)<4. && p.y<1.6){
   if(k==22)emit=vec3(11.3,.087,.034);

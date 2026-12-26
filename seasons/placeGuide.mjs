@@ -64,14 +64,23 @@ export function createPlaceGuide({pins,forecourts,buildings,prepare,resume,locat
   }
   body.scrollTop=0
  }
+ // Opening on pointerup can retarget the browser's synthesized click to
+ // the newly opened sheet, even to a link or the dismissing backdrop.
+ // Require a new press there. Keyboard and assistive clicks have detail=0.
+ let facadePress=false;
+ panel.addEventListener('pointerdown',()=>{facadePress=false},true);
+ panel.addEventListener('click',e=>{
+  if(facadePress&&e.detail){e.stopImmediatePropagation();e.preventDefault()}
+ },true);
  function open(){
   if(prompt.hidden||panel.open||!local.length)return;
+  facadePress=false;
   prepare();show(local[0]);panel.showModal()
  }
  function close(){panel.close();resume()}
  function tapFacade(ray,altitude){
   if(prompt.hidden||panel.open||!facadeHit(local[0],ray,buildings,altitude))return false;
-  open();return true
+  open();facadePress=true;return true
  }
  prompt.onclick=open;
  el('.pg-close').onclick=el('.pg-resume').onclick=close;

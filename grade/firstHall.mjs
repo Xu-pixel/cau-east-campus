@@ -192,7 +192,8 @@ function portico(s){
    box(0xb79c6b,K.metal,x+.113*d,.884,rear+.383,.035,.631,.061)
   }
   box(0x323735,K.glass,x,2.65,rear+.294,1.61,.42,.07);
-  post(0xffebc4,K.light,x,3.555,F+2.579,.119,.05,10)
+  post(0xffebc4,K.light,x,3.555,F+2.579,.119,.05,10);
+  s.fixture(x,3.515,F+2.579,.595)
  }
  box(0x916137,K.frame,X,2.986,F+3.73,1.787,.537,.082);
  box(0xc68139,K.plain,X,3.038,F+3.777,1.687,.422,.024);

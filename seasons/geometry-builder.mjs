@@ -20,14 +20,13 @@ function patchGeometry(b){
  return {...b,normal:n,uv:coords}
 }
 
-// Planting removes old tufts by filtering indices. Partition first so the
-// original grid origin, cell bounds and every LOD range stay unchanged.
-// A vertex may belong to several cells. Keep their union in source order.
-function compactPlanting(mesh){
+// A vertex may belong to several cells. Keep their union in source order,
+// including all four corners of every live leaf card.
+function compactGeometry(mesh,cells=mesh.cells){
  const count=mesh.position.length/3,used=new Uint32Array(count);
- for(const {index} of mesh.cells)for(let i=0;i<index.length;i++){
+ for(const {index} of cells)for(let i=0;i<index.length;i++){
   const v=index[i];
-  if(v>=count)throw RangeError('地被顶点索引越界');
+  if(v>=count)throw RangeError('植被顶点索引越界');
   used[v]=1
  }
  let size=0;
@@ -42,7 +41,7 @@ function compactPlanting(mesh){
    mesh[name]=dst
   }
  }
- for(const cell of mesh.cells){
+ for(const cell of cells){
   const src=cell.index;
   // A filtered single-cell mesh may still point into a full-size buffer.
   // Transfer just the live indices, preserving Uint16/Uint32 and draw order.
@@ -53,19 +52,34 @@ function compactPlanting(mesh){
  }
 }
 
+// Reuse the authored medium crown in the mobile budget. Thin only the
+// near-only tier. The connected trunk and the distant prefix survive, as do
+// every tree position, seasonal group and collider. Trim before shootIndex
+// so removed quads never sprout floating 3D leaves in close-up.
+export function mobileGrove(b){
+ if(!(b.name.startsWith('14 树木/')||b.name.startsWith('23 冬季/乔木 '))||
+    !b.lodCount||b.lodCount>=b.index.length)return;
+ b.index=b.index.subarray(0,b.lodCount);
+ compactGeometry(b,[b]);
+ if(b.index.BYTES_PER_ELEMENT===4&&b.position.length/3<65535)b.index=new Uint16Array(b.index)
+}
+
 export function prepareMesh(b,gpu){
  const mesh=partitionMesh(b);
  if(!gpu)return mesh;
- if(b.name.startsWith('08 景观/地被细节')||b.name.startsWith('23 冬季/地被细节'))compactPlanting(mesh);
+ // Partition ground cover before removing unused vertices to keep the
+ // original grid origin, cell bounds and every LOD range unchanged.
+ if(b.name.startsWith('08 景观/地被细节')||b.name.startsWith('23 冬季/地被细节'))compactGeometry(mesh);
  return patchGeometry(mesh)
 }
 
 // Shared by the module worker and the cooperative fallback. Mesh order,
 // survey coordinates and LOD ranges must match the offline scene.
-export async function generateCampus({gpu,wood},emit,advance,pause){
+export async function generateCampus({gpu,wood,mobile=false},emit,advance,pause){
  const use=useFields(),crowns=shootIndex(),planting=plantingIndex(),plazaBands=[];
  const send=b=>emit(prepareMesh(b,gpu));
  const options={filteredJoints:gpu,plazaBands:gpu?plazaBands:null,emit(b){
+  if(mobile)mobileGrove(b);
   if(gpu){
    displaceBark(b,K,wood);
    closePavingGaps(b,plazaBands)

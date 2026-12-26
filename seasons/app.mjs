@@ -5,11 +5,14 @@ import {createGroundCover} from './groundCover.mjs';
 import {retireGeometry} from './retireGeometry.mjs';
 import {qualityPlan,loadGraphics,saveGraphics} from './qualityPlan.mjs';
 import {bindQualityShortcut} from './qualityShortcut.mjs';
+import {storageControls} from './sceneStorage.mjs';
 import {pinchButtons} from './pinchButtons.mjs';
 import {watchGraphics} from './recovery.mjs';
 import {arrangeMap,scaleDistance} from './mapLabels.mjs';
 import {campusHUD} from './campusHUD.mjs';
 import {createPlaceGuide} from './placeGuide.mjs';
+import {viewURL,readView} from './viewLink.mjs';
+import {nightAlbum} from './nightAlbum.mjs';
 import {withRideParking} from './rideCourse.mjs';
 import {loadPaths,walkTo} from './paths.mjs';
 import {advance,hideLoader,fail} from './loader.mjs';
@@ -23,6 +26,7 @@ import {handheld,sensor,traverse,trailView} from '../grade/motion.mjs';
 import {navigation} from '../grade/nav.mjs';
 import {neWalls,neGates} from '../grade/neBoundary.mjs';
 import {drawBoundary} from './mapBoundary.mjs';
+import {drawSports} from './mapAthletics.mjs';
 import {westViews,westTrail,westCourse} from '../grade/westRoute.mjs';
 import {eastViews,eastTargets,eastCourse,eastGaze} from '../grade/eastRoute.mjs';
 import {flightController,flightLimit} from '../grade/flight.mjs';
@@ -73,6 +77,9 @@ const stations=[
  ['公三门前路',null,[61.88,1.67,29.24,67.21,3.44,-8.1,66]]
 ];
 for(const view of stations){view[1]=toSiteCamera(view[1]);view[2]=toSiteCamera(view[2])}
+// The old #38 looked north into the library's blank side wall. Stand on
+// the apron and face the actual east entrance, in final survey metres.
+stations[37][2]=[-232.7,1.67,188.29,-257.42,7.6,192.6,59];
 // These cameras use the same metre coordinates as the film and building study.
 // Keep the familiar #2 and #8 hotkeys. The on-foot partners start on the paving.
 stations[1]=['中轴西望',[91.44,24.29,-4.8,-72,22.14,6.008,43.82],[-31.43,1.67,2.53,-79.35,9.53,4.24,57]];
@@ -276,7 +283,8 @@ async function start(webgl,starter,profile,guard){
   if(state==='ready'){changed=true;engine.discontinuity()}
  }
  const hasStarter=!!starter;
- const engine=await renderer.init(view,graphics.level.preset,starter,lightChange,advance,{device,constrained});
+ const store=storageControls({device,constrained,touch,recovery,webgl});
+ const engine=await renderer.init(view,graphics.level.preset,starter,lightChange,advance,{device,constrained,store});
  starter=null;
  if(guard.lost)return;
  const {cam,data,T}=engine,nav=navigation(withRideParking(data));
@@ -303,7 +311,7 @@ async function start(webgl,starter,profile,guard){
   engine.render(dt,onFoot,moving,save,elapsed);
   geometry.sweep()
  }
- let journey=null,guide=null,originPlan=null,brakeFor=0;
+ let journey=null,guide=null,originPlan=null,brakeFor=0,album=null;
  const startLight=Number(search.get('light')??([48,49].includes(+location.hash.slice(1))?'1':[11,51].includes(+location.hash.slice(1))?'0':'4'));
  let calendar=[1,813,0],keeping=false,busy=false;
  const evening=m=>m<0?skyRig(...calendar).lamp>.42:m===1||m>=5;
@@ -381,15 +389,46 @@ async function start(webgl,starter,profile,guard){
   closePanels();focusView();
   const btn=$('audio');btn.disabled=true;
   try{
-   const on=await sound.toggle(evening(mode));
+   const on=await sound.toggle(area);
    btn.setAttribute('aria-pressed',String(on));btn.title=on?'关闭环境声':'开启环境声'
   }catch{hint('浏览器未能开启声音')}
   finally{btn.disabled=false}
  };
+ function bikeBell(){
+  if(ride.kind!=='bike')return;
+  if(!sound.ring())hint('点下方扬声器开启环境声，就能按铃了')
+ }
  $('save').onclick=()=>{cameraMenu(false);capture=true};
+ let printing=false;
+ function makeCard(){
+  if(capture||printing)return;
+  releaseForPanel();closePanels();resetKeys();
+  printing=true;capture=true
+ }
+ $('postcard').onclick=makeCard;
+ async function printFrame(blob,frame){
+  try{
+   if(!blob)throw Error('没有读取到画面');
+   const {openCard}=await import('./postcard.mjs');
+   const dialog=openCard(blob,frame);
+   await new Promise(done=>dialog.addEventListener('close',done,{once:true}))
+  }catch(error){console.warn('明信片未生成',error);hint('未能生成明信片，请稍后重试')}
+  finally{printing=false;focusView();changed=true}
+ }
  function saveFrame(){
   // Read the freshly composited frame before the composited WebGPU canvas is cleared.
   capture=false;
+  if(printing){
+   const shot={p,place,deck:p.deck,height:flight.height,walk,yaw,pitch,orbit:[distance,FOV,target.y],
+    mode,calendar,fov:optics.fov,eye:optics.height,ev:optics.ev};
+   // The photo keeps the bike. The link returns to a stationary, safe view.
+   if(ride.active)Object.assign(shot,{walk:true,place:-1,p:[cam.position.x,cam.position.z],yaw:-cam.rotation.y,pitch:cam.rotation.x,fov:62});
+   const frame={name:filename('-明信片'),label:document.title.replace(/^中国农业大学 \| /,''),
+    mode,calendar:calendar.slice(),url:viewURL(location.origin,stations,shot)};
+   try{view.toBlob(blob=>printFrame(blob,frame),'image/png')}
+   catch{printing=false;hint('浏览器未能读取画面')}
+   return
+  }
   const name=filename('');
   view.toBlob(blob=>{
    if(!blob){hint('未能保存画面');return}
@@ -538,6 +577,7 @@ async function start(webgl,starter,profile,guard){
   [yaw,pitch]=trailView(0);rig.snap(yaw,pitch);updateButton();changed=true
  }
  function tour(){
+  album?.close();
   if(!path.length&&journey?.active()){journey.lead();return}
   if(ride.active){hint('请先下车，再开始漫步');return}
   if(flight.height){hint('点击「降落」或双击空格返回步行');return}
@@ -580,6 +620,7 @@ async function start(webgl,starter,profile,guard){
  }
  $('walk').onclick=tour;
  function home(){
+  album?.close();
   if(location.hash)history.replaceState(history.state,'',location.pathname+location.search);
   if(originPlan){handleEntry({...originPlan});return}
   jump(homeStation,true)
@@ -665,12 +706,13 @@ async function start(webgl,starter,profile,guard){
   syncButtons(switchTime,index,commonTimes.indexOf(closest))
  }
  function lighting(m,custom){
+  album?.close();
   calendar=[...(custom||presets[m])];
   area.mode=m;[area.season,area.minutes,area.weather]=calendar;
   area.lamp=skyRig(...calendar).lamp;
   mode=m;ride.light(evening(m));document.body.classList.toggle('dusk',evening(m));
   modes.forEach((b,i)=>b.setAttribute('aria-pressed',String(m===i)));
-  clearRate();engine.setMode(m,custom);sound.ambience(evening(m));changed=true;updateCalendar()
+  clearRate();engine.setMode(m,custom);sound.ambience(area,true);changed=true;updateCalendar()
  }
  function changePart(i,value){
   // Only a manual sky change leaves the dated photo / director lighting.
@@ -882,6 +924,7 @@ async function start(webgl,starter,profile,guard){
   if(document.title!==title)document.title=title
  }
  function jump(i,onFoot=false){
+  album?.close();
   if(ride.active){ride.stop();journey.refreshRide()}
   if(!isPhoto(i)&&(location.hash.startsWith('#photo-')||location.hash==='#pavers'||location.hash==='#lamps'||location.hash==='#bridge'))history.replaceState(null,'',location.pathname+location.search);
   flight.stop();eyeShift=0;
@@ -910,6 +953,7 @@ async function start(webgl,starter,profile,guard){
   path=[];guided=paused=false;cruise=0;updateButton();changed=true
  }
  function autoWalk(x,z,deck=false){
+  album?.close();
   if(ride.active)goFoot();
   focusCourt=false;
   enterOnFoot();
@@ -937,6 +981,11 @@ async function start(webgl,starter,profile,guard){
   path=result;rotated=guided=paused=false;cruise=0;updateButton();changed=true
  }
  function viewRay(clientX,clientY){
+  // A map jump updates the place prompt even if the GPU is still draining
+  // the previous view. Raycast from the new pose without queuing a frame.
+  if(changed&&walk&&!flight.height&&!ride.active){
+   position();cam.updateProjectionMatrix();cam.updateMatrixWorld(true)
+  }
   const ray=new T.Raycaster();
   ray.setFromCamera(new T.Vector2(...sensor(clientX*2/innerWidth-1,1-clientY*2/innerHeight,cam.aspect,walk)),cam);
   return ray.ray
@@ -1029,7 +1078,7 @@ async function start(webgl,starter,profile,guard){
   closePanels();focusView();view.setPointerCapture(e.pointerId);
   const x=e.clientX,y=e.clientY;
   const thumb=e.pointerType==='touch'&&x<innerWidth*.4&&y>innerHeight*.52&&stickId<0&&!touches.size;
-  touches.set(e.pointerId,{x,y,x0:x,y0:y,thumb,dismiss,t:performance.now(),len:0});
+  touches.set(e.pointerId,{x,y,x0:x,y0:y,thumb,dismiss,t:performance.now(),start:e.timeStamp,len:0});
   if(touches.size>1)for(const pt of touches.values()){pt.thumb=false;pt.len=10}
   lastPinch=0
  });
@@ -1063,7 +1112,7 @@ async function start(webgl,starter,profile,guard){
  view.addEventListener('pointerup',e=>{
   if(e.pointerId===stickId){releaseStick();return}
   let a=touches.get(e.pointerId);touches.delete(e.pointerId);
-  if(!a||a.dismiss||a.len>6||performance.now()-a.t>400)return;
+  if(!a||a.dismiss||a.len>6||e.timeStamp-a.start>400)return;
   if(tap&&a.t-tap.t<370&&hypot(a.x-tap.x,a.y-tap.y)<23){tap=null;mouseTap=null;pick(a.x,a.y);return}
   // A tap on the highlighted facade can open its card. Do not take over a
   // stick gesture, mouse lock, a drag or the first tap on the ground.
@@ -1089,7 +1138,7 @@ async function start(webgl,starter,profile,guard){
  }
  const movingKeys=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
  addEventListener('keydown',e=>{
-  if(guard.lost||inWelcome()||guide?.active||journey?.menu||busy||$('help').open||e.ctrlKey||e.altKey||e.metaKey)return;
+  if(guard.lost||printing||inWelcome()||guide?.active||journey?.menu||busy||$('help').open||e.ctrlKey||e.altKey||e.metaKey)return;
   const target=e.target instanceof Element?e.target:null;
   let k=e.code;
   if(film){
@@ -1106,6 +1155,8 @@ async function start(webgl,starter,profile,guard){
   if(k==='KeyK'){e.preventDefault();if(!e.repeat){if(lockMouse())document.exitPointerLock();document.body.classList.remove('hide');jump(60)}return}
   if(k==='KeyB'){e.preventDefault();if(!e.repeat){if(lockMouse())document.exitPointerLock();document.body.classList.remove('hide');jump(57)}return}
   if(k==='KeyT'){e.preventDefault();if(!e.repeat)startStory();return}
+  if(k==='KeyO'){e.preventDefault();if(!e.repeat)makeCard();return}
+  if(k==='KeyN'&&ride.kind==='bike'){e.preventDefault();if(!e.repeat)bikeBell();return}
   if(target?.tagName==='SELECT'&&k!=='Escape'&&k!=='KeyC')return;
   if(k==='KeyI'||k==='KeyJ'||k==='KeyX'&&ride.active||k==='KeyV'){
    e.preventDefault();if(e.repeat)return;
@@ -1164,6 +1215,7 @@ async function start(webgl,starter,profile,guard){
   if(k==='Escape'){
    if(lockMouse()){document.exitPointerLock();return}
    if(!$('cameraBox').hidden){cameraMenu(false);return}
+   if(album?.active){album.close();focusView();return}
    if(document.body.classList.contains('hide'))document.body.classList.remove('hide');
    else if(ride.active)goFoot();else if(flight.height)toggleFlight();else if(path.length)cancelPath();
    else if(journey?.journal)$('journeyHead').click();else home()
@@ -1290,7 +1342,7 @@ async function start(webgl,starter,profile,guard){
   const ground=nav.footHeight(p),dy=ground-groundY;
   groundY+=dy*(1-Math.exp(-dt*10.4));
   const step=rig.footfall,unsettled=rig.tick(dt,p[0]-x,p[1]-z,yaw,pitch);
-  if(rig.footfall!==step)sound.step(rig.footfall,l/dt,evening(mode));
+  if(rig.footfall!==step)sound.step(rig.footfall,l/dt,area.weather);
   if(l>0||unsettled||abs(dy)>.00035||automatic)changed=true
  }
  function position(){
@@ -1539,12 +1591,7 @@ async function start(webgl,starter,profile,guard){
   rect(west,z-depth/2,east,z+depth/2,'#c3a994');
   for(const side of [-1,1])line([[west,z+side*depth/2],[east,z+side*depth/2]],'#785c49',.42);
   for(const [X,Z,w,d,k] of data.map)if(k!==4)rect(X-w/2,Z-d/2,X+w/2,Z+d/2,['#709167','#9cb589','#86bac9','#ae826b'][k]);
-  for(const [x,z,w,h,r,c] of [[105.24,50.54,92.52,176.92,46.26,'#bf7765'],[115,60.3,73,157.4,36.5,'#80ab84']]){
-   g.beginPath();g.roundRect(SX(x),SZ(z),SX(x+w)-SX(x),SZ(z+h)-SZ(z),[new DOMPoint((SX(x+w)-SX(x))/2,SZ(z+r)-SZ(z))]);g.fillStyle=c;g.fill()
-  }
-  g.lineWidth=.92;g.strokeStyle='#fafffda6';g.strokeRect(SX(117.5),SZ(86.5),SX(185.5)-SX(117.5),SZ(191.5)-SZ(86.5));
-  g.beginPath();g.arc(SX(151.5),SZ(139),9.15,0,Math.PI*2);g.stroke();
-  for(let [l,n,r,b] of courts)for(let j=0;j<3;j++)for(let k=0;k<2;k++)g.strokeRect(l+(r-l)*j/3+2,n+36*k+4,(r-l)/3-4,28);
+  drawSports(g,courts,s);
   drawGarden(g);field.draw(g);
   // The backing canvas is larger than its displayed CSS rectangle.
   drawBoundary(g,fenceMap,s*(map.clientWidth||W)/W);
@@ -1675,6 +1722,7 @@ async function start(webgl,starter,profile,guard){
  }
  function mount(kind,id){
   if(!ride.mount(kind,p,yaw,id))return false;
+  album?.close();
   flight.stop();walk=true;cancelPath();resetKeys();place=-1;
   yaw=ride.yaw;pitch=eyeShift=0;focusCourt=false;groundY=nav.footHeight(p);
   locationTitle(...p);focusView();clearRate();engine.discontinuity();updateButton();changed=true;
@@ -1705,7 +1753,7 @@ async function start(webgl,starter,profile,guard){
   locate:([name,x,z])=>{mapToggle(true);placeMap(x,z,220);$('mapTip').textContent='地图中心 · '+localName(name)}
  });
  journey=campusHUD({pins,ride,state:()=>({p,yaw,walk,air:flight.height,path,paused}),actions:{
-  hint,prepare:prepareChoice,focus:focusView,identity:selectIdentity,mount,exit:goFoot,map:showRoute,
+  hint,prepare:prepareChoice,focus:focusView,identity:selectIdentity,mount,exit:goFoot,map:showRoute,bell:bikeBell,
   handbrake:()=>{brakeFor=1.4},
   invalidate:()=>{focusView();engine.discontinuity();changed=true},
   mapDirty:()=>{mapReady=false;changed=true},
@@ -1716,11 +1764,16 @@ async function start(webgl,starter,profile,guard){
  function handleEntry(plan){
   focusView();
   if(plan.resume){changed=true;return}
+  album?.close();
   ride.setGender(plan.gender);
   const name=plan.spawn||plan.from;
   const pin=pins.find(a=>a[0]===name);
   originPlan=pin?{...plan}:null;resetTitle();
-  if(!pin){journey.start(null);jump(homeStation,true);return}
+  if(!pin){
+   journey.start(null);
+   if(plan.night)album.open();else jump(homeStation,true);
+   return
+  }
   prepareChoice();focusView();ride.stop();flight.stop();cancelPath();
   walk=true;place=-1;eyeShift=0;focusCourt=false;progress=cruise=0;
   rotated=guided=paused=false;
@@ -1777,12 +1830,15 @@ async function start(webgl,starter,profile,guard){
   if(!fromAlbum())jump(homeStation,true);
   else if(dismissWelcome())focusView()
  }
+ const sharedView=readView(new URL(location.href),stations,data.bounds,flightLimit);
  readCameraLink();
  lookHint();
  if(search.has('light'))lighting(Number.isInteger(startLight)&&startLight>=0&&startLight<modes.length?startLight:0);
  else if(!isPhoto(place)&&location.hash!=='#bridge'&&location.hash!=='#lamps'&&location.hash!=='#pavers'){
   if(webgl)lighting(glPreset);else lighting(-1,homeSky)
  }
+ album=nightAlbum({stations,jump,lighting,makeCard,release:releaseForPanel,focus:focusView});
+ if(search.get('night')==='1'&&!recovery&&!sharedView)album.open(Number(location.hash.slice(1)));
  addEventListener('hashchange',readCameraLink);
  let lastAir=0,adaptUntil=0,film=null,shot=-1,warmTurns=null,revealing=true;
  function drawStory(seconds,dt,still=0){
@@ -1822,6 +1878,7 @@ async function start(webgl,starter,profile,guard){
  function loop(now){
   if(guard.lost)return;
   if(busy||document.hidden){lastAir=0;requestAnimationFrame(loop);return}
+  if(sound.enabled)sound.ambience(area);
   const dt=clamp((now-prev)*.001,.001,.14);prev=now;
   if(film){
    film.origin??=now;
@@ -1832,11 +1889,12 @@ async function start(webgl,starter,profile,guard){
    }
    endStory()
   }
-  const covered=inWelcome()||guide.active;
+  const covered=printing||inWelcome()||guide.active;
   if(!covered&&!journey.menu&&!$('help').open){
    const count=Math.ceil(dt*90);
    for(let i=0;i<count;i++)update(dt/count);
-   journey.update(now)
+   if(album.active&&(flight.height||path.length||movingKeys.some(k=>keys.has(k))||stick[0]||stick[1]))album.close();
+   if(!album.active)journey.update(now)
   }
   guide.update(now,p,yaw,walk&&!covered&&!revealing&&!flight.height&&!ride.active&&!isPhoto(place)&&
    !journey.menu&&!$('help').open&&$('mapBox').hidden&&$('cameraBox').hidden&&$('calendar').hidden&&!document.body.classList.contains('hide'));
@@ -1870,17 +1928,18 @@ async function start(webgl,starter,profile,guard){
    orbit:walk?undefined:[distance,FOV,target.y],
    plan:journey.plan,completed:journey.journal?.done,origin:originPlan,gender:ride.gender,graphics:preferred}
  };
- function resumeBookmark(mark){
+ function resumeBookmark(mark,shared=false){
   if(!mark||!Array.isArray(mark.p)||mark.p.length!==2||!mark.p.every(Number.isFinite)||
      ![mark.yaw,mark.pitch,mark.fov].every(Number.isFinite))return;
   if(mark.walk){
    const upper=mark.deck&&Object.assign([...mark.p],{deck:true});
-   const q=mark.height>0?safeLanding(mark.p,mark.height):
+   const q=mark.height>0?(shared?mark.p.slice():safeLanding(mark.p,mark.height)):
     upper&&Number.isFinite(nav.footHeight(upper))?upper:nav.landing(...mark.p)||safeLanding(mark.p,0);
    // Even if no safe point can be found, keep the starting camera and
    // restore the task journal and light independently.
    if(q){
     p=q;groundY=nav.footHeight(p);walk=true;eyeShift=0;flight.stop();
+    if(shared&&mark.height>0)flight.start(p,mark.height);
     // Keep the station's two-way walk and photo controls if still on foot.
     place=!mark.height&&Number.isInteger(mark.place)&&stations[mark.place]?mark.place:-1;
     yaw=mark.yaw;pitch=mark.pitch;rig.snap(yaw,pitch);
@@ -1888,6 +1947,9 @@ async function start(webgl,starter,profile,guard){
     const sameArea=Number.isFinite(mark.titleX)&&Number.isFinite(mark.titleZ)&&
      hypot(mark.titleX-p[0],mark.titleZ-p[1])<6&&typeof mark.label==='string'&&mark.label.length<120;
     if(sameArea)locationTitle(mark.titleX,mark.titleZ,mark.label);
+    else if(shared&&place>=0&&hypot(stations[place][2][0]-p[0],stations[place][2][2]-p[1])<6){
+     locationTitle(...p,photoViews[place-photoStart]?.label||stations[place][0])
+    }
     else locationTitle(...p)
    }
   }else if(Number.isInteger(mark.place)&&stations[mark.place]){
@@ -1896,6 +1958,9 @@ async function start(webgl,starter,profile,guard){
     [distance,FOV,target.y]=mark.orbit;
     yaw=mark.yaw;pitch=mark.pitch;rig.snap(yaw,pitch)
    }
+  }
+  if(shared){
+   optics.height=mark.eye;optics.ev=mark.ev;controls.forEach(sync=>sync())
   }
   if(mark.origin&&pins.some(pin=>pin[0]===mark.origin.spawn||pin[0]===mark.origin.from)){
    originPlan=mark.origin;resetTitle()
@@ -1909,7 +1974,8 @@ async function start(webgl,starter,profile,guard){
   else if(!webgl&&mark.mode===-1&&Array.isArray(mark.calendar)&&[3,4].includes(mark.calendar.length)&&mark.calendar.every(Number.isFinite))lighting(-1,mark.calendar);
   updateButton();changed=true;engine.discontinuity()
  }
- if(!recovery?.snapshot?.entrance)resumeBookmark(recovery?.snapshot);
+ if(!recovery&&sharedView)resumeBookmark(sharedView,true);
+ else if(!recovery?.snapshot?.entrance)resumeBookmark(recovery?.snapshot);
  advance(89);
  $('status').textContent=webgl?'正在绘制校园场景':'正在准备校园材质';
  await next();await next();

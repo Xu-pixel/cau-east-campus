@@ -233,6 +233,22 @@ function libraryDoor(s){
  f.slab(0x938576,K.metal,c,6.464,1.487,12.438,.072,3.071);
  f.pane(0xb49882,K.stone,c,5.287,3.012,12.31,.023);
  for(let i=-8;i<=8;i++)f.pane(0xb89f8c,K.stone,c+.683*i,4.46,3.024,.019,1.99);
+ // The projecting stone lip has a recessed soffit. Keep the original wall,
+ // guardians and door locations, with subtle pools under the canopy.
+ f.slab(0x716253,K.metal,c,4.364,2.807,12.051,.093,.242);
+ for(let i=-1;i<=1;i++){
+  const u=c+i*3.313;
+  f.slab(0x514c44,K.frame,u,4.39,1.847,1.617,.074,.226);
+  f.slab(0xffe3bb,K.light,u,4.346,1.847,1.49,.055,.158);
+  s.fixture(x+1.847,4.287,u,.575)
+ }
+ for(const a of [-1,1]){
+  const u=c+a*5.113;
+  f.slab(0x645747,K.metal,u,2.122,2.08,.247,.952,.161);
+  f.slab(0xffdeaa,K.light,u,2.217,2.179,.116,.754,.063);
+  // A wall sconce throws a narrower pool than the freestanding plaza posts.
+  s.glow(x+2.541,u,2.924,1.872,.56)
+ }
  s.glow(x+1.843,c,3.321,8.427,.55)
 }
 

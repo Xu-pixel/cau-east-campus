@@ -62,7 +62,7 @@ vec3 skyIrr(vec3 n){
 }
 `;
 export const directAndBounce=`
- vec2 uvG=(p.xz+vec2(576.,344.))/vec2(960.,800.);
+ vec2 uvG=(p.xz+vec2(576.,784.))/vec2(960.,1280.);
  vec3 bMap=texture(uGround,uvG).rgb;
  if(any(greaterThan(abs(uvG-.5),vec2(.499))))bMap=vec3(1.,0.,0.);
  ao*=mix(1.,bMap.r,(1.-smoothstep(.13,1.65,p.y))*(ng.y>.5?.92:.6));
@@ -98,7 +98,14 @@ export const directAndBounce=`
  if(!clay)ambient*=.31+.69*transfer.a;
  vec3 indirect=ambient*clamp(.66+.44*n.y,.16,1.)+groundBounce*.54+incoming*(evening?.89:1.06);
  if(evening){
-   float glow=bMap.g*exp(-max(0.,p.y-.04)*.58);
+   float gradeRise=3.42*smoothstep(110.,651.,-p.z);
+   float glow=bMap.g*exp(-max(0.,p.y-gradeRise-.04)*.58);
+   vec4 pool=textureLod(uRadiance,vec2(uvG.x,(1824.+clamp(uvG.y,.003,.997)*224.)/2048.),0.);
+   float radiance=mix(mix(pool.r,pool.g,smoothstep(0.,4.,p.y)),mix(pool.b,pool.a,smoothstep(10.,20.,p.y)),smoothstep(4.,10.,p.y));
+   vec2 core=(p.xz+vec2(204.,176.))/vec2(432.,456.);
+   vec2 margin=min(core,1.-core);
+   float fade=smoothstep(.003,.022,min(margin.x,margin.y));
+   indirect+=vec3(1.,.714,.456)*radiance*.249*(1.-.55*fade)*(1.-smoothstep(20.,32.,p.y))*(uSeason==5.?.04:1.);
    float poolMask=(1.-smoothstep(10.,17.,abs(p.x+161.)))*smoothstep(-168.,-156.,p.z)*(1.-smoothstep(-110.,-107.,p.z));
    indirect+=mix(vec3(1.27,.67,.213),vec3(.476,.608,.702),poolMask)*glow*(uSeason==5.?.045:uSeason==6.?2.392:1.831);
    indirect+=vec3(.257,.267,.245)*exp(-abs(p.z+45.12)*.63-max(0.,abs(p.x-1.22)-3.58)*.96-max(0.,p.y-1.59)*.91);
@@ -117,6 +124,39 @@ export const directAndBounce=`
  indirect*=materialAO;
  vec3 c=lin*(indirect*ao+key*nl*vis*sqrt(ao));
 `;
+// The compact shader and the full material shader use the same architectural
+// lighting. It must survive choosing the lower memory profile on phones.
+export const mainHallWash=`
+  // BLD-01. Local facade washers and pedestal spots west of the lamp atlas.
+  if(evening&&!clay&&p.x > -290. && p.x < -169. && p.z>364.7 && p.z<386.){
+   float dx=abs(p.x+223.31);
+   float y=p.y+.407;
+   if(dx<3.6&&abs(p.z-381.15)<2.8&&y>-.22){
+    float spread=abs(fract(dx/1.33+.5)-.5)*1.33;
+    float beams=exp(-spread*spread*5.5/(.19+y*.37));
+    float sculpt=.055+.633*max(0.,dot(n,normalize(vec3(1.03,.596,.69))));
+    c+=lin*vec3(1.,.94,.808)*(sculpt+beams*.34)*(.42+.49*smoothstep(.7,4.,y));
+   }
+   if(k==21&&p.z<370.58){emit*=vec3(.29,.74,1.45);}
+   if(p.z>374.&&p.z<381.&&p.x< -234. && p.x> -246.){
+    c+=lin*vec3(.083,.071,.061);
+   }
+   if(p.z<370.58&&!pane&&k!=7&&k!=16){
+    float tower=1.-smoothstep(8.34,8.92,dx);
+    float band=abs(y-mix(15.8,19.97,tower));
+    float ledge=exp(-band*1.97)+tower*exp(-abs(y-15.79)*2.49);
+    float spacing=mix(3.281,3.322,smoothstep(.1,2.,p.x+223.31));
+    float side=spacing*abs(fract((dx-8.25)/spacing+.5)-.5);
+    float pillar=3.06*abs(fract(dx/3.06)-.5);
+    float down=exp(-.59*abs(y-7.41)-pillar*pillar*2.62);
+    float up=exp(-.38*abs(y-.49)-side*side*1.83);
+    float faceLight=.021+ledge*.49+mix(.74*up,.079+down*.71,tower);
+    float canopy=tower*exp(-abs(y-8.13)*1.86);
+    c+=lin*vec3(1.,.795,.498)*(faceLight+canopy*.34)*(.45+.55*max(0.,n.z));
+   }
+  }
+`;
+
 export const hazeAndOutput=`
  float fog=1.-exp(-pow(dist*(evening?.00172:clay?.0023:uWinter?.00113:.00148),1.45));
  vec3 haze=textureLod(uSky,normalize(vec3(-V.x,.048,-V.z)),5.).rgb;

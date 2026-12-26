@@ -256,7 +256,8 @@ function portico(s){
   // glass, the gaps in the relief would sparkle from the opposite pavement.
   box(0xb1a78e,K.plaster,x,3.121,line-.113,2.013,.537,.432);
   lattice(s,x,3.147,line+.128,1.956,.394,4);
-  post(0xffebc4,K.light,x,3.555,F+2.12,.144,.081,10)
+  post(0xffebc4,K.light,x,3.555,F+2.12,.144,.081,10);
+  s.fixture(x,3.487,F+2.12,.584)
  }
  // Keep the timber plaque at eye level from the junction. The lettering
  // sits on the plaque rather than on the high parapet of the east building.

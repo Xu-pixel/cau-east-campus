@@ -1,19 +1,22 @@
 import {applyWear} from './geometry.mjs';
+import {nightGrid} from './nightField.mjs';
 
 function canvas(w,h){let c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d',{willReadFrequently:true})}
 export function occlusionMap(T,data,wear){
- const w=1792,h=2048,g=canvas(w,h),fx=w/960,fy=h/800;
+ const {x:left,z:north,spanX,spanZ}=nightGrid;
+ const right=left+spanX,south=north+spanZ;
+ const w=1792,h=2048,g=canvas(w,h),fx=w/spanX,fy=h/spanZ;
  // Project a family of nested penumbrae to a ground-space atlas, then add the luminaires.
  g.fillStyle='red';g.fillRect(0,0,w,h);
  // The light and contact-shadow channels must also cover the west
  // frontage and north gate. B/A use the original independent wear grid.
- g.save();g.scale(fx,fy);g.translate(576,344);
+ g.save();g.scale(fx,fy);g.translate(-left,-north);
  for(let [x,z,a,b,d,s] of data.ao){
   g.fillStyle='rgba(0,0,0,'+(1-Math.pow(1-s,.125))+')';
   for(let i=1;i<=8;i++){let pad=(i/8)**1.85*d;g.fillRect(x-(a*.5+pad),z-(b*.5+pad),a+2*pad,b+2*pad)}
  }
  for(let [x,z,h,r] of data.plants){
-  if(x< -576||x>384||z>456||z< -344)continue;
+  if(x<left||x>right||z>south||z<north)continue;
   let gg=g.createRadialGradient(x,z,0,x,z,r*1.42);gg.addColorStop(0,'rgba(0,0,0,.39)');gg.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gg;
   g.fillRect(x-r*1.45,z-r*1.45,2.9*r,2.9*r)
  }
@@ -26,7 +29,7 @@ export function occlusionMap(T,data,wear){
   const scale=elevated?9.35:3.3;
   const intensity=(elevated?.019:.073)*Math.min(1.2,power);
   const r=scale;
-  if(x< -576-r||z< -344-r||x>384+r||z>456+r)continue;
+  if(x<left-r||z<north-r||x>right+r||z>south+r)continue;
   const halo=g.createRadialGradient(x,z,0,x,z,r);
   halo.addColorStop(0,'rgba(0,255,0,'+intensity+')');
   halo.addColorStop(.46,'rgba(0,255,0,'+intensity*.48+')');

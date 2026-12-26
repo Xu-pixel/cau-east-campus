@@ -53,11 +53,16 @@
     "preview": "bun run --bun vite preview",
     "test:blob": "bun scripts/test-public.mjs",
     "test:web": "bun scripts/check-site.mjs",
+    "test:postcard": "bun scripts/test-postcard.mjs",
+    "test:archive": "bun scripts/test-archive.mjs",
+    "test:night": "bun scripts/test-night.mjs",
+    "test:soundscape": "bun scripts/test-soundscape.mjs && bun scripts/test-soundscape.mjs --touch",
     "test:unit": "bun test scripts/*.test.mjs"
   },
   "dependencies": {
     "@vercel/analytics": "2.0.1",
-    "three": "0.180.0"
+    "three": "0.180.0",
+    "uqr": "0.1.3"
   },
   "devDependencies": {
     "@types/bun": "1.5.0",

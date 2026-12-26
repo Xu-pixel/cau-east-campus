@@ -21,7 +21,7 @@ export function readWalk(buffer){
  return {version:1,width:v.getUint16(6,true),height:v.getUint16(8,true),step:v.getUint16(10,true)/1000,
   origin:[v.getFloat64(12,true),v.getFloat64(20,true)],quads}
 }
-export function makeWalkMesh({version,step,origin:[X,Z],quads:q,width:W,height:H}){
+export function makeWalkMesh({version,step,origin:[X,Z],quads:q,width:W,height:H},courts=[]){
  if(version!==1||!(step>0)||!(W>0&&H>0)||q.length%4)throw Error('Invalid navigation data');
  // Split long avenues at common lattice boundaries. Charging an entire
  // 300 m avenue for a two-metre turn would make the graph prefer detours.
@@ -35,9 +35,17 @@ export function makeWalkMesh({version,step,origin:[X,Z],quads:q,width:W,height:H
  const rows=Array.from({length:H},()=>[]),count=q.length/4;
  const edges=Array.from({length:count},()=>[]);
  const x=i=>(q[i*4]+q[i*4+2]-1)/2,z=i=>(q[i*4+1]+q[i*4+3]-1)/2;
+ // The volleyball and basketball enclosures have open gates. A walk to
+ // the court can use its gates, a trip elsewhere should use the pavement.
+ // Apply the same policy to the search and to subsequent line smoothing.
+ const court=new Uint8Array(count);
  for(let i=0;i<count;i++){
   const k=i*4;
   if(q[k]>=q[k+2]||q[k+1]>=q[k+3]||q[k+2]>W||q[k+3]>H)throw Error('Invalid portal');
+  for(let j=0;j<courts.length;j++){
+   const [l,n,r,b]=courts[j],cx=X+x(i)*step,cz=Z+z(i)*step;
+   if(l<cx&&cx<r&&n<cz&&cz<b)court[i]=j+1
+  }
   for(let j=q[k+1];j<q[k+3];j++)rows[j].push(i)
  }
  for(let j=0;j<H;j++){
@@ -82,11 +90,11 @@ export function makeWalkMesh({version,step,origin:[X,Z],quads:q,width:W,height:H
   }
   return best
  }
- function clear(a,b){
+ function clear(a,b,blocked){
   let [i,j]=a;const dx=b[0]-i,dz=b[1]-j,n=max(abs(dx),abs(dz));
   for(let t=1;t<=n;t++){
    const u=round(a[0]+dx*t/n),v=round(a[1]+dz*t/n);
-   if(id(u,v)<0||(u!==i&&v!==j&&(id(i,v)<0||id(u,j)<0)))return false;
+   if(blocked(id(u,v))||(u!==i&&v!==j&&(blocked(id(i,v))||blocked(id(u,j)))))return false;
    i=u;j=v
   }
   return true
@@ -96,7 +104,8 @@ export function makeWalkMesh({version,step,origin:[X,Z],quads:q,width:W,height:H
   const u=nearest(xy(a)),v=nearest(xy(b));
   if(!u||!v)return [];
   const src=id(...u),dest=id(...v);
-  if((src===dest||clear(u,v))&&(!allow||allow(a,b)))return [b];
+  const blocked=i=>i<0||court[i]!==0&&court[i]!==court[src]&&court[i]!==court[dest];
+  if((src===dest||clear(u,v,blocked))&&(!allow||allow(a,b)))return [b];
   const queue=[],costs=new Float64Array(count).fill(Infinity),came=[];
   const h=i=>hypot(x(i)-x(dest),z(i)-z(dest));
   function push(i,d){
@@ -125,7 +134,7 @@ export function makeWalkMesh({version,step,origin:[X,Z],quads:q,width:W,height:H
    if(g!==costs[i])continue;
    if(i===dest)break;
    for(const [k,d,l,r,j] of edges[i]){
-    if(g+d>=costs[k])continue;
+    if(g+d>=costs[k]||blocked(k))continue;
     costs[k]=g+d;came[k]=[i,l,r,j];push(k,g+d)
    }
   }
@@ -146,7 +155,7 @@ export function makeWalkMesh({version,step,origin:[X,Z],quads:q,width:W,height:H
   for(let r=back.length-1;r>=0;){
    let k=r;
    const begin=path.at(-1)||a,point=n=>n?world(back[n]):b;
-   while(k>0&&clear(head,back[k-1]))k--;
+   while(k>0&&clear(head,back[k-1],blocked))k--;
    if(allow){
     while(k<r&&!allow(begin,point(k)))k++;
     if(!allow(begin,point(k)))return []

@@ -62,6 +62,13 @@ async function check(mobile){
   if(mobile)await click('.pg-resume');else await p.keyboard.press('Escape');
   await prompt('图书馆');
   await jump('国际学院');
+  if(mobile){
+   // The upper windows fall outside the sheet. A compatibility click
+   // from this same touch must not immediately dismiss the new guide.
+   await p.touchscreen.tap(200,350);await card('国际学院');
+   await p.touchscreen.tap(31,133);
+   await prompt('国际学院')
+  }
   if(mobile)await p.touchscreen.tap(200,411);else await click('#placePrompt');
   await card('国际学院');assert.match(await p.textContent('.pg-body'),/科罗拉多大学.*传播学.*俄克拉荷马州立大学.*农业商务/);
   assert.match(await p.locator('.pg-sources a').last().getAttribute('href'),/^https:\/\/icb\.cau\.edu\.cn\//);

@@ -253,7 +253,7 @@ function benches(s,api){
   for(let j=0;j<3;j++)flat(0xbfad77,K.plain,(a+b)/2,.043,350.361+.096*j,b-a,.041)
  }
  // Extend the repeated lights around the clock and towards the red gable.
- for(const x of [85.81,98.12,111.16,125.14,138,154.59])lampPost(s,x,350.93,.0,1.437,5.614);
+ for(const x of [85.81,98.12,111.16,125.14,138,154.59])lampPost(s,x,350.93,.0,1.437,5.614,.83);
  for(const x of [13.459,48.619,91.67,132.218,150.579])glow(x,351.63,6.58,7.38,.231)
 }
 
