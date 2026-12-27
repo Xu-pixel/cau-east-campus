@@ -18,6 +18,78 @@ const get=n=>pins.find(a=>a[0]===n).slice(3,5);
 const names=q=>matches(rows,q).map(r=>r.name);
 const printed=packWalk(grid),mesh=makeWalkMesh(readWalk(printed),atlas.courts);
 
+test('The southeast welcome walk uses the sidewalk and turns into the gym forecourt before the flower bed',async()=>{
+ const live=await loadPaths(),gate=get('东南门'),gym=get('体育馆');
+ for(const [a,b] of [[gate,gym],[gym,gate]]){
+  const line=live.route(a,b);
+  assert.deepEqual(line.at(-1),b);
+  assert.deepEqual(walkTo(nav,live,a,b),line);
+  assert.deepEqual(walkTo(nav,null,a,b),line);
+  assert(pathLength(a,line)<pathLength(a,mesh.route(a,b))+3);
+  let previous=a;
+  const feet=[...a];
+  for(const p of line){
+   assert(nav.clear(previous,p,.366));
+   const dx=p[0]-previous[0],dz=p[1]-previous[1],n=Math.ceil(Math.hypot(dx,dz)/.1);
+   for(let j=0;j<n;j++){
+    nav.move(feet,dx/n,dz/n);
+    const [x,z]=feet;
+    assert(mesh.has(feet));
+    // Sidewalk between the lamps and trees outside Minzhu Hall.
+    if(z>=285&&z<=398)assert(x>-48.4&&x< -46.4);
+    // FieldWalk's perennial bed starts at z=216.689 from this direction.
+    if(z>206&&z<223)assert(x> -38);
+    if(x> -9.5)assert(Math.abs(z-gym[1])<.1);
+   }
+   assert(Math.hypot(p[0]-feet[0],p[1]-feet[1])<.01);
+   previous=p
+  }
+ }
+ // Closing the sidewalk must trigger normal pathfinding, never bypass it.
+ const block=(u,v)=>!crosses(-47.2,340,1.3,1.3,u,v);
+ const detour=live.route(gate,gym,block);
+ assert.deepEqual(detour.at(-1),gym);
+ assert(detour.every((p,i)=>block(i?detour[i-1]:gate,p)));
+ const closed={...nav,clear:(u,v,pad)=>block(u,v)&&nav.clear(u,v,pad)};
+ assert.deepEqual(walkTo(closed,live,gate,gym),detour);
+ assert.deepEqual(live.route(Object.assign([...gate],{deck:true}),gym),[])
+});
+
+test('Resume the gym approach ahead of the walker, including a short manual walk north of the gate',async()=>{
+ const live=await loadPaths(),gate=get('东南门'),gym=get('体育馆');
+ const resume=(from,to)=>{
+  const route=walkTo(nav,live,from,to),sign=to===gym?-1:1;
+  assert.deepEqual(route,live.route(from,to));
+  assert.deepEqual(route.at(-1),to);
+  const feet=[...from];
+  for(const p of route){
+   assert(sign*(p[1]-feet[1])>=-.01);
+   assert(nav.clear(feet,p,.315));
+   assert.deepEqual(mesh.route(feet,p),[p]);
+   nav.move(feet,p[0]-feet[0],p[1]-feet[1]);
+   assert(Math.hypot(p[0]-feet[0],p[1]-feet[1])<.01)
+  }
+  return route
+ };
+ const path=live.route(gate,gym);
+ for(const meters of [1,2,3,4]){
+  const p=[...gate];nav.move(p,0,-meters);
+  assert.deepEqual(resume(p,gym).slice(-4),path.slice(-4))
+ }
+ for(const end of [gym,gate]){
+  const p=[-47.23,340],near=[-46.2,340];
+  const tail=resume(p,end);
+  assert.deepEqual(resume(near,end).slice(1),tail);
+  assert.deepEqual(walkTo(nav,null,p,end),nav.route(p,end));
+  const blocked=(a,b)=>!crosses(-47.23,340+(end===gym?-12:12),1,1,a,b);
+  assert.deepEqual(live.route(p,end,blocked),mesh.route(p,end,blocked))
+ }
+ const outside=[gate[0],gate[1]-5];
+ assert.deepEqual(live.route(outside,gym),mesh.route(outside,gym));
+ const other=get('图书馆');
+ assert.deepEqual(live.route([-47.23,340],other),mesh.route([-47.23,340],other))
+});
+
 test('A walk past the games stays outside the courts, but the gates still admit players',async()=>{
  const live=await loadPaths();
  for(const [first,last] of [['东南门','国际学院'],['东南门','东门'],['百年校钟','体育馆'],['一号公寓','东门'],['一号公寓','图书馆']]){

@@ -65,7 +65,6 @@
 | 教学与办公 | 国际学院 | guo ji xue yuan | ICB 国院 国际学院楼 |
 | 教学与办公 | 人发学院 | ren fa xue yuan | 民主楼 人文与发展学院 minzhulou mzl |
 | 教学与办公 | 工学院庭院 | gong xue yuan ting yuan |  |
-| 教学与办公 | 公主楼东侧 | gong zhu lou dong ce | 女生公寓东侧 |
 | 教学与办公 | 曾宪梓报告厅 | zeng xian zi bao gao ting | 报告厅 |
 | 教学与办公 | 主楼西侧花架 | zhu lou xi ce hua jia | 花架 |
 | 教学与办公 | 图书馆北路 | tu shu guan bei lu |  |
@@ -73,7 +72,8 @@
 | 宿舍 | 一号公寓 | yi hao gong yu | 公主楼 一号学生公寓 学生一号公寓 公一 1号公寓 1号宿舍 女生宿舍 女生公寓 女寝 gongzhulou gzl gongyi gy |
 | 宿舍 | 二号公寓 | er hao gong yu | 学生二号公寓 二号学生公寓 公二 2号公寓 2号宿舍 gonger ge |
 | 宿舍 | 留学生公寓 | liu xue sheng gong yu | 留学生宿舍 |
-| 食堂 | 风味餐厅 | feng wei can ting | 公寓四食堂 公四食堂 四食堂 风味食堂 四餐 fwct |
+| 宿舍 | 公主楼东侧 | gong zhu lou dong ce | 女生公寓东侧 |
+| 食堂 | 风味餐厅 | feng wei can ting | 公寓四食堂 公四食堂 四食堂 风味食堂 四餐 fwct 研一 研二 研一食堂 研二食堂 yanyi yaner 公寓4食堂 4食堂 |
 | 食堂 | 公寓一食堂 | gong yu yi shi tang | 公一食堂 一食堂 一餐 1食堂 |
 | 食堂 | 公寓二食堂 | gong yu er shi tang | 公二食堂 二食堂 二餐 2食堂 |
 | 食堂 | 公寓三食堂 | gong yu san shi tang | 公三食堂 三食堂 三餐 3食堂 |

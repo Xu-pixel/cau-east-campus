@@ -23,7 +23,7 @@ const source=readFileSync('seasons/app.mjs','utf8').replace('/* DEV */',`
  window.pose=()=>({x:p[0],z:p[1],eye:cam.position.toArray(),yaw,pitch,fov:optics.fov,
   height:flight.height,agl:cam.position.y-altitude(...p),ground:nav.open(...p),
   direction:cam.getWorldDirection(new T.Vector3()).toArray(),cameraYaw:-cam.rotation.y,
-  path:path.length,day:calendar,atlas:{...atlas},stick:[...stick],labels:hits.map(([x,y,,,pin])=>[pin[0],x/map.width,y/map.height])})
+  path:path.length,day:calendar,atlas:{...atlas},stick:[...stick],stickId,labels:hits.map(([x,y,,,pin])=>[pin[0],x/map.width,y/map.height])})
 `);
 const {outputFiles:[bundle]}=await build({
  stdin:{contents:source+'\nboot()',resolveDir:resolve('seasons')},
@@ -59,6 +59,8 @@ async function desktop(){
  const first=await pose();
  await key('m');await shot('map');
  assert.equal(await p.getAttribute('#jumpMap','aria-pressed'),'true');
+ await p.focus('#destinations');await key('m');
+ assert(await p.isVisible('#mapBox'),'typing in a select must not toggle the map');
  await mapPoint('图书馆');
  const lib=await pose();assert(lib.ground&&Math.abs(lib.x)<.5&&Math.abs(lib.z-1)<.5);
  await p.waitForTimeout(600);await shot('library');
@@ -192,6 +194,22 @@ async function mobile(){
  assert((await pose()).atlas.width<800);assert(await p.isVisible('#mapBox'));
  await p.tap('#mainMap');
  await mapPoint('图书馆');assert(Math.abs((await pose()).x)<.5);
+ // Force a genuine loss of capture while the finger is still down.
+ await touches('Start',[68,649]);await touches('Move',[68,586]);
+ assert((await pose()).stick[1]>.5);
+ const stickId=await p.evaluate(()=>{
+  const view=document.getElementById('view'),id=window.pose().stickId;
+  if(!view.hasPointerCapture(id))throw Error('joystick did not capture the active finger');
+  view.addEventListener('lostpointercapture',e=>window.releasedStick=e.pointerId,{once:true});
+  view.releasePointerCapture(id);
+  return id
+ });
+ await touches('Move',[68,572]);
+ // CDP acknowledges an input before the compositor necessarily dispatches it.
+ await p.waitForFunction(id=>window.releasedStick===id,stickId,{timeout:5000});
+ assert.deepEqual((await pose()).stick,[0,0]);
+ assert(await p.isHidden('#stick'));
+ await touches('End');
  await p.tap('#fly');await p.waitForFunction(()=>window.pose().height>=19.99);
  const up=await p.locator('#ascend').boundingBox();
  const u=[up.x+up.width/2,up.y+up.height/2];

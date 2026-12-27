@@ -198,11 +198,14 @@ export function rideNetwork(data,nav){
   }
   return [p[0],p[1]]
  }
- // A camera is not constrained to paving. Test only scenery, not painted
- // edges or the navigation grid. Approaching an obstacle pulls it in
- // immediately. Releasing the spring is damped by the presentation layer.
+ return {fits,find,exit,boom:cameraBoom(withRideParking(data).obstacles)}
+}
+
+// Index once. A road-level camera needs all obstacles, whereas the elevated
+// shuttle camera can pass above low benches and parked bikes.
+export function cameraBoom(boxes=[]){
  const blocks=new Map(),cell=(x,z)=>floor(x/8)+256*floor(z/8);
- for(const box of withRideParking(data).obstacles){
+ for(const box of boxes){
   const [l,n,r,s]=box;
   for(let i=floor((l-.185)/8);i<=floor((r+.185)/8);i++)
    for(let j=floor((n-.185)/8);j<=floor((s+.185)/8);j++){
@@ -211,15 +214,18 @@ export function rideNetwork(data,nav){
     blocks.get(key).push(box)
    }
  }
- function boom(x,z,angle,limit){
+ return function boom(x,z,angle,limit){
   const dx=-sin(angle),dz=cos(angle);
   for(let s=.26;s<limit+.21;s+=.146){
    const u=x+dx*s,v=z+dz*s,near=blocks.get(cell(u,v));
-   if(near&&near.some(([l,n,r,b])=>u>l-.18&&v>n-.18&&u<r+.18&&v<b+.18))return clamp(s-.245,.2,limit)
+   if(!near)continue;
+   for(let i=0;i<near.length;i++){
+    const b=near[i];
+    if(u>b[0]-.18&&v>b[1]-.18&&u<b[2]+.18&&v<b[3]+.18)return clamp(s-.245,.2,limit)
+   }
   }
   return limit
  }
- return {fits,find,exit,boom}
 }
 
 // Exact constant-curvature rear axle integration. Even at the maximum speed

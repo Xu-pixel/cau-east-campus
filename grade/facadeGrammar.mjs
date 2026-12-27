@@ -27,14 +27,14 @@ const limit=(n,l,r)=>max(l,min(n,r));
 // "clad" denotes surveyed elevations built later by a dedicated module.
 // A stepped row only needs one four-sided address and one main entry.
 export function facadePlan(specs){
- const blocks=specs.map(({bounds:[x,z,X,Z],floors,type='teaching',front='s',number,title,wing,clad='',axis})=>{
+ const blocks=specs.map(({bounds:[x,z,X,Z],floors,type='teaching',front='s',number,title,wing,clad='',axis,frontage})=>{
   const l=SX(x),r=SX(X),n=SZ(z),s=SZ(Z),u=SX((x+X)/2);
   const high=floors>=9,home=type==='residence';
   const style=home?high?'tower':['sand','brick','russet'][number%3]||'brick':type;
   const family=profiles[style];
   const level=altitude(u,s);
   const address=!number?'':wing==null?'snew':['w','n','s','e'][wing];
-  return {l,n,r,s,floors,high,home,level,style,family,number,title,wing,clad,front,axis,address,
+  return {l,n,r,s,floors,high,home,level,style,family,number,title,wing,clad,front,axis,address,frontage,
    h:floors*storey,name:'25 校园/单栋@'+u+','+s}
  });
  for(const b of blocks){
@@ -121,7 +121,7 @@ function wall(api,b,f){
   api.face(0x9e9e92,api.K.zinc,at(innerR,h+.087,-.194),at(innerL,h+.087,-.194),U,V);
   pane(0x908a80,api.K.frame,(a+d)/2,lo,t+.012,d-a,.089)
  }
- return {pane,relief,text,coping}
+ return {pane,relief,text,coping,bay,storey}
 }
 
 function address(w,K,no,u,y,t,primary){
@@ -198,6 +198,8 @@ function detail(w,K,b,f,range){
   else if(front&&b.number)address(w,K,b.number,u,3.29,1.688,true)
  }else{
   if(front)entrance(w,K,b,u);
+  // 只向未由专用模型接管的外墙开放。楼梯间占用的窗轴不再挂空调。
+  const stairs=b.frontage?.(w,K,b,f,range);
   if(len>5.15){
    for(const i of [l+.193,r-.193])relief(trim,K.stone,i,.46,.238,h-.47,.091)
   }
@@ -229,7 +231,7 @@ function detail(w,K,b,f,range){
    const seed=abs(round(f.v+f.lo))%min(3,openings.length);
    for(let i=seed;i<openings.length;i+=4){
     const x=openings[i];
-    if(front&&abs(x-u)<4.12||balcony.includes(x))continue;
+    if(front&&abs(x-u)<4.12||balcony.includes(x)||stairs?.includes(x))continue;
     for(let j=f.label&&!front?2:1+(i%2);j<b.floors;j+=3)airUnit(w,K,x+.475,j*storey+.131)
    }
   }

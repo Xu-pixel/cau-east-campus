@@ -15,6 +15,16 @@ const valid=(value,options)=>options.includes(value)?value:'auto';
 export function graphicsOptions(value){
  return {quality:valid(value?.quality,choices),ground:valid(value?.ground,groundChoices)}
 }
+// A one-visit safety cap. Keep explicit lower settings and leave saved
+// preferences intact, including dense ground that would defeat a tier cap.
+export function startingGraphics(preferred,recovery,safe=false){
+ const options=graphicsOptions(preferred);
+ if(!recovery&&!safe)return options;
+ const eco=recovery?.repeat||options.quality==='eco';
+ const ground=eco||options.ground==='off'?'off':
+  ['natural','dense'].includes(options.ground)?'light':options.ground;
+ return {quality:eco?'eco':'smooth',ground}
+}
 export function loadGraphics(){
  try{return graphicsOptions(JSON.parse(localStorage.getItem(storageKey)))}
  catch{return graphicsOptions()}
@@ -27,6 +37,12 @@ export function saveGraphics(options){
   if(v.quality==='auto'&&v.ground==='auto')localStorage.removeItem(storageKey);
   else localStorage.setItem(storageKey,JSON.stringify(v))
  }catch{ /* Browser storage can be disabled, including in private tabs. */ }
+}
+
+// Some embedded browsers expose a capability but reject the getter.
+// A denied optional hint should behave exactly like an absent one.
+export function browserHint(key,env=globalThis.navigator){
+ try{return env?.[key]}catch{return undefined}
 }
 
 // A local hint, never a gate: a small memory class or a chat webview

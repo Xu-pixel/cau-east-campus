@@ -1,11 +1,51 @@
 import {test,expect} from 'bun:test';
-import {DataTexture,DataArrayTexture} from 'three';
+import {DataTexture,DataArrayTexture,RenderTarget,DepthTexture,FloatType} from 'three';
+import Textures from 'three/src/renderers/common/Textures.js';
 import NodeSampler from 'three/src/renderers/common/nodes/NodeSampler.js';
 import {NodeSampledTexture} from 'three/src/renderers/common/nodes/NodeSampledTexture.js';
 import {frameQueue,frameTargets,replaceTextures,releaseUploadedPixels,completeBatch,detailProgram,
- monitorDevice,uploadOperation} from '../seasons/renderResources.mjs';
+ monitorDevice,uploadOperation,resizeTarget2D} from '../seasons/renderResources.mjs';
 import {renderBudget,resolutionPlan} from '../seasons/resolution.mjs';
 import {hdrPath} from '../seasons/webgl/hdr.mjs';
+
+test('WebGPU rotations replace the backing storage without accumulating dispose callbacks',()=>{
+ // The r180 dimension check references this browser constructor even
+ // when measuring non-video textures in Bun.
+ const shim=!('VideoFrame' in globalThis);
+ if(shim)globalThis.VideoFrame=class VideoFrame{};
+ try{checkStorage()}finally{if(shim)delete globalThis.VideoFrame}
+});
+
+function checkStorage(){
+ for(const opts of [{depthBuffer:false},{depthBuffer:true},{depthTexture:new DepthTexture(4,4,FloatType)},
+  {depthTexture:new DepthTexture(4,4,FloatType),samples:4}]){
+  const live=new Map(),info={memory:{textures:0}};
+  const backend={
+   createTexture(tex,{width,height,sampleCount}){
+    expect(live.has(tex)).toBe(false);live.set(tex,[width,height,sampleCount])
+   },
+   destroyTexture(tex){expect(live.delete(tex)).toBe(true)},
+   createSampler(){},destroySampler(){},delete(){}
+  };
+  const rt=new RenderTarget(4,4,opts),manager=new Textures({},backend,info);
+  manager.updateRenderTarget(rt);
+  const maps=[...live.keys()],counts=()=>maps.map(t=>t._listeners.dispose.length);
+  const initial=counts();
+  for(let i=0;i<12;i++){
+   const [w,h]=i%2?[1280,720]:[720,1280];
+   expect(resizeTarget2D(rt,w,h)).toBe(true);
+   expect(resizeTarget2D(rt,w,h)).toBe(false);
+   manager.updateRenderTarget(rt);
+   expect(rt.viewport.toArray()).toEqual([0,0,w,h]);
+   expect(rt.scissor.toArray()).toEqual([0,0,w,h]);
+   for(const t of maps)expect(live.get(t)).toEqual([w,h,opts.samples||1]);
+   expect(counts()).toEqual(initial);
+   expect(info.memory.textures).toBe(maps.length)
+  }
+  rt.dispose();
+  expect(live.size).toBe(0);expect(info.memory.textures).toBe(0)
+ }
+}
 
 test('device budgets keep desktop unchanged and cap phone and laptop targets',()=>{
  const phone=renderBudget({device:'mobile'}),laptop=renderBudget({device:'laptop'}),desktop=renderBudget();

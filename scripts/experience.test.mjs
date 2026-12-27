@@ -13,7 +13,8 @@ const link=patch=>new URL(viewURL(origin,stations,{...shot,...patch}));
 const parse=url=>readView(url,stations,[-570,380,-777,482],120);
 test('Two public pins round-trip without carrying device, role or URL fragments',()=>{
  const u=new URL(routeURL(origin+'/home?device=mobile&private=42#9','东南门','国际学院'));
- assert.deepEqual([...u.searchParams.keys()],['map','from','to']);
+ assert.deepEqual([...u.searchParams.keys()],['map','from','to','lang']);
+ assert.ok(['zh','en'].includes(u.searchParams.get('lang')));
  assert.equal(u.hash,'');
  assert.deepEqual(readRoute(u,pins),{from:'东南门',to:'国际学院'});
  u.searchParams.set('from','一号公寓abc');assert.equal(readRoute(u,pins),null);

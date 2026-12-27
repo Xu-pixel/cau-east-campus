@@ -1,4 +1,5 @@
 import {presets} from './daylight.mjs';
+import {lang} from './locale.mjs';
 
 // Keep a plain station and light for older viewers. The compact part contains
 // only the virtual lens and sky. No role, journal, device, clock or URL passthrough.
@@ -32,6 +33,7 @@ export function viewURL(origin,stations,shot){
  const values=[1,station,mode,s,t,w,day,Math.atan2(Math.sin(yaw),Math.cos(yaw))*10000,pitch*10000,
   fov*100,eye*100,ev*10,walk?(height?2:deck?3:1)+(stations[place]?0:4):0,...(walk?[p[0]*100,p[1]*100,height*100]:orbit.map(n=>n*100))];
  url.searchParams.set('shot',values.map(n=>Math.round(n).toString(36)).join('.'));
+ url.searchParams.set('lang',lang());
  return url.href
 }
 

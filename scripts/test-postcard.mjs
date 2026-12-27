@@ -3,18 +3,26 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {launchBrowser} from './browser.mjs';
 import {previewSite} from './preview-site.mjs';
+import {photoViews} from '../grade/photoViews.mjs';
 
 const out=resolve('artifacts/postcard');
 await mkdir(out,{recursive:true});
 const browser=await launchBrowser(),errors=[];
 async function check(touch){
  const key=touch?'touch':'desktop';
- const page=await browser.newPage({
-  viewport:touch?{width:390,height:844}:{width:1280,height:768},
-  isMobile:touch,hasTouch:touch,deviceScaleFactor:touch?2:1,acceptDownloads:true
- });
- page.on('pageerror',e=>{errors.push(e.message);console.warn(e.message)});
- page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,240))});
+ async function openPage(){
+  const page=await browser.newPage({
+   viewport:touch?{width:390,height:844}:{width:1280,height:768},
+   isMobile:touch,hasTouch:touch,deviceScaleFactor:touch?2:1,acceptDownloads:true
+  });
+  page.on('pageerror',e=>{errors.push(e.message);console.warn(e.message)});
+  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,240))});
+  await page.addInitScript(()=>{
+   Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async v=>{window.shared=v}}})
+  });
+  return page
+ }
+ let page=await openPage();
  const site=await previewSite(page,errors);
  const snap=name=>page.screenshot({path:resolve(out,key+'-'+name+'.png')});
  const click=id=>touch?page.tap(id):page.click(id);
@@ -36,9 +44,6 @@ async function check(touch){
   assert.deepEqual(problems,[])
  };
  try{
-  await page.addInitScript(()=>{
-   Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async v=>{window.shared=v}}})
-  });
   const downloads=[];
   page.on('request',r=>downloads.push(r.url()));
   await page.goto(site.base+'?map=1&from=a&to=%3Cimg%3E&device=desktop');
@@ -118,7 +123,59 @@ async function check(touch){
   assert.equal(copy,link,'camera link changed during restore');
   assert.equal(await page.title(),title,'postcard lost its landmark title');
   console.log(key,'view',link,'roundtrip',await page.title());
-  await click('[data-close-card]');await snap('reopen')
+  await click('[data-close-card]');await snap('reopen');
+
+  // A photo link can work on first load and lose the custom lens on reload
+  // if the album replaces its numeric bookmark with a plain #photo-N.
+  const n=touch?photoViews.length:1;
+  const photo=async number=>{
+   await page.waitForFunction(i=>!document.querySelector('#photoBar').hidden&&
+    parseInt(document.querySelector('#photoCount').textContent,10)===i,number);
+  };
+  const copyPhoto=async()=>{
+   await page.evaluate(()=>{window.shared=null});
+   await click('#postcard');await ready();await click('#pcCopy');
+   await page.waitForFunction(()=>!!window.shared);
+   const url=await page.evaluate(()=>window.shared);
+   await click('[data-close-card]');await page.waitForSelector('#postOffice',{state:'detached'});
+   return url
+  };
+  await page.evaluate(i=>location.hash='photo-'+i,n);await photo(n);
+  await click('#localeToggle');await click('#camera');
+  if(!await page.locator('#advanced').evaluate(d=>d.open))await click('#advanced summary');
+  const lens=page.locator('#set-fov'),original=await lens.inputValue();
+  await lens.press('Home');
+  const adjusted=await lens.inputValue();
+  assert.notEqual(adjusted,original,'the test must change the photo lens');
+  const shared=await copyPhoto(),target=new URL(shared);
+  assert.ok(target.searchParams.get('shot'));
+  assert.equal(target.searchParams.get('lang'),'en');
+  assert.match(target.hash,/^#\d+$/);
+  if(touch){target.searchParams.set('renderer','webgl');target.searchParams.set('device','mobile')}
+
+  // The recipient has a fresh browser profile. Retire the sender first to
+  // keep this test within the memory budget of a single campus scene.
+  await page.close();page=await openPage();
+  await page.route(/^https?:/,route=>{
+   const address=new URL(route.request().url());
+   if(address.origin===new URL(site.base).origin)return route.continue();
+   errors.push(address.href);return route.abort()
+  });
+  await page.goto(target.href,{waitUntil:'domcontentloaded'});await idle();await photo(n);
+  assert.equal(await page.inputValue('#set-fov'),adjusted,'first visit lost the photo lens');
+  const address=page.url();
+  await page.reload({waitUntil:'domcontentloaded'});await idle();await photo(n);
+  assert.equal(await page.inputValue('#set-fov'),adjusted,'refresh lost the photo lens at '+address);
+  await click('#camera');
+  assert.equal(await copyPhoto(),shared,'a forwarded photo must reproduce the same camera, light and language');
+  const next=n%photoViews.length+1;
+  await click('#photoNext');await photo(next);
+  assert.equal(new URL(page.url()).hash,'#photo-'+next);
+  assert.notEqual(await page.inputValue('#set-fov'),adjusted);
+  await click('#photoPrev');await photo(n);
+  assert.equal(new URL(page.url()).hash,'#photo-'+n);
+  assert.equal(await page.inputValue('#set-fov'),original,'ordinary album navigation should use the recorded lens');
+  console.log(key,'photo',n,'opened, refreshed, forwarded and switched successfully')
  }catch(err){await snap('failure').catch(()=>{});throw err}
  finally{await page.close();await site.close()}
 }

@@ -1,6 +1,8 @@
 import {printCard,printRoute} from './cardPrint.mjs';
 import {copyLink} from './shareLink.mjs';
 import {printURL} from './viewLink.mjs';
+import {tr} from './locale.mjs';
+import {englishName} from './placeEnglish.mjs';
 
 const link='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 14.5l5-5M8 10l-3.2 3.2a4.2 4.2 0 0 0 6 6L14 16m-4-8 3.2-3.2a4.2 4.2 0 0 1 6 6L16 14"/></svg>';
 const markup=`
@@ -21,20 +23,20 @@ const markup=`
 const png=canvas=>new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('图片生成失败')),'image/png'));
 
 export function openCard(source,frame){
+ const map=!!frame.route,type=map?tr('步行路线图','Walking map'):tr('校园明信片','Campus postcard');
+ const caption=tr(frame.label,map?englishName(frame.route.from)+' → '+englishName(frame.route.to):englishName(frame.label));
  const dialog=document.createElement('dialog');
  dialog.id='postOffice';
- dialog.setAttribute('aria-label','校园明信片');
+ dialog.setAttribute('aria-label',type);
  dialog.innerHTML=markup;
  document.body.append(dialog);
  const find=sel=>dialog.querySelector(sel);
  const img=find('#pcImage'),status=find('#pcStatus'),wait=find('#pcWait'),note=find('#pcNote');
  const copy=find('#pcCopy'),share=find('#pcShare'),save=find('#pcSave');
  const styles=dialog.querySelectorAll('[data-stock]');
- const url=printURL(frame.url),map=!!frame.route;
- const type=map?'步行路线图':'校园明信片';
+ const url=printURL(frame.url);
+ find('h2').textContent=type;
  if(map){
-  dialog.setAttribute('aria-label',type);
-  find('h2').textContent=type;
   find('[data-close-card]').setAttribute('aria-label','关闭路线图');
   find('.pc-choices').setAttribute('aria-label','路线图样式');
   find('#pcCopy span').textContent='复制路线';copy.title='复制起点和终点链接';
@@ -46,7 +48,7 @@ export function openCard(source,frame){
   local?'本机链接仅限本机打开，扫码可去正式站看附近地标。':
   touch?'可长按图片保存，或扫码回到这片校园。':'二维码和机位链接都能打开这处风景。';
  const photo=map?null:new Image(),raw=map?null:URL.createObjectURL(source);
- img.alt=frame.label+' · '+type;
+ img.alt=caption+' · '+type;
  let version=0,timer,theme='paper',file,preview,composing=false;
  function stale(){
   clearTimeout(timer);version++;save.disabled=share.disabled=true
@@ -96,7 +98,11 @@ export function openCard(source,frame){
   status.textContent=touch?'如未保存，请长按图片选择「存储图像」。':'已请求下载 PNG 图片。'
  };
  share.onclick=async()=>{
-  try{await navigator.share({files:[file],title:frame.label+' · 东校区漫游'})}
+  const details=tr({title:frame.label+' · 东校区漫游'},{
+   title:'CAU East Campus · '+type,
+   text:map?caption+' · '+frame.route.summary:caption
+  });
+  try{await navigator.share({files:[file],...details})}
   catch(error){if(error.name!=='AbortError')status.textContent='当前浏览器无法分享，可先保存图片。'}
  };
  find('[data-close-card]').onclick=()=>dialog.close();

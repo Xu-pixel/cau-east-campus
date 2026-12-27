@@ -39,7 +39,26 @@ test('each walkable entrance identifies its own card, including the two dining h
  }
  assert.match(describePlace(find('公寓一食堂'),places).intro,/一层/);
  assert.match(describePlace(find('公寓二食堂'),places).intro,/二层/);
+ const dining=describePlace(find('风味餐厅'),places);
+ assert.match(dining.intro,/东北.*二号公寓.*一层.*公寓四食堂.*研一.*二层.*风味餐厅.*研二/);
+ assert.match(describePlace(find('风味餐厅'),places,'en').intro,/Dining Hall 4.*first floor.*Fengwei Restaurant.*second floor/);
+ assert.match(describePlace(find('公寓三食堂'),places).intro,/王子楼.*地下.*入口/);
+ assert.match(describePlace(find('公寓三食堂'),places,'en').intro,/basement.*Prince Hall/);
  assert.equal(nearbyPlaces(find('国际学院'),places).find(d=>d.item.name==='风味餐厅').direction,'东北')
+});
+
+test('2026 ICB majors and partner universities are distinct in both languages',()=>{
+ const icb=find('国际学院');
+ const zh=describePlace(icb,places),en=describePlace(icb,places,'en');
+ assert.match(zh.intro,/2026.*三个.*专业.*两所.*大学/);
+ assert.match(en.intro,/2026.*three.*majors.*two US universities/);
+ assert.equal(zh.facts.length,2);
+ assert.equal(en.facts.length,2);
+ assert(zh.links.some(([,href])=>href.includes('art_48443_1110060.html')));
+ for(const name of ['一号公寓','智农园']){
+  assert.doesNotMatch(describePlace(find(name),places).intro,/广场东侧|向东走/);
+  assert.doesNotMatch(describePlace(find(name),places,'en').intro,/Walk east|eastern edge/)
+ }
 });
 
 test('the approach, direction and explicit map selection disambiguate a crowded plaza',()=>{

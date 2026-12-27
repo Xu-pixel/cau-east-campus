@@ -1,4 +1,5 @@
-import vortex from './vortex-d1.svg?raw';
+import {isEnglish} from './locale.mjs';
+import {englishUI} from './chromeLocale.mjs';
 
 const loader=document.getElementById('loader');
 const bar=document.getElementById('progress');
@@ -11,7 +12,8 @@ let fillMotion,numberMotion,from=0,target=0;
 // The progress fill and the number travel on the same compositor timeline.
 // Resume from the displayed value if a download finishes ahead of schedule.
 export function advance(percent,duration=240,asset){
-  if(loader.classList.contains('graphicsLost'))return;
+  // Other startup requests can still report progress after one has failed.
+  if(bar.hidden||loader.classList.contains('graphicsLost'))return;
   if(asset)document.getElementById('status').textContent='正在加载'+asset;
   if(percent<=target)return;
   const elapsed=fillMotion?.effect.getComputedTiming().progress??1;
@@ -30,7 +32,7 @@ export function advance(percent,duration=240,asset){
 
 // The SVG owns its clock. Neither progress updates nor preview restarts
 // seek it. All shape and mask tracks share one cycle, including visibility.
-function startEmblem(){
+function startEmblem(vortex){
   icon.innerHTML=vortex;
   const svg=icon.firstElementChild;
   svg.pauseAnimations();
@@ -61,8 +63,27 @@ function startEmblem(){
   svg.unpauseAnimations();
 }
 
-export function startLoader(){
-  startEmblem();
+// The map and welcome pages used to download the full (780 kB) animation
+// even when it stayed behind a full-screen poster for the entire session.
+// Keep a small, static wheat ear if the decorative chunk is late or absent.
+function emblem(compact){
+  const wheat='<svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true">'+
+    '<path d="M24 1Q15 12 24 18Q33 12 24 1M10 9Q10 22 22 23Q22 13 10 9M38 9Q38 22 26 23Q26 13 38 9M9 19Q9 32 22 33Q22 23 9 19M39 19Q39 32 26 33Q26 23 39 19M10 29Q12 41 22 42Q22 33 10 29M38 29Q36 41 26 42Q26 33 38 29"/>'+
+    '<path stroke="white" stroke-width="2" stroke-linecap="round" d="M24 16V46"/></svg>';
+  icon.innerHTML=wheat;
+  if(compact||loader.inert||reduced.matches)return;
+  try{if(navigator.connection?.saveData)return}catch{}
+  const pending=icon.firstElementChild;
+  import('./vortex-d1.svg?raw').then(({default:source})=>{
+    if(icon.firstElementChild!==pending||icon.hidden||loader.hidden||loader.inert||bar.hidden||
+       loader.classList.contains('opening')||loader.classList.contains('graphicsLost'))return;
+    try{startEmblem(source)}
+    catch{icon.replaceChildren(pending)}
+  },()=>{/* Leave the static icon in place. */})
+}
+
+export function startLoader(compact=false){
+  emblem(compact);
   digits.textContent=Array.from({length:101},(_,i)=>i+'%').join('\n');
   advance(5);
 }
@@ -97,7 +118,7 @@ function dispose(){
 }
 
 export async function hideLoader(onHidden){
-  if(loader.classList.contains('graphicsLost'))return;
+  if(bar.hidden||loader.classList.contains('graphicsLost'))return;
   advance(100,140);
   // The render loop has already painted the first frame behind both leaves.
   // Only wait for the covers, never for the looping wheat or progress indicator.
@@ -116,9 +137,12 @@ export function fail(error,message){
   dispose();
   loader.hidden=false;
   icon.hidden=bar.hidden=true;
-  document.getElementById('status').textContent=navigator.onLine
-    ? message||error.message||'请开启浏览器图形加速后重试。'
+  const reason=navigator.onLine
+    ? message||error?.message||'请开启浏览器图形加速后重试。'
     : '网络已断开，请恢复连接后重试。';
+  // Developer details stay in the console even for unrecognised loader errors.
+  document.getElementById('status').textContent=isEnglish()&&/[\u3400-\u9fff]/.test(englishUI(reason))
+    ? '校园资源加载失败，请重新加载。' : reason;
   document.getElementById('retry').hidden=false;
   document.getElementById('recoverMap').hidden=false;
   const fallback=document.getElementById('fallback');

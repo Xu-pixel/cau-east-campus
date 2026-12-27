@@ -1,4 +1,5 @@
 import {Group,Mesh} from 'three/webgpu';
+import {waitForGraphics} from './renderResources.mjs';
 
 // Campus cells share a vertex layout. Asking WebGPU to compile an entire
 // scene would upload thousands of buffers up front. Submit only one small
@@ -35,13 +36,5 @@ export async function compileCampus({renderer,scene,cam,mirror,parts,signs,dome,
  }
  // Never draw with a half-built pipeline. If the driver stops responding,
  // return to the loader's retry / WebGL actions instead of trapping the user.
- let timer;
- try{
-  await Promise.race([
-   Promise.all(jobs),
-   new Promise((_,reject)=>{
-    timer=setTimeout(()=>reject(Error('准备校园材质超时，请重试或切换到 WebGL 流畅版。')),timeout)
-   })
-  ])
- }finally{clearTimeout(timer)}
+ await waitForGraphics(Promise.all(jobs),timeout,'准备校园材质超时，请重试或切换到 WebGL 流畅版。')
 }

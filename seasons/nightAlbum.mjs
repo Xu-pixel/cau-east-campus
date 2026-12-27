@@ -1,3 +1,4 @@
+import {replaceAddress} from './shareLink.mjs';
 // These are existing camera positions, not an autoplay or a new path through
 // the buildings. A visitor may look around, move, or take a card at any stop.
 export const nightStops=[79,167,171,38,39,202];
@@ -13,7 +14,7 @@ export function nightAlbum({stations,jump,lighting,makeCard,release,focus}){
   url.searchParams.set('night','1');
   if(day)url.searchParams.set('light','3');else url.searchParams.delete('light');
   url.hash=String(nightStops[index]);
-  if(url.href!==location.href)history.replaceState(history.state,'',url)
+  if(url.href!==location.href)replaceAddress(url)
  }
  function syncLight(){
   lighting(day?3:8);
@@ -44,7 +45,7 @@ export function nightAlbum({stations,jump,lighting,makeCard,release,focus}){
   const url=new URL(location.href);
   if(url.searchParams.get('night')==='1'){
    url.searchParams.delete('night');url.searchParams.set('light',day?'3':'8');
-   history.replaceState(history.state,'',url)
+   replaceAddress(url)
   }
  }
  function open(id){

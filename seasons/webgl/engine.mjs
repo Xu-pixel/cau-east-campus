@@ -12,7 +12,8 @@ import {fieldTexture} from '../field.mjs';
 import * as S from './shaders.mjs';
 import {materialBank} from '../materials.mjs';
 import {renderBudget} from '../resolution.mjs';
-import {frameTargets,replaceTextures,releaseUploadedPixels,detailProgram} from '../renderResources.mjs';
+import {browserHint} from '../qualityPlan.mjs';
+import {frameTargets,replaceTextures,releaseUploadedPixels,detailProgram,waitForGraphics} from '../renderResources.mjs';
 import {probeHDR} from './hdr.mjs';
 import {boxwoodTexture} from '../../grade/plantTextures.mjs';
 import {makeSurfaceTexture,barkTexture} from '../../grade/surface.mjs';
@@ -51,7 +52,8 @@ export async function init(canvas,qualityPreset,starter,lightChange,advance,opti
  // D3D11 can stall on the first full MRT draw even after compileAsync.
  // A smaller scene budget doesn't change the driver. Keep the packed
  // path on Windows when its trial draw succeeds, even in the touch UI.
- const windows=/Direct3D11|D3D11/i.test(gpu)||(!adapter&&/^Win/i.test(navigator.userAgentData?.platform||navigator.platform));
+ const windows=/Direct3D11|D3D11/i.test(gpu)||(!adapter&&/^Win/i.test(
+  browserHint('platform',browserHint('userAgentData')??null)||browserHint('platform')));
  let usePacked;
  try{usePacked=probeHDR(T,gl,windows)}
  catch(error){gl.dispose();throw error}
@@ -113,7 +115,9 @@ export async function init(canvas,qualityPreset,starter,lightChange,advance,opti
  let linked;
  try{
   gl.setRenderTarget(giRT);
-  linked=Promise.all([outputProgram,gl.compileAsync(warmScene,cam)])
+  // Observe a rejected link immediately, even when geometry is still in
+  // the worker. Report it to the entry screen once both paths rejoin.
+  linked=Promise.all([outputProgram,gl.compileAsync(warmScene,cam)]).then(()=>null,cause=>({cause}))
  }finally{gl.setRenderTarget(null)}
  const {parts,attach}=campusMeshes(scene,arrival),visibility=viewFilter(parts);
  // Start the model worker before generating procedural textures. Compiling
@@ -337,7 +341,7 @@ export async function init(canvas,qualityPreset,starter,lightChange,advance,opti
    gl.setRenderTarget(packed||frame);
    task=gl.compileAsync(trial,cam)
   }finally{gl.setRenderTarget(previous)}
-  await task;
+  await waitForGraphics(task,120000,'WebGL 高清程序链接超时');
   // r180 compileAsync waits for completion, which need not mean link success.
   const native=gl.properties.get(primary).currentProgram?.program;
   if(!native||!ctx.getProgramParameter(native,ctx.LINK_STATUS))throw Error('WebGL 高清程序链接失败');
@@ -362,7 +366,7 @@ export async function init(canvas,qualityPreset,starter,lightChange,advance,opti
  // and signs of the arena no history is accumulated, so sample at pixel centres.
  const hallBounds=new T.Box3(new T.Vector3(5.2,.03,75.2),new T.Vector3(97.2,28.2,237.1));
  const aimAtHall=new T.Ray();
- function render(dt,walk,moving=false,capture=false){
+ function render(dt,walk,moving=false,capture=false,_airStep=dt,streetMotion=false){
   const upgraded=beginFrame();
   if(cam.position.distanceToSquared(nearCenter)>48**2){
    updateShadows(false);discontinuity()
@@ -389,7 +393,8 @@ export async function init(canvas,qualityPreset,starter,lightChange,advance,opti
   shared.lensShift.value.set(cam.projectionMatrix.elements[8],cam.projectionMatrix.elements[9]);
   cam.projectionMatrix.elements[8]+=j[0]*2*sample/ww;cam.projectionMatrix.elements[9]+=j[1]*2*sample/hh;
   cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
-  shared.history.value=stillFrames/(stillFrames+1);shared.still.value=last.texture;
+  const history=stillFrames/(stillFrames+1);
+  shared.history.value=streetMotion&&!capture?min(.14,history):history;shared.still.value=last.texture;
   if(!lite&&mode!==2){
    frustum.setFromProjectionMatrix(currentVP);
    const wet=mode===1||mode===6;
@@ -463,7 +468,8 @@ export async function init(canvas,qualityPreset,starter,lightChange,advance,opti
   return next.surfaces.image.width
  }
  advance?.(84,400,'三维材质与光影程序');
- await linked;
+ const failure=await waitForGraphics(linked,120000,'校园资源加载失败，请重新加载。');
+ if(failure)throw failure.cause;
  advance?.(87,300,'天空与建筑阴影');
  await new Promise(requestAnimationFrame);
  resize();return {cam,gpu,consumeUpgrade,dedicated,data,get sceneSize(){return {width:ww,height:hh}},render,resize,setMode,enhance,irradiance,setQuality,gl,scene,T,rideLights:{sun:U.uSun},shared,lens,meter,discontinuity,resetExposure(){reset=true}}

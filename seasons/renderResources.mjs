@@ -1,3 +1,44 @@
+// A suspended webview is not a stalled driver. Only count foreground time,
+// and detach the timer and listener on every success, rejection or timeout.
+export async function waitForGraphics(task,ms,message,page=globalThis.document){
+ let timer,since,onVisibility,remaining=ms;
+ const timeout=new Promise((_,reject)=>{
+  function update(){
+   if(timer!==undefined){
+    clearTimeout(timer);timer=undefined;
+    remaining-=performance.now()-since
+   }
+   if(page?.hidden)return;
+   since=performance.now();
+   timer=setTimeout(()=>reject(Error(message)),Math.max(0,remaining))
+  }
+  onVisibility=update;
+  page?.addEventListener('visibilitychange',update);
+  update()
+ });
+ try{return await Promise.race([task,timeout])}
+ finally{
+  clearTimeout(timer);
+  page?.removeEventListener('visibilitychange',onVisibility)
+ }
+}
+
+// Fixed-sample, single-layer WebGPU targets only. In r180 setSize() disposes
+// the target but reuses the attachment objects. Each re-initialization then
+// installs another disposal callback on the same texture. Keep the target
+// alive instead. Three's updateRenderTarget re-allocates color/depth storage
+// on its next render or clear when the attachment size changes.
+export function resizeTarget2D(rt,width,height){
+ if(rt.width===width&&rt.height===height)return false;
+ rt.width=width;rt.height=height;
+ for(const map of rt.textures){
+  map.image.width=width;map.image.height=height
+ }
+ rt.viewport.set(0,0,width,height);
+ rt.scissor.set(0,0,width,height);
+ return true
+}
+
 // Finish siblings before allowing a failed optional download to be retried.
 // Start all work in parallel, preserving input order on success.
 export async function completeBatch(tasks){
@@ -161,11 +202,18 @@ export function replaceTextures(nodes,maps,renderer){
 // A queue fence covers every command submitted through this frame, not
 // just the final post pass. The app retains dirty input until a slot opens.
 export function frameQueue(queue,limit,report){
- let pending=0,peak=0;
- function release(){pending--}
+ let pending=0,peak=0,stalled=0;
+ function release(){pending--;stalled=0}
  return {
   get refining(){return pending>0},
   get backpressured(){return pending>=limit},
+  // Count only visible frame intervals without a single completion. No
+  // extra promises, polling timers or device waits on the render hot path.
+  checkProgress(dt){
+   if(pending<limit)return;
+   stalled+=Math.min(.14,dt);
+   if(stalled>=20)throw Error('WebGPU queue stopped responding')
+  },
   submitted(){
    const done=queue.onSubmittedWorkDone();
    pending++;

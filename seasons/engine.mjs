@@ -35,7 +35,7 @@ import weathering from './wear.wgsl';
 import {westShade} from './westShade.mjs';
 const lightingSource=radiance.replace('// @finishes',finishes).replace('// @wear',weathering).replace('// @lamps',lampShader(lamps)).replace('// @horizon',horizon).replace('// @westShade',westShade(true));
 import {resolutionPlan,renderBudget} from './resolution.mjs';
-import {replaceTextures,frameQueue,completeBatch,monitorDevice,uploadOperation,releaseUploadedPixels} from './renderResources.mjs';
+import {replaceTextures,frameQueue,completeBatch,monitorDevice,uploadOperation,releaseUploadedPixels,resizeTarget2D,waitForGraphics} from './renderResources.mjs';
 import {postChain} from './post.mjs';
 import {CampusCamera,reverseDepth,drawPerspective} from './depth.mjs';
 const {Fn,vec3,vec4,uniform,attribute,texture,uv,cameraPosition,positionWorld,normalLocal,select,mix,If,float,normalize,sampler,wgslFn}=N;
@@ -82,7 +82,7 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
   if(!navigator.gpu)throw Error('WebGPU 不可用');
   renderer=new T.WebGPURenderer({canvas,alpha:false,antialias:false,powerPreference:'high-performance',trackTimestamp:false});
   lifetime=monitorDevice(renderer,canvas);
-  await lifetime.run(()=>renderer.init());
+  await waitForGraphics(lifetime.run(()=>renderer.init()),20000,'WebGPU initialisation timed out');
   if(!renderer.backend.isWebGPUBackend)throw Error('浏览器没有提供原生 WebGPU');
  }catch(cause){
   lifetime?.check();
@@ -91,9 +91,18 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
  const device=renderer.backend.device;
  Object.assign(canvas.dataset,{renderBudget:budget.id,renderTargets:'1',retiredTextures:'0',gpuQueuePeak:'0',releasedDetailBytes:'0'});
  const queue=frameQueue(device.queue,budget.queue,peak=>{canvas.dataset.gpuQueuePeak=String(peak)});
- let frameError=null;
- device.addEventListener('uncapturederror',e=>{frameError??=e.error;console.error(e.error.message)});
- const waitForQueue=()=>lifetime.run(()=>device.queue.onSubmittedWorkDone());
+ let frameError=null,entered=false;
+ device.addEventListener('uncapturederror',e=>{
+  if(lifetime.lost)return;
+  const error=e.error;
+  if(entered&&(error.constructor?.name==='GPUOutOfMemoryError'||error.constructor?.name==='GPUInternalError')){
+   canvas.dispatchEvent(new CustomEvent('campus:render-failure',{detail:error}));
+   return
+  }
+  frameError??=error;console.error(error.message)
+ });
+ const waitForQueue=()=>waitForGraphics(lifetime.run(()=>device.queue.onSubmittedWorkDone()),60000,
+   '准备校园材质超时，请重试或切换到 WebGL 流畅版。');
  const gpu='WebGPU · '+[device.adapterInfo?.vendor,device.adapterInfo?.architecture,'TSL'].filter(Boolean).join(' · ');
  advance?.(30);
  const scene=new T.Scene(),cam=new CampusCamera(56,1,.14,1290);
@@ -149,7 +158,9 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
  atlasSky.texture.generateMipmaps=true;
  atlasSky.texture.minFilter=T.LinearMipmapLinearFilter;
  const environment=texture(atlasSky.texture);
- const skyPass=new T.QuadMesh(nodeMaterial(wgslFn(skySource)(N.screenUV,solar,season,day,dusk,sampler(day),noise,sampler(noise),winterClear)));
+ // The sky is baked into a panoramic target independently of the screen.
+ // The full-screen triangle has a top-left UV origin in this pass.
+ const skyPass=new T.QuadMesh(nodeMaterial(wgslFn(skySource)(uv(),solar,season,day,dusk,sampler(day),noise,sampler(noise),winterClear)));
  skyPass.material.depthTest=skyPass.material.depthWrite=false;
  const shadowCams=[194,976].map((span,i)=>{
   const size=budget.shadow,rt=new T.RenderTarget(size,size,{type:T.UnsignedByteType,depthBuffer:true});
@@ -320,11 +331,16 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
   layout=key;
   target=fine?film:single;
   const unused=fine?single:film;
-  unused.setSize(4,4);
-  target.setSize(output.width,output.height);
+  resizeTarget2D(target,output.width,output.height);
   Object.assign(sceneSize,output);
   cam.aspect=output.width/output.height;cam.updateProjectionMatrix();
-  if(canvas.width!==output.width||canvas.height!==output.height)renderer.setSize(output.width,output.height,false);
+  if(canvas.width!==output.width||canvas.height!==output.height){
+   renderer.setSize(output.width,output.height,false);
+   // r180 converts linear output to sRGB in its own fixed-sample target.
+   // Its first allocation remains lazy. The canvas uses a pixel ratio of 1.
+   const display=renderer._frameBufferTarget;
+   if(display?.isPostProcessingRenderTarget)resizeTarget2D(display,canvas.width,canvas.height)
+  }
   const {width:w,height:h}=effects;
   const scale=fine?.64:quality==='auto'?.52:quality==='eco'?.35:.41;
   const mw=Math.max(4,Math.round(w*scale)),mh=Math.max(4,Math.round(h*scale));
@@ -332,9 +348,14 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
   // Grow each mirror only when its receiver actually enters the frustum.
   const current=renderer.getRenderTarget();
   try{
+   // Shrinking the inactive quality path should release its large images
+   // now, even if that quality is never selected again.
+   if(resizeTarget2D(unused,4,4)){
+    renderer.setRenderTarget(unused);renderer.clear(true,true,false)
+   }
    for(const rt of [liquid,facade]){
     if(mirrorWidth!==undefined&&((rt.width===mw&&rt.height===mh)||(rt.width===4&&rt.height===4)))continue;
-    rt.setSize(4,4);
+    resizeTarget2D(rt,4,4);
     renderer.setRenderTarget(rt);renderer.clear(true,true,false)
    }
   }finally{renderer.setRenderTarget(current)}
@@ -404,7 +425,7 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
   plane.set(axis==='x'?side:0,axis==='y'?side:0,axis==='z'?side:0,-offset*side)
  }
  function mirrorScene(axis,offset,side,dst,mat){
-  if(dst.width!==mirrorWidth||dst.height!==mirrorHeight)dst.setSize(mirrorWidth,mirrorHeight);
+  resizeTarget2D(dst,mirrorWidth,mirrorHeight);
   reflectCamera(cam,mirror,axis,offset,side,capturePlane.value);
   mat.value.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
   dome.position.copy(mirror.position);
@@ -447,7 +468,7 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
   signs.visible=true
  }
  function inBreeze(){return wind.value.y>0&&calendar[0]!==3&&calendar[2]!==3&&mode!==2}
- function render(dt,walk,moving=false,capture=false,airStep=dt){
+ function render(dt,walk,moving=false,capture=false,airStep=dt,streetMotion=false){
   if(lifetime.lost)return;
   const activeWind=inBreeze();
   if(activeWind&&!capture)wind.value.x+=Math.min(.15,airStep);
@@ -459,7 +480,7 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
   }
   if(dirty||q.distanceToSquared(cam.position)>24**2)bake();
   if(cut||moving||capture)reflectViews();
-  edgePhase.value=post.prepare(cut||(moving&&capture),moving&&!capture,activeWind&&!capture,target);
+  edgePhase.value=post.prepare(cut||(moving&&capture),moving&&!capture,(activeWind||streetMotion)&&!capture,target);
   dome.position.copy(cam.position);
   visibility.select(cam,cam.position,true,0);
   const cold=calendar[0]===3||calendar[2]===3;
@@ -544,6 +565,7 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
   get uploading(){return uploading},
   get refining(){return queue.refining},
   get backpressured(){return queue.backpressured},
+  checkProgress:queue.checkProgress,
   get needsSamples(){return post.needsSamples()},
   inBreeze,setWind(v){wind.value.y=Math.min(1.6,Math.max(0,v));cut=true},
   get windState(){return wind.value.toArray()},
@@ -557,6 +579,7 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
     const cause=frameError;frameError=null;
     throw Error(cause.message.slice(0,320),{cause})
    }
+   entered=true
   }
  }
 }
