@@ -1,4 +1,4 @@
-import {declarations} from './intake.mjs'
+import {assetLayout} from './preview-assets.mjs'
 import {tatamiIds,barkIds} from './tatami.mjs'
 import {scans} from './asset-lib.mjs'
 import assert from 'node:assert/strict'
@@ -9,8 +9,7 @@ const read = path => readFileSync(new URL('../'+path,import.meta.url))
 const files = readdirSync(new URL('../dist/assets/', import.meta.url))
 const scripts = files.filter(f=>f.endsWith('.js')).map(f=>read('dist/assets/'+f).toString()).join('\n')
 const manifest = JSON.parse(read('assets/manifest.json'))
-const pending = process.env.CAU_PREVIEW_ASSETS==='1' ? declarations(manifest) : []
-const inputs = manifest.assets.map(a=>pending.find(r=>r.a.id===a.id)?.a??a).filter(a=>/\.(jpg|hdr)$/i.test(a.file))
+const inputs = assetLayout(manifest).inputs.filter(a=>/\.(jpg|hdr)$/i.test(a.file))
 assert(inputs.length > 0)
 for (const {id,file,sha256} of inputs) {
   const name = id.toLowerCase()+'-'+sha256.slice(0,12)+extname(file)

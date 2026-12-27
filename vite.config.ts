@@ -1,9 +1,9 @@
 import { defineConfig, type Connect, type Plugin } from 'vite'
-import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { extname, resolve } from 'node:path'
+import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { publicRuntime } from './scripts/public-vite.mjs'
+import { assetLayout } from './scripts/preview-assets.mjs'
 import manifest from './assets/manifest.json'
 import {packWalk} from './grade/walkMesh.mjs'
 
@@ -89,13 +89,7 @@ export default defineConfig(({mode})=>({
         if (id.endsWith('/generated/roadMesh.mjs')) return 'roads'
         if (id.endsWith('/generated/insignia.mjs')) return 'shield'
       },
-      assetFileNames(info) {
-        // Keep previously deployed URLs when the bytes are unchanged.
-        const sha = createHash('sha256').update(info.source).digest('hex')
-        const asset = manifest.assets.find(a => a.sha256 === sha)
-        return asset ? 'assets/' + asset.id.toLowerCase() + '-' + sha.slice(0,12) + extname(asset.file)
-          : 'assets/[name]-[hash][extname]'
-      }
+      assetFileNames:assetLayout(manifest,{mode}).fileName
     }}
   }
 }))

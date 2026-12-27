@@ -149,7 +149,7 @@ export function shootIndex(cells=new Map()){
  const key=(i,j)=>i+j*4096;
  function collect({name,position:p,color:c,uv}){
   if(!name.startsWith('14 ')||name.includes('枝干_'))return;
-  const evergreen=name.includes('常绿_');
+  const evergreen=name.includes('常绿_'),batch=new Map();
   for(let i=0;i<p.length/3;i++){
    const k=c[i*4+3];if(k!==9&&k!==66&&!(evergreen&&k===65))continue;
    const a=i*3;
@@ -160,7 +160,7 @@ export function shootIndex(cells=new Map()){
    const mid=lerp(low,top,.5);
    const extent=Math.max(Math.hypot(...forward),Math.hypot(...x));
    const h=key(Math.floor(mid[0]/size),Math.floor(mid[2]/size));
-   let row=cells.get(h);if(!row){row=[];cells.set(h,row)}
+   let row=batch.get(h);if(!row){row=[];batch.set(h,row)}
    const variant=(Math.round(root[0]*371)^Math.round(root[2]*183)^Math.round(871*root[1]))&1;
    const u=uv?Math.min(uv[i*2],uv[i*2+2]):0;
    const family=evergreen?4:k===66?1:u===atlasFrames[3][0]?3:u===atlasFrames[2][0]?2:0;
@@ -168,8 +168,19 @@ export function shootIndex(cells=new Map()){
    row.push(...mid,extent,...root,2*family+variant,...x,...forward,...tint);
    i+=3
   }
+  // Round at the same point after all vector math. Flush each grove
+  // to its final format instead of retaining raw numbers campus-wide.
+  for(const [h,values] of batch){
+   const prior=cells.get(h),n=prior?.length??0;
+   const row=new Float32Array(n+values.length);
+   if(prior)row.set(prior);
+   row.set(values,n);cells.set(h,row)
+  }
  }
- function seal(){for(const [h,r] of cells)cells.set(h,Float32Array.from(r));return cells}
+ function seal(){
+  for(const [h,r] of cells)if(!(r instanceof Float32Array))cells.set(h,Float32Array.from(r));
+  return cells
+ }
  function visit(eye,radius,callback){
   const {x,y,z}=eye;
   for(let i=Math.floor((x-radius-5)/size);i<=Math.floor((x+radius+5)/size);i++)

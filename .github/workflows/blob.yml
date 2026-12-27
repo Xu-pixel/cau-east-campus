@@ -9,6 +9,7 @@ on:
       - 'scripts/tatami.mjs'
       - 'grade/**'
       - 'seasons/lampField.mjs'
+      - 'seasons/lampLayout.mjs'
       - 'seasons/voxel.mjs'
       - 'seasons/lightSlots.mjs'
       - 'seasons/daylight.mjs'
@@ -49,7 +50,7 @@ jobs:
         env:
           BEFORE: ${{ github.event.before }}
         run: |
-          if ! git diff --quiet "$BEFORE" HEAD -- assets/tatami.json grade seasons/{lampField,voxel,lightSlots,daylight}.mjs scripts/{bake-light,stream-assets,runtime-files,atlas-files,tatami}.mjs; then
+          if ! git diff --quiet "$BEFORE" HEAD -- assets/tatami.json grade seasons/{lampField,lampLayout,voxel,lightSlots,daylight}.mjs scripts/{bake-light,stream-assets,runtime-files,atlas-files,tatami}.mjs; then
             echo 'changed=true' >> "$GITHUB_OUTPUT"
           fi
       - name: Verify, archive and read back before publishing

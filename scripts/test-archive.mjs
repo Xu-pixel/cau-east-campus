@@ -10,7 +10,9 @@ import {archiveFile} from '../seasons/sceneStorage.mjs';
 const gl=process.argv.includes('--gl'),short=process.argv.includes('--short');
 const output=resolve('artifacts',gl?'archive-gl':'archive-gpu');
 await mkdir(output,{recursive:true});
-const browser=await launchBrowser(),page=await browser.newPage({viewport:{width:1120,height:692}});
+const browser=await launchBrowser();
+const context=await browser.newContext({viewport:{width:1120,height:692}});
+const page=await context.newPage();
 const server=await preview({configFile:false,build:{outDir:resolve('dist')},preview:{host:'127.0.0.1',port:0,open:false}});
 const base=server.resolvedUrls.local[0];
 const entry=base+'?device=desktop&light=8'+(gl?'&renderer=webgl':'')+'#39';
@@ -74,6 +76,37 @@ async function exists(){
   catch(e){if(e.name!=='NotFoundError')throw e;return false}
  },archiveFile)
 }
+// Two tabs share the same private browser profile and OPFS. A losing writer
+// must not wait for the winner's lock and then erase the winner's file.
+async function competingTab(){
+ const peer=await context.newPage();
+ try{
+  await peer.goto(base+'?map=1',{waitUntil:'domcontentloaded'});
+  await peer.evaluate(name=>new Promise((resolve,reject)=>{
+   window.ownership=navigator.locks.request(name,async()=>{
+    const root=await navigator.storage.getDirectory();
+    const writer=await (await root.getFileHandle(name,{create:true})).createWritable();
+    await writer.write('owned by the other tab');await writer.close();
+    const waiting=new Promise(done=>{window.releaseArchive=done});
+    resolve();await waiting
+   });
+   window.ownership.catch(reject)
+  }),archiveFile);
+  await open();await page.click('#storeButton');
+  await page.waitForFunction(()=>document.getElementById('storeState').textContent.includes('未能完成预存'));
+  assert.equal(await state(),'off');
+  await peer.evaluate(async name=>{
+   window.releaseArchive();await window.ownership;
+   const root=await navigator.storage.getDirectory();
+   const file=await (await root.getFileHandle(name)).getFile();
+   if(await file.text()!=='owned by the other tab')throw Error('Competing tab changed archive');
+   await root.removeEntry(name)
+  },archiveFile);
+  assert.equal(await exists(),false);
+  await page.keyboard.press('Escape');
+  console.log('Competing tab kept its archive and released its lock')
+ }finally{await peer.close()}
+}
 async function fill(){
  await open();
  await page.click('#storeButton');
@@ -89,6 +122,7 @@ try{
  assert.equal(await exists(),false);
  await run('warm');
  if(!short){
+  await competingTab();
   await open();await page.click('#storeButton');
   await page.waitForFunction(()=>document.querySelector('#storeState').textContent.includes('已压缩'));
   await page.click('#storeButton');
@@ -117,4 +151,4 @@ try{
  assert.equal(await exists(),false);
  assert.deepEqual(errors,[]);
  console.log('Archive verified and cleared')
-}finally{await browser.close();server.httpServer.closeAllConnections?.();await server.close()}
+}finally{await context.close();await browser.close();server.httpServer.closeAllConnections?.();await server.close()}

@@ -1,8 +1,9 @@
+import {vertexWriter} from '../grade/vertexWriter.mjs';
 // Cleared snow settles against the raised side of a curb. The top skin is
 // generated once, cell-culled with other snow and never uploaded per frame.
 export function curbSnow({surface:{sample,material}},edges,inlets,emit){
  const {sin,cos,round,abs,hypot,min,max,ceil}=Math;
- const P=[],N=[],UV=[],C=[],I=[],seen=new Set();
+ const packed=vertexWriter(),I=[],seen=new Set();
  let seed=3805,banks=0;
  const r=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
  for(const [x,z,u,v] of edges){
@@ -22,7 +23,7 @@ export function curbSnow({surface:{sample,material}},edges,inlets,emit){
    if(r()>.69+.16*sin(.17*X+.24*Z))continue;
    if(inlets.some(([px,pz])=>(X-px)**2+(Z-pz)**2<(len*.5+.53)**2))continue;
    const lift=.155+.146*r(),width=.167+lift*.94+r()*.09;
-   const resolution=ceil(len/.32),offset=P.length/3;
+   const resolution=ceil(len/.32),offset=packed.size;
    const strip=[];
    let valid=true;
    for(let i=0;i<=resolution;i++){
@@ -40,10 +41,9 @@ export function curbSnow({surface:{sample,material}},edges,inlets,emit){
     for(let k=0;k<=4;k++){
      const f=k/4,a=f*1.57,d=k===0?-.015:sin(a)*w;
      const offsetY=h*(cos(a)+(r()-.5)*.133*(1-f))-.013;
-     P.push(px+nx*d,m+offsetY,pz+nz*d);
      const side=sin(a)*.72,n=hypot(side,cos(a));
-     N.push(round(127*side*nx/n),round(127*cos(a)/n),round(127*side*nz/n));
-     UV.push(round(f*255),round(i*255/resolution));C.push(229,235,241,38);
+     packed.vertex([px+nx*d,m+offsetY,pz+nz*d],[127*side*nx/n,127*cos(a)/n,127*side*nz/n],
+      0xe5ebf1,38,round(f*255),round(i*255/resolution),1);
      if(k&&i){
       const q=offset+i*5+k;
       I.push(q-6,q-5,q,q-6,q,q-1)
@@ -53,7 +53,6 @@ export function curbSnow({surface:{sample,material}},edges,inlets,emit){
    banks++;j+=len
   }
  }
- if(I.length)emit({name:'23 冬季/融雪 路缘堆雪',shadow:false,position:Float32Array.from(P),
-  normal:Int8Array.from(N),color:Uint8Array.from(C),uv:Uint8Array.from(UV),index:Uint32Array.from(I)});
+ if(I.length)emit({name:'23 冬季/融雪 路缘堆雪',shadow:false,...packed.finish(),index:new Uint32Array(I)});
  return banks
 }

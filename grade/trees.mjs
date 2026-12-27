@@ -219,10 +219,13 @@ function taper(path,d,tip,power=1){
 
 // Parallel transport around curved leaders. Fluting twists from the root
 // buttresses up to the first fork. Duplicate the seam only on textured limbs.
-function wood(batch,tone,K,form){
+function wood(batch,tone,K,form,trimNearTrees){
  const {vertex,quad}=batch;
  const {phase,wash}=form;
  return function stem(path,radii,sides,color,mat=K.bark,lod=false,foot=false,cap=false){
+  // true is the near-only tier. The numeric tier 2 also appears in the
+  // medium canopy. Keep the path generation and all seeded draws intact.
+  if(trimNearTrees&&lod===true)return;
   const textured=foot||sides>=5;
   let u,prev,distance=0;
   for(let j=0;j<path.length;j++){
@@ -286,11 +289,11 @@ export function* groveBatches(api){
  }
 }
 
-function grow(form,{tone,K},woodwork,foliage,winter){
+function grow(form,{tone,K,trimNearTrees=false},woodwork,foliage,winter){
  const {x,z,phase,height:h,reach,thickness:d,fork,profile,bark,tint,near,background,old,veteran,wrapped,wash,species,tile,conifer,young}=form;
  const plane=species==='plane',fan=species==='ginkgo',pine=species==='pine',tulip=species==='tulip';
  const kind=plane?K.plane:conifer?K.pineBark:old||veteran||species==='pagoda'&&form.seed%3===0?K.furrow:K.bark;
- const stem=wood(woodwork,tone,K,form);
+ const stem=wood(woodwork,tone,K,form,trimNearTrees);
  const r=series(form.seed^0x12479),leaf=series(form.seed^0xae731),bud=series(form.seed^0x51d56);
  const lean=r(.018,old?.095:pine?.108:.056),sweep=r(.037,.101);
  const axis=y=>{
@@ -309,21 +312,25 @@ function grow(form,{tone,K},woodwork,foliage,winter){
  }
  // Keep sockets and all LODs on the identical physical junctions.
  function leaves(root,a,tilt,size,width,lod=false,toneScale=1){
+  // Sample before culling so later leaves keep their exact shape and tint.
+  const roll=leaf(-1.43,1.43)*(conifer?.54:1),twirl=leaf(-.21,.21);
+  const flip=leaf()<.5,shade=leaf(.88,1.16);
+  if(trimNearTrees&&lod===true)return;
   const {vertex,quad}=foliage;
   const k=conifer?K.needles:fan?K.ginkgo:K.leaf;
   const dir=[cos(a)*cos(tilt),sin(tilt),sin(a)*cos(tilt)];
-  const lat=[-sin(a),0,cos(a)],roll=leaf(-1.43,1.43)*(conifer?.54:1);
+  const lat=[-sin(a),0,cos(a)];
   const side=add(mul(lat,cos(roll)),cross(dir,lat),sin(roll));
   const bottom=add(root,dir,-size*.051),end=add(root,dir,size*.949);
-  const twist=mul(cross(dir,side),width*leaf(-.21,.21));
+  const twist=mul(cross(dir,side),width*twirl);
   const radial=[(root[0]-x)/reach,(root[1]/h-.54)*1.74,(root[2]-z)/reach];
   const open=min(1,hypot(...radial)*.82+max(0,radial[1])*.56);
   const n=unit(add([cos(a)*.62,.25+.45*dir[1],sin(a)*.62],radial,.93));
   // Two species share quadrant 1, with independent gutters. The four
   // consecutive corners also carry the basis for instanced close foliage.
   const [u,v,du]=atlasFrames[tile];
-  const l=leaf()<.5?u:u+du,b=u*2+du-l;
-  const dye=tone(tint,toneScale*leaf(.88,1.16)*(.79+.30*open));
+  const l=flip?u:u+du,b=u*2+du-l;
+  const dye=tone(tint,toneScale*shade*(.79+.30*open));
   const c0=tone(dye,.71+.13*open),c1=tone(dye,1.04+.13*open);
   const i=vertex(add(bottom,side,-width*.48),unit(add(n,side,-.67)),c0,k,l,v);
   vertex(add(bottom,side,width*.48),unit(add(n,side,.67)),c0,k,b,v);
@@ -336,10 +343,12 @@ function grow(form,{tone,K},woodwork,foliage,winter){
   const dir=[cos(a)*cos(tilt),sin(tilt),sin(a)*cos(tilt)];
   const w=add(mul(lat,cos(roll)),cross(dir,lat),sin(roll));
   const brush=plane&&bud()<.32?8+floor(bud(0,2)):fan?floor(bud(0,3)):tulip?floor(bud(1,5)):floor(bud(2,7));
+  const spread=bud(.74,1.21),shade=bud(.78,1.08),incline=bud(.27,.82),flip=bud()<.5;
+  if(trimNearTrees&&lod===true)return;
   const aspect=fan?.66:old?.94:.92;
   size*=young?.96:old?.97:veteran?1.32:1.28;
-  winter.card(brush,root,mul(dir,size),mul(w,size*aspect*bud(.74,1.21)),tone(0xc6bfba,bud(.78,1.08)),
-   unit([cos(a),bud(.27,.82),sin(a)]),lod,bud()<.5)
+  winter.card(brush,root,mul(dir,size),mul(w,size*aspect*spread),tone(0xc6bfba,shade),
+   unit([cos(a),incline,sin(a)]),lod,flip)
  }
  // Low pollarded crown. The arching scaffold persists under the seasonal
  // sprays, including the curved tips visible when the leaves have fallen.
@@ -459,7 +468,7 @@ function grow(form,{tone,K},woodwork,foliage,winter){
  if(wrapped){
   // The cloth sits above the bark, only in winter. End below the live
   // leaders and anchor the loose turn to the same curved centreline.
-  const cloth=0x26564a,sleeve=wood(winter,tone,K,form);
+  const cloth=0x26564a,sleeve=wood(winter,tone,K,form,trimNearTrees);
   const tip=baseY+.116;
   const sleevePath=nodes.filter(y=>y<=baseY).concat(tip);
   const wrapRadius=y=>d*(1.128-.205*y/baseY)+.014;
@@ -469,7 +478,7 @@ function grow(form,{tone,K},woodwork,foliage,winter){
    sleeve([trunk(y-.033),trunk(y+.041)],[D,D+.003],14,tone(cloth,1.23),K.wrap,true)
   }
   let prev;
-  for(let j=0;j<24;j++){
+  if(!trimNearTrees)for(let j=0;j<24;j++){
    const t=j/23,a=phase+t*tau*1.36,y=baseY-.218+.344*t+.012*sin(a*2);
    const radius=wrapRadius(y)+.011+.047*max(0,6*t-5);
    const i=winter.vertex(lift(trunk(y),a,radius,-.051),[cos(a),0,sin(a)],cloth,K.wrap,round(255*t));

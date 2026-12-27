@@ -177,10 +177,17 @@ export async function readArchive(file,key,advance=()=>{}){
  }
  await Promise.all([reader(),reader(),reader()]);
  const result=Object.assign(all.pop(),all.pop(),all.pop());
- requireValue(result?.shoots instanceof Map&&result?.data?.surface?.indices&&result?.wear&&result?.surface?.data);
+ // The worker transfers these buffers after it has streamed the meshes.
+ // Reject incomplete grids here, while a clean rebuild is still possible.
+ const view=ArrayBuffer.isView;
+ const grid=g=>g?.offsets instanceof Map&&view(g.indices)&&view(g.planes);
+ requireValue(result?.shoots instanceof Map&&grid(result.data?.surface)&&view(result.wear)&&view(result.surface?.data));
+ if(result.planting)requireValue(grid(result.planting.cells)&&grid(result.planting.backdrop));
+ for(const row of result.shoots.values())requireValue(view(row));
  for(const batch of all){
   requireValue(Array.isArray(batch)&&batch.length&&batch.length<=32);
-  for(const m of batch)requireValue(m.position?.length&&m.normal&&m.color&&m.uv&&m.cells?.every(c=>c.index))
+  for(const m of batch)requireValue(m?.position?.length&&view(m.position)&&view(m.normal)&&view(m.color)&&
+   view(m.uv)&&Array.isArray(m.cells)&&m.cells.every(c=>view(c?.index)))
  }
  return {batches:all,result,bytes:file.size}
 }

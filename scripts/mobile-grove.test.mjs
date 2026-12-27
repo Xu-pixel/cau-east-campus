@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import {test} from 'bun:test';
 import {mobileGrove,prepareMesh} from '../seasons/geometry-builder.mjs';
 import {shootIndex} from '../seasons/leaf-template.mjs';
+import {grove} from '../grade/trees.mjs';
+import {K} from '../grade/site.mjs';
+import {weepingPagoda} from '../grade/treeForms.mjs';
 
 function specimen(name){
  const p=[],uv=[],c=[],n=[],index=[];
@@ -49,4 +52,23 @@ test('Phone simplification leaves buildings, sculptures, ground cover and single
   const original=structuredClone(b);
   mobileGrove(b);assert.deepEqual(b,original)
  }
+});
+
+test('Direct phone trees match compacted full groves including winter wrap, shoots and leaf tint',()=>{
+ const plants=[
+  [40.54,54.94,11.2,3.83,0],[25,-24,9,3,3],[-45.53,343,12,4,2],
+  [15,11,7,2,weepingPagoda],[22,19,9,2,1],[29,17,8,3,4],[58,-9,10,3,5],
+  [108,311,8,3,2],[-157.39,-4.83,11,3,0],[74.5,1,10,3,6]
+ ];
+ function draw(trimNearTrees){
+  const meshes=[];
+  const tone=(c,f)=>[16,8,0].reduce((v,i)=>v+(Math.min(255,Math.round((c>>i&255)*f))<<i),0);
+  grove({plants,K,tone,trimNearTrees,emit:m=>meshes.push(m)});
+  return meshes
+ }
+ const full=draw(false);
+ assert(full.some(m=>m.index.length>m.lodCount));
+ assert(full.some(m=>m.farCount>0&&m.farCount<m.lodCount));
+ full.forEach(mobileGrove);
+ assert.deepEqual(draw(true),full)
 });

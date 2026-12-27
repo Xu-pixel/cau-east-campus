@@ -39,6 +39,8 @@ self.onmessage=async({data})=>{
     const written=await withArchiveLock(async()=>{
      const {generateCampus}=await import('./geometry-builder.mjs');
      const root=await navigator.storage.getDirectory();
+     // Only the lock owner can mark a file as pending or clean up a write.
+     self.postMessage({writing:true});
      const file=await root.getFileHandle(archiveFile,{create:true});
      return writeArchive(await file.createWritable(),key,
       (save,drain)=>generateCampus(data,save,()=>{},drain),storing=>self.postMessage({storing}))
@@ -57,7 +59,11 @@ self.onmessage=async({data})=>{
       const file=await root.getFileHandle(archiveFile);
       advance(35,210,'读取本机预存');
       return await readArchive(await file.getFile(),key,f=>advance(35+Math.floor(f*39),210))
-     }catch{
+     }catch(error){
+      if(error.name==='NotFoundError')return null;
+      // Access can be revoked temporarily. Do not erase a valid archive
+      // merely because its handle or stream is currently unavailable.
+      if(error instanceof DOMException&&error.name!=='DataError')throw error;
       await removeArchive();return null
      }
     });
@@ -74,7 +80,8 @@ self.onmessage=async({data})=>{
   }
   if(!result){
    const {generateCampus}=await import('./geometry-builder.mjs');
-   result=await generateCampus(data,emit,advance)
+   result=await generateCampus(data,emit,advance,undefined,
+    data.layout?layout=>self.postMessage({layout}):null)
   }
   flush();
   const {planting,shoots}=result;

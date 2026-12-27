@@ -121,18 +121,24 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
  const {parts,attach}=campusMeshes(scene,primary),visibility=viewFilter(parts);
  const patina=uniform(1),wind=uniform(new T.Vector4(0,.82,0,0));
  advance?.(37,240,'图书馆与广场');
- const [{data,K,plazaBands,wear,surface,planting:roots,shoots:branchesByCell},
-  {shrub,leaf,winter,markings}]=await lifetime.run(()=>Promise.all([
-   loadCampus({gpu:true,wood:bank.wood?.image,mobile:options.device==='mobile'},mesh=>{lifetime.check();attach(mesh)},advance,options.store),plantTextures()
-  ]));
- const hull=shadowReceivers(data);
- const cracks=texture(prepareLampMap(bank.cracks,data,parts));
- const tile=i=>{
-  const {data,width:w}=surface;
-  const a=new T.DataTexture(data.subarray(i*4*w*w,(i+1)*4*w*w),w,w);
-  a.minFilter=T.LinearMipmapLinearFilter;a.magFilter=T.LinearFilter;a.generateMipmaps=true;
-  a.wrapS=a.wrapT=T.RepeatWrapping;a.anisotropy=8;a.needsUpdate=true;return texture(a)
- };
+ // WebGPU builds the same materials while the worker finishes trees and
+ // terrain. Cached archives and the main-thread fallback have no early layout.
+ let announce;
+ const early=new Promise(resolve=>{announce=resolve});
+ const model=loadCampus({gpu:true,wood:bank.wood?.image,mobile:options.device==='mobile'},
+  mesh=>{lifetime.check();attach(mesh)},advance,options.store,announce);
+ const [plan,{shrub,leaf,winter,markings}]=await lifetime.run(()=>
+  Promise.all([Promise.race([early,model]),plantTextures()]));
+ const {K,plazaBands}=plan;
+ const cracks=texture(bank.cracks);
+ // Compile only. Each distinct binding gets its own tiny, filterable
+ // texture. No pixels are drawn before the real maps have replaced them.
+ function pendingMap(){
+  const t=new T.DataTexture(new Uint8Array(4),1,1);
+  t.magFilter=t.minFilter=T.LinearFilter;t.needsUpdate=true;
+  return texture(t)
+ }
+ const noise=pendingMap(),granite=pendingMap(),occ=pendingMap(),bounceMap=pendingMap();
  // Same binding layout for the procedural fallback and the PBR array.
  function fallbackBark(){
   const src=barkTexture(T),{data,width,height}=src.image;
@@ -141,7 +147,7 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
   tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.needsUpdate=true;
   return tex
  }
- const noise=tile(0),granite=tile(1),bark=texture(bank.wood??fallbackBark());
+ const bark=texture(bank.wood??fallbackBark());
  // Only the lookup and its mip chain are sampled by the three main passes.
  const solar=uniform(new T.Vector3()),winterClear=uniform(0);
  const atlasSky=new T.RenderTarget(...budget.atlas,{type:T.HalfFloatType,depthBuffer:false});
@@ -161,19 +167,6 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
   camera.coordinateSystem=T.WebGPUCoordinateSystem;
   return {span,rt,camera,matrix:uniform(new T.Matrix4()),tex:texture(rt.texture),center:v(1e4,0,1e4)}
  });
- const planting=undergrowth(roots),crowns=canopy(branchesByCell);
- for(const m of parts){
-  const attrs=m.geometry.attributes;
-  attrs.normal.normalized=attrs.normal.itemSize===4;attrs.tint.normalized=true;
- }
- const irradiance=bakedLight(T,lightChange,data);
- await lifetime.run(yieldToBrowser);
- advance?.(81,240,'环境光照与标牌');
- const occ=texture(occlusionMap(data,wear));
- await lifetime.run(yieldToBrowser);
- const {geometry,atlas}=textSigns(data);
- advance?.(85);
- await lifetime.run(()=>progress('正在加载天空与玻璃反射'));
  const tint=attribute('tint','vec4'),id=tint.a.mul(255).round();
  // The alpha channel of the HDR buffer holds distance. Use stratified
  // coverage at cutout edges instead of writing sample coverage into alpha.
@@ -229,8 +222,6 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
   const z=float(.5).sub(positionWorld.dot(sun).div(2400)),d=z.mul(255);
   return vec4(d.floor().div(255),d.fract(),0,cover.a)
  })());
- // Only one precomputed volume resides on the GPU at a time.
- const bounceMap=texture(irradiance.volume);
  const useBake=uniform(new URLSearchParams(location.search).get('gi')==='0'?0:1);
  const env=wgslFn(lightingSource+'\n'+pavingSource(plazaBands));
  const capturePlane=uniform(new T.Vector4()),surfacePlane=uniform(new T.Vector4());
@@ -268,14 +259,67 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
  })()));
  const woodMaterial=nodeMaterial(primary.fragmentNode);
  woodMaterial.positionNode=foliageMaterial.positionNode;
+ const reflected=nodeMaterial(cutoutShade(false,true));
+ const dome=new T.Mesh(new T.SphereGeometry(1120,36,24),nodeMaterial(shade(positionWorld,vec3(0,1,0),vec4(1,1,1,1),vec4(1),vec2zero(),true)));
+ function vec2zero(){return N.vec2(0)}
+ dome.material.side=T.BackSide;dome.material.depthWrite=false;dome.renderOrder=5;dome.frustumCulled=false;
+ // One depth format per quality path. Resize never changes the sample
+ // count of a live pipeline or the dimensions of the display canvas twice.
+ const makeTarget=samples=>new T.RenderTarget(4,4,{
+  type:T.HalfFloatType,depthTexture:new T.DepthTexture(4,4,T.FloatType),samples
+ });
+ // Keep depth sample counts stable for the two pipelines. Movement never
+ // reallocates the main target or changes the canvas dimensions.
+ const single=makeTarget(0),film=makeTarget(4);
+ const mirror=new CampusCamera();
+ const shaders=[primary,woodMaterial,fixedMask,foliageMaterial];
+ const prepared=new Set([...shaders,reflected,dome.material]);
+ prepared.forEach(reverseDepth);
+ // r180 can update cached sampler templates. Other backends, OPFS hits
+ // and cooperative builds take the original final-compile path only.
+ const overlap=!plan.data&&parts.length>0&&renderer._nodes?.nodeBuilderCache instanceof Map;
+ function precompile(){
+  if(!overlap)return;
+  const geometry=parts.reduce((g,m)=>m.geometry.attributes.position.count<g.attributes.position.count?m.geometry:g,parts[0].geometry);
+  geometry.attributes.tint.normalized=true;
+  return compileCampus({renderer,scene,cam,mirror,parts:shaders.map(material=>({geometry,material})),
+   dome,reflected,target:quality==='fine'?film:single,liquid})
+ }
+ const [{data,wear,surface,planting:roots,shoots:branchesByCell}]=await lifetime.run(()=>
+  Promise.all([model,precompile()]));
+ const hull=shadowReceivers(data);
+ prepareLampMap(bank.cracks,data,parts);
+ const tile=i=>{
+  const {data,width:w}=surface;
+  const a=new T.DataTexture(data.subarray(i*4*w*w,(i+1)*4*w*w),w,w);
+  a.minFilter=T.LinearMipmapLinearFilter;a.magFilter=T.LinearFilter;a.generateMipmaps=true;
+  a.wrapS=a.wrapT=T.RepeatWrapping;a.anisotropy=8;a.needsUpdate=true;return a
+ };
+ const planting=undergrowth(roots),crowns=canopy(branchesByCell);
+ for(const m of parts){
+  const attrs=m.geometry.attributes;
+  attrs.normal.normalized=attrs.normal.itemSize===4;attrs.tint.normalized=true;
+ }
+ const irradiance=bakedLight(T,lightChange,data);
+ await lifetime.run(yieldToBrowser);
+ advance?.(81,240,'环境光照与标牌');
+ const tiles=[tile(0),tile(1)],maps=[...tiles,tiles[1],occlusionMap(data,wear),irradiance.volume];
+ replaceTextures([noise,granite,fake,occ,bounceMap],maps,overlap?renderer:null);
+ await lifetime.run(yieldToBrowser);
+ const {geometry,atlas}=textSigns(data);
+ advance?.(85);
+ await lifetime.run(()=>progress('正在加载天空与玻璃反射'));
+ function hasMask(indices,colors){
+  for(let j=0;j<indices.length;j++)if(needsMask[colors[4*indices[j]+3]])return true;
+  return false
+ }
  for(const m of parts){
   const g=m.geometry,colors=g.attributes.tint.array;
   if(m.userData.railing)m.material=glassRail;
   else if(m.userData.zone===14)m.material=m.name.includes('枝干_')?woodMaterial:foliageMaterial;
-  else if(g.index.array.some(i=>needsMask[colors[4*i+3]]))m.material=fixedMask;
+  else if(hasMask(g.index.array,colors))m.material=fixedMask;
   m.userData.mainMaterial=m.material
  }
- const reflected=nodeMaterial(cutoutShade(false,true));
  const signs=new T.Mesh(geometry,nodeMaterial(Fn(()=>{
   const a=texture(atlas);a.a.lessThan(.32).discard();
   const lit=N.max(sky.y.mul(1.5),attribute('shine','float').mul(2.13).add(.26));
@@ -283,9 +327,6 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
  })()));
  signs.material.polygonOffset=true;signs.material.polygonOffsetFactor=-1;signs.material.polygonOffsetUnits=-1;
  signs.renderOrder=1;scene.add(signs);
- const dome=new T.Mesh(new T.SphereGeometry(1120,36,24),nodeMaterial(shade(positionWorld,vec3(0,1,0),vec4(1,1,1,1),vec4(1),vec2zero(),true)));
- function vec2zero(){return N.vec2(0)}
- dome.material.side=T.BackSide;dome.material.depthWrite=false;dome.renderOrder=5;dome.frustumCulled=false;
  scene.add(dome);
  const sunlight=[sun,key,sky,look,climate,shadowCams[0].matrix,shadowCams[1].matrix,shadowCams[0].tex,shadowCams[1].tex];
  const hashSource=lightingSource.slice(lightingSource.indexOf('fn hash2('),lightingSource.indexOf('fn coverage('));
@@ -296,17 +337,11 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
  const garden=planting.attach(scene,[...sunlight,sampler(occ)],shadowFunctions,data.surface.sample,patina,occ.value.image.data,wind);
  // Include instanced vegetation, the dome and signed polygon offsets, but
  // leave the shadow override and screen-space passes outside this set.
- const materials=new Set([reflected]);
- scene.traverse(o=>{if(o.isMesh)materials.add(o.material)});
- materials.forEach(reverseDepth);
- // One depth format per quality path. Resize never changes the sample
- // count of a live pipeline or the dimensions of the display canvas twice.
- const makeTarget=samples=>new T.RenderTarget(4,4,{
-  type:T.HalfFloatType,depthTexture:new T.DepthTexture(4,4,T.FloatType),samples
+ scene.traverse(o=>{
+  if(o.isMesh&&!prepared.has(o.material)){
+   reverseDepth(o.material);prepared.add(o.material)
+  }
  });
- // Keep depth sample counts stable for the two pipelines. Movement never
- // reallocates the main target or changes the canvas dimensions.
- const single=makeTarget(0),film=makeTarget(4);
  let target,layout,mirrorWidth,mirrorHeight;
  const sceneSize={width:0,height:0};
  const post=postChain(renderer,cam,{lens,shared,exposure,look,sun,key,solar,shadow:shadowCams[0]});
@@ -393,7 +428,6 @@ export async function init(canvas,quality=recommendedQuality(),starter,lightChan
   }
   scene.overrideMaterial=null;dome.visible=signs.visible=true;dirty=false;visibility.restore(active)
  }
- const mirror=new CampusCamera();
  function reflectCamera(source,out,axis,offset,side,plane){
   // The camera also sees foreground-only geometry such as the rider.
   // Mirror targets use the campus layer, matching the solar shadow cameras.

@@ -16,7 +16,10 @@ function patchGeometry(b){
  for(let i=0,j=0;i<b.normal.length;i+=3,j+=4){
   n[j]=b.normal[i];n[j+1]=b.normal[i+1];n[j+2]=b.normal[i+2]
  }
- const coords=Uint16Array.from(b.uv,x=>x*257);
+ // Widen the byte range exactly without allocating an iterator result
+ // and calling a mapper for every UV component of the campus.
+ const coords=new Uint16Array(b.uv.length);
+ for(let i=0;i<coords.length;i++)coords[i]=b.uv[i]*257;
  return {...b,normal:n,uv:coords}
 }
 
@@ -75,10 +78,10 @@ export function prepareMesh(b,gpu){
 
 // Shared by the module worker and the cooperative fallback. Mesh order,
 // survey coordinates and LOD ranges must match the offline scene.
-export async function generateCampus({gpu,wood,mobile=false},emit,advance,pause){
+export async function generateCampus({gpu,wood,mobile=false},emit,advance,pause,layout){
  const use=useFields(),crowns=shootIndex(),planting=plantingIndex(),plazaBands=[];
  const send=b=>emit(prepareMesh(b,gpu));
- const options={filteredJoints:gpu,plazaBands:gpu?plazaBands:null,emit(b){
+ const options={trimNearTrees:mobile,filteredJoints:gpu,plazaBands:gpu?plazaBands:null,emit(b){
   if(mobile)mobileGrove(b);
   if(gpu){
    displaceBark(b,K,wood);
@@ -91,7 +94,13 @@ export async function generateCampus({gpu,wood,mobile=false},emit,advance,pause)
   }
   send(b)
  }};
- const data=pause?await buildInteractive(options,advance,pause):build(options,advance);
+ // The plaza is complete at the first batch boundary after its rows
+ // appear. Its pigments and material IDs are the only generated WGSL inputs.
+ const report=layout?(...args)=>{
+  if(layout&&plazaBands.length){layout({K,plazaBands});layout=null}
+  advance(...args)
+ }:advance;
+ const data=pause?await buildInteractive(options,report,pause):build(options,report);
  advance(79,240,'路缘与地表细节');
  if(gpu)use.inlets.push(...roadInlets(data,use.markings,send));
  curbSnow(data,use.edges,use.inlets,send);

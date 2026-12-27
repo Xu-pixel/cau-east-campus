@@ -114,3 +114,21 @@ test('WebGL and unrelated WebGPU meshes retain the original vertex stream',()=>{
  assert.equal(other.normal.length,16*4);
  assert.equal(other.cells[0].index,b.index)
 });
+
+test('Interleaved cell draws preserve first-seen order, winding and independent transfer buffers',()=>{
+ for(const Type of [Uint16Array,Uint32Array]){
+  const index=new Type([240,241,242,0,1,2,242,241,240,1,2,0,2,0,1,241,242,240]);
+  const mesh=batch('25 校园/试验楼',243,index);
+  mesh.farCount=6;mesh.lodCount=12;
+  const out=partitionMesh(mesh),[right,left]=out.cells;
+  assert.equal(out.cells.length,2);
+  assert.deepEqual(right.index,new Type([240,241,242,242,241,240,241,242,240]));
+  assert.deepEqual(left.index,new Type([0,1,2,1,2,0,2,0,1]));
+  for(const c of out.cells){
+   assert.equal(c.far,3);assert.equal(c.lod,6);
+   assert.equal(c.index.byteLength,c.index.buffer.byteLength)
+  }
+  assert.deepEqual(transfer(out).cells[0].index,new Type([240,241,242,242,241,240,241,242,240]));
+  assert.equal(index.length,18)
+ }
+});
