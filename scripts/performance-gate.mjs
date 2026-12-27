@@ -9,6 +9,9 @@ import {driverValid,limits,percentile,privatePages,violations} from './render-bu
 
 const argv=process.argv.slice(2),soft=!!process.env.CAU_CI,gl=soft||argv.includes('--gl');
 const profile=soft?'software':gl?'gl':'gpu',platform=process.platform;
+const expected=soft?process.env.CAU_BUDGET_DRIVER||'swiftshader':undefined;
+if(soft&&!['swiftshader','llvmpipe'].includes(expected))throw Error('Unknown software renderer: '+expected);
+const openBrowser=()=>launchBrowser({mesa:expected==='llvmpipe'});
 const out='artifacts/perf/'+profile+'.json',wait=ms=>new Promise(done=>setTimeout(done,ms));
 const clock=()=>Math.round(performance.now()),round=x=>Math.round(x*10)/10;
 mkdirSync('artifacts/perf',{recursive:true});
@@ -66,7 +69,7 @@ async function monitor(browser){
 // build. A missing Chromium driver or an unreadable /proc is not an app pass.
 async function preflight(){
  if(!soft)throw Error('The runner probe expects CAU_CI=1');
- const browser=await launchBrowser();let end;
+ const browser=await openBrowser();let end;
  try{
   const page=await browser.newPage();
   end=await monitor(browser);
@@ -75,7 +78,7 @@ async function preflight(){
    const info=ctx?.getExtension('WEBGL_debug_renderer_info');
    return info?ctx.getParameter(info.UNMASKED_RENDERER_WEBGL):null
   });
-  if(!driverValid(profile,driver))throw Error('SwiftShader unavailable: '+driver);
+  if(!driverValid(profile,driver,expected))throw Error('Expected '+expected+', got '+driver);
   await end.ready();
   const done=end;end=null;
   return {browser:browser.version(),platform,driver,...await done()}
@@ -158,7 +161,7 @@ function instrument({soft,frames}){
   if(dirty&&probe.record){
    probe.times.push(performance.now());
    if(!document.body.classList.contains('walking'))probe.leftWalk=true;
-   if(soft&&(probe.times.length===1||probe.times.length===frames))
+   if(soft)
     console.log('[budget] refresh',probe.times.length,'/',frames,Math.round(performance.now()),'ms');
    if(probe.times.length===frames){
     probe.record=false;
@@ -169,9 +172,11 @@ function instrument({soft,frames}){
  }
  requestAnimationFrame(sample);
  // Start in the input task itself. An extra round trip through the browser
- // driver can cost several whole SwiftShader frames on a shared CPU.
+ // driver can cost several whole software frames on a shared CPU.
  window.addEventListener('keydown',event=>{
   if(event.code==='ArrowRight'&&probe.armed){
+   // Ignore any pending stationary draw that preceded the key event.
+   dirty=false;
    probe.armed=false;
    probe.record=true
   }
@@ -243,7 +248,7 @@ function mapHeading(){
  }finally{delete ctx.rotate}
  return yaw
 }
-async function benchmark(folder,name){
+async function benchmark(folder,name,onDeadline){
  const started=clock(),assets=new Set(readdirSync(resolve(folder,'assets')));
  const server=Bun.serve({hostname:'127.0.0.1',port:0,fetch(req){
   const path=new URL(req.url).pathname;
@@ -251,12 +256,19 @@ async function benchmark(folder,name){
   if(path.startsWith('/assets/')&&assets.has(path.slice(8)))return new Response(Bun.file(resolve(folder,path.slice(1))));
   return new Response(null,{status:404})
  }});
- let browser,end,timer;
+ let browser,end,timer,forceExit;
  try{
-  browser=await launchBrowser();
+  browser=await openBrowser();
   // Two isolated profiles must fit in one CI job, including build time.
   // Cut off a wedged browser rather than compounding the stage timeouts.
-  timer=setTimeout(()=>void browser.close({reason:'Benchmark exceeded its run budget'}),soft?22*60_000:4*60_000);
+  timer=setTimeout(()=>{
+   const reason=name+' benchmark exceeded its run budget';
+   onDeadline(reason);
+   // A hung renderer can also block CDP shutdown. Do not keep an idle
+   // Actions runner alive for the rest of the job after a failed sample.
+   forceExit=setTimeout(()=>process.exit(1),15_000);
+   void browser.close({reason}).catch(()=>{})
+  },soft?22*60_000:4*60_000);
   // WebGL fine supersamples to at least 1.25x. Request 1.5x explicitly.
   const page=await browser.newPage(gl?{viewport:{width:1280,height:720},deviceScaleFactor:1.5}:
     {viewport:{width:1920,height:1080},deviceScaleFactor:1});
@@ -279,7 +291,7 @@ async function benchmark(folder,name){
   await page.waitForFunction(()=>window.frameProbe.ready>0,null,{timeout:limits[profile].first3Dms+15_000});
   const {first3Dms,sceneReadyMs,detected,from}=await page.evaluate(readyScene,{soft,gl});
   console.log(name,'first visible 3D',first3Dms,'ms, full scene',sceneReadyMs,'ms');
-  if(detected.backend!==(gl?'WebGL 2':'WebGPU')||!driverValid(profile,detected.adapter))
+  if(detected.backend!==(gl?'WebGL 2':'WebGPU')||!driverValid(profile,detected.adapter,expected))
    throw Error('Unverified '+profile+' context: '+JSON.stringify(detected));
   await page.keyboard.down('ArrowRight');
   await page.waitForFunction(()=>!!window.frameProbe.to||window.frameProbe.loss,null,{timeout:soft?880_000:45_000,polling:250});
@@ -303,8 +315,12 @@ async function benchmark(folder,name){
   console.log(name,report);
   return {...report,intervals:intervals.map(round)}
  }finally{
-  clearTimeout(timer);
-  try{if(end)await end()}finally{await browser?.close();server.stop(true)}
+  try{
+   try{if(end)await end()}finally{await browser?.close()}
+  }finally{
+   clearTimeout(timer);clearTimeout(forceExit);server.stop(true)
+  }
+  if(forceExit)throw Error(name+' benchmark timed out')
  }
 }
 if(argv.includes('--preflight')){
@@ -315,15 +331,20 @@ if(argv.includes('--preflight')){
 }else{
 const i=argv.indexOf('--base');
 if(i>=0&&!argv[i+1])throw Error('Supply the baseline dist directory');
-const record={limits:limits[profile],before:null,after:null,failures:[],stage:i>=0?'base':'candidate'};
+const record={expected,limits:limits[profile],before:null,after:null,failures:[],stage:i>=0?'base':'candidate'};
 const save=()=>writeFileSync(out,JSON.stringify(record,null,2)+'\n');
+function onDeadline(reason){
+ console.error(reason);
+ record.failures.push(reason);
+ save()
+}
 try{
  save();
  if(i>=0){
-  record.before=await benchmark(argv[i+1],'base');
+  record.before=await benchmark(argv[i+1],'base',onDeadline);
   record.stage='candidate';save()
  }
- record.after=await benchmark('dist','candidate');
+ record.after=await benchmark('dist','candidate',onDeadline);
  record.failures=violations(record.after,record.before);
  record.stage='complete';
  if(record.failures.length)throw Error(record.failures.join('\n'));

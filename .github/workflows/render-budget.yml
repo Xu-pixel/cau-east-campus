@@ -16,6 +16,9 @@ jobs:
       cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 52
+    env:
+      # Only this workflow uses Mesa. Regular previews keep SwiftShader.
+      CAU_BUDGET_DRIVER: llvmpipe
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -29,22 +32,26 @@ jobs:
           CAU_CI: '1'
         run: |
           bun install --frozen-lockfile
-          bun run test:budget --preflight
+          timeout -k 15s 2m xvfb-run -a -s '-screen 0 2560x1440x24' bun run test:budget --preflight
       - name: Build and measure 1080p in two fresh browser profiles
         env:
           CAU_ASSET_DIR: ${{ runner.temp }}/campus-budget-cache
           CAU_CI: '1'
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
+          # Keep enough time to write the diagnostics even if Chromium wedges.
+          measure() {
+            timeout -k 15s 46m xvfb-run -a -s '-screen 0 2560x1440x24' bun run test:budget "$@"
+          }
           CAU_PREVIEW_ASSETS=1 bun run build
           if [ -n "$BASE" ]; then
             before="$RUNNER_TEMP/budget-base"
             mkdir -p "$before"
             git archive "$BASE" | tar -x -C "$before"
             (cd "$before" && bun install --frozen-lockfile && bun run build)
-            bun run test:budget --base "$before/dist"
+            measure --base "$before/dist"
           else
-            bun run test:budget
+            measure
           fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()

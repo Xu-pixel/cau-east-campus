@@ -3,7 +3,7 @@
 export const limits={
  gpu:{first3Dms:32_000,privateMiB:3900,frameP95ms:100},
  gl:{first3Dms:45_000,privateMiB:3900,frameP95ms:155},
- // SwiftShader serializes submissions in bursts. A 9-frame "P95" is just
+ // CPU renderers can submit in bursts. A 9-frame "P95" is just
  // the single slowest frame. Compare medians, keep a distinct stall limit.
  software:{first3Dms:215_000,privateMiB:3850,frameP50ms:60_000,frameMaxms:140_000,windowMs:495_000}
 };
@@ -12,9 +12,12 @@ const relative={
 };
 // Do not mistake a privacy-redacted name, the HUD's anonymous label or a
 // software Vulkan adapter for evidence of hardware acceleration.
-export function driverValid(profile,adapter){
+export function driverValid(profile,adapter,expected){
  if(typeof adapter!=='string'||!adapter.trim())return false;
- if(profile==='software')return /SwiftShader/i.test(adapter);
+ if(profile==='software'){
+  const driver=adapter.match(/\b(swiftshader|llvmpipe)\b/i)?.[1].toLowerCase();
+  return !!driver&&(!expected||driver===expected)
+ }
  if(/swiftshader|llvmpipe|softpipe|software|rasterizer|basic render|\bWARP\b|fallback/i.test(adapter))return false;
  return /NVIDIA|GeForce|Radeon|\bAMD\b|Intel|Apple|Qualcomm|Adreno|ARM\b|Mali\b|PowerVR|Imagination|Samsung|Broadcom/i.test(adapter)
 }
@@ -46,11 +49,11 @@ export function violations(report,reference){
     current.quality!=='fine'||current.device!=='desktop')bad.push('Profile mismatch: expected desktop fine 1920x1080 with the requested driver');
   if(!Number.isInteger(current.frames)||(soft?current.frames!==9:current.frames<120)||!Number.isInteger(current.samples)||current.samples<5)
    bad.push('Insufficient frame or memory samples');
-  if(!driverValid(profile,current.adapter))bad.push(soft?'Expected SwiftShader':'Unverified hardware adapter');
+  if(!driverValid(profile,current.adapter))bad.push(soft?'Expected SwiftShader or llvmpipe':'Unverified hardware adapter');
   if(!validTurn(current.turn,profile!=='gpu'))bad.push((current===report?'Candidate':'Baseline')+' missing #1 right turn or full winter scene');
   if(soft&&(current.frameP50ms>current.frameMaxms||current.windowMs<current.frameMaxms||
     current.windowMs>current.frames*current.frameMaxms+1))
-   bad.push('Expected valid SwiftShader intervals');
+   bad.push('Expected valid software intervals');
  }
  if(reference&&report.adapter!==reference.adapter)bad.push('Different graphics adapters');
  if(reference&&report.turn?.from?.slot!==reference.turn?.from?.slot)bad.push('Different light slots');

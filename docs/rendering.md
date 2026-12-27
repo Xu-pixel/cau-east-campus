@@ -163,7 +163,7 @@ bun run test:budget --base ../baseline/dist
 bun run test:budget --gl --base ../baseline/dist
 ```
 
-[Campus 1080p](../.github/workflows/render-budget.yml)在新的 PR 代码和目标分支变更时单独运行。先用无界面 Chrome 检查 SwiftShader 和进程内存计数，再用同一运行器、两个全新浏览器环境比较目标提交和待合并版本。工作流手动启动时只检查绝对上限。基线或候选缺少指标、自动重载、渲染失败、图形中断、两端驱动或尺寸不一致都会报错。结果存为 `artifacts/perf/*.json`，工作流保留 7 天。
+[Campus 1080p](../.github/workflows/render-budget.yml)在新的 PR 代码和目标分支变更时单独运行。在 Linux 上用 [Xvfb](https://playwright.dev/docs/ci#running-headed) 启动 Chrome，选用 [Mesa llvmpipe](https://docs.mesa3d.org/envvars.html#envvar-GALLIUM_DRIVER) 软件渲染。先检查实际 WebGL 驱动和进程内存计数，再用同一运行器、两个全新浏览器环境比较目标提交和待合并版本。两次采样均须确认使用 llvmpipe。常规 PR 画面对比默认仍使用 SwiftShader。工作流手动启动时只检查绝对上限。基线或候选缺少指标、自动重载、渲染失败、图形中断、两端驱动或尺寸不一致都会报错。结果存为 `artifacts/perf/*.json`，工作流保留 7 天。
 
 | 预算 | 三维入口开放 | 渲染进程私有内存 | 1920 × 1080 绘制提交间隔 |
 | --- | ---: | ---: | --- |

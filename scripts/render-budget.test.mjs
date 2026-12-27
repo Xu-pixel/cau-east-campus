@@ -1,5 +1,5 @@
 import {test,expect} from 'bun:test';
-import {privatePages,percentile,violations} from './render-budget.mjs';
+import {driverValid,privatePages,percentile,violations} from './render-budget.mjs';
 
 const from={place:'1',mode:'3',slot:'170',detail:'ready',light:'ready',draw:'full',walking:false};
 const to={...from,walking:true},turn={from,to,leftWalk:false,radians:2.64};
@@ -32,6 +32,14 @@ test('software gate compares sustained frame cost and checks absolute stalls sep
  const sw={...report,profile:'software',platform:'linux',adapter:'SwiftShader',backend:'WebGL 2',
   frames:9,frameP50ms:10_000,frameMaxms:20_000,windowMs:100_000};
  expect(violations({...sw,frameMaxms:50_000},sw)).toEqual([]);
+ const mesa={...sw,adapter:'ANGLE (Mesa, llvmpipe (LLVM 20, 256 bits), OpenGL 4.5)'};
+ expect(violations(mesa,mesa)).toEqual([]);
+ expect(violations(mesa,sw)).toContain('Different graphics adapters');
+ expect(driverValid('software',mesa.adapter,'llvmpipe')).toBe(true);
+ expect(driverValid('software',sw.adapter,'llvmpipe')).toBe(false);
+ expect(driverValid('software',mesa.adapter,'swiftshader')).toBe(false);
+ expect(driverValid('software','Intel Graphics','llvmpipe')).toBe(false);
+ expect(driverValid('gl',mesa.adapter)).toBe(false);
  for(const change of [{frameMaxms:146_000},{frameP50ms:18_000},{adapter:'hardware'},
   {frameP50ms:0},{frames:8},{samples:NaN},{windowMs:0},{windowMs:175_000}]){
   expect(violations({...sw,...change},sw).length).toBeGreaterThan(0)
