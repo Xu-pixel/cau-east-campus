@@ -84,7 +84,7 @@ async function preflight(){
  }
 }
 
-function instrument(){
+function instrument({soft,frames}){
  localStorage.setItem('cau.graphics.v1',JSON.stringify({quality:'fine',ground:'auto'}));
  const probe=window.frameProbe={ready:0,present:0,times:[],record:false,loss:false,leftWalk:false};
  probe.pose=()=>{
@@ -93,9 +93,21 @@ function instrument(){
    place:document.querySelector('#places [data-place][aria-pressed="true"]')?.dataset.place,
    mode:document.querySelector('[data-mode][aria-pressed="true"]')?.dataset.mode}
  };
+ // Inspect the actual rendering context. The human-facing HUD is translated
+ // and may deliberately abbreviate the driver name.
+ probe.surface=()=>{
+  const v=document.getElementById('view'),ctx=v.getContext('webgl2');
+  const info=ctx?.getExtension('WEBGL_debug_renderer_info');
+  return {backend:ctx?'WebGL 2':v.getContext('webgpu')?'WebGPU':null,
+   adapter:ctx?(info&&ctx.getParameter(info.UNMASKED_RENDERER_WEBGL)):window.frameProbe.adapter,
+   device:v.dataset.device,quality:v.dataset.level,width:v.width,height:v.height}
+ }
  const watcher=new MutationObserver(()=>{
   if(document.querySelector('#loader[hidden]')&&probe.present){
    probe.ready=performance.now();
+   const v=document.getElementById('view');
+   probe.firstSize=[v.width,v.height];
+   if(soft)console.log('[budget] first visible 3D',Math.round(probe.ready),'ms');
    watcher.disconnect()
   }
  });
@@ -145,11 +157,79 @@ function instrument(){
  function sample(){
   if(dirty&&probe.record){
    probe.times.push(performance.now());
-   if(!document.body.classList.contains('walking'))probe.leftWalk=true
+   if(!document.body.classList.contains('walking'))probe.leftWalk=true;
+   if(soft&&(probe.times.length===1||probe.times.length===frames))
+    console.log('[budget] refresh',probe.times.length,'/',frames,Math.round(performance.now()),'ms');
+   if(probe.times.length===frames){
+    probe.record=false;
+    probe.to=probe.pose()
+   }
   }
   dirty=false;requestAnimationFrame(sample)
  }
- requestAnimationFrame(sample)
+ requestAnimationFrame(sample);
+ // Start in the input task itself. An extra round trip through the browser
+ // driver can cost several whole SwiftShader frames on a shared CPU.
+ window.addEventListener('keydown',event=>{
+  if(event.code==='ArrowRight'&&probe.armed){
+   probe.armed=false;
+   probe.record=true
+  }
+ })
+}
+
+// A busy software renderer can spend tens of seconds between browser tasks.
+// Observe the real material, light and draw transitions in the page instead
+// of queuing independent driver evaluations behind each stationary frame.
+function readyScene({soft,gl}){
+ const probe=window.frameProbe,view=document.getElementById('view');
+ return new Promise((resolve,reject)=>{
+  let retried=false,retryTask;
+  const observer=new MutationObserver(check);
+  // Only the material preparation wait is longer in CI. Navigation,
+  // private memory, frame counts and turn budgets apply without changes.
+  const timer=setTimeout(()=>fail('Timed out preparing full scene'),soft?720_000:80_000);
+  function cleanup(){
+   clearTimeout(timer);clearTimeout(retryTask);observer.disconnect();
+   for(const event of ['webglcontextlost','gpucontextlost'])window.removeEventListener(event,check,true)
+  }
+  function fail(reason){
+   cleanup();
+   reject(Error(reason+' '+JSON.stringify(probe.pose())))
+  }
+  function check(){
+   const from=probe.pose(),{detail,light,draw}=from;
+   if(soft)console.log('[budget] scene',Math.round(performance.now()),'ms',detail,light,draw);
+   if(probe.loss)return fail('Graphics lost during preparation');
+   if(detail==='unsupported')return fail('The full materials failed to compile on this adapter');
+   if(![detail,light].every(s=>s==='ready'||s==='failed'))return;
+   if(detail==='failed'||light==='failed'){
+    if(retryTask)return;
+    if(retried||!soft)return fail('Missing full materials or lighting');
+    // Give the failed request's finally handler time to release its lock.
+    retried=true;
+    retryTask=setTimeout(()=>{
+     retryTask=undefined;
+     if(view.dataset.light==='failed')document.getElementById('retryLight').click();
+     if(view.dataset.detail==='failed')document.getElementById('retryDetail').click();
+     check()
+    },0);
+    return
+   }
+   if(gl&&draw!=='full')return;
+   cleanup();
+   try{
+    const detected=probe.surface();
+    if(probe.firstSize[0]!==detected.width||probe.firstSize[1]!==detected.height)
+     throw Error('Resolution changed during preparation');
+    probe.armed=true;
+    resolve({first3Dms:Math.round(probe.ready),sceneReadyMs:Math.round(performance.now()),detected,from})
+   }catch(e){reject(e)}
+  }
+  observer.observe(view,{attributes:true,attributeFilter:['data-detail','data-light','data-draw']});
+  for(const event of ['webglcontextlost','gpucontextlost'])window.addEventListener(event,check,true);
+  check()
+ })
 }
 // Both releases draw the player's heading last on the foreground map. The
 // walking pose at #1 faces north (yaw 0). Read the unwrapped angle only after
@@ -162,15 +242,6 @@ function mapHeading(){
   document.getElementById('mapToggle').click()
  }finally{delete ctx.rotate}
  return yaw
-}
-// Inspect the actual rendering context. The human-facing HUD is translated
-// and may deliberately abbreviate the driver name.
-function contextInfo(){
- const v=document.getElementById('view'),ctx=v.getContext('webgl2');
- const info=ctx?.getExtension('WEBGL_debug_renderer_info');
- return {backend:ctx?'WebGL 2':v.getContext('webgpu')?'WebGPU':null,
-  adapter:ctx?(info&&ctx.getParameter(info.UNMASKED_RENDERER_WEBGL)):window.frameProbe.adapter,
-  device:v.dataset.device,quality:v.dataset.level,width:v.width,height:v.height}
 }
 async function benchmark(folder,name){
  const started=clock(),assets=new Set(readdirSync(resolve(folder,'assets')));
@@ -185,7 +256,7 @@ async function benchmark(folder,name){
   browser=await launchBrowser();
   // Two isolated profiles must fit in one CI job, including build time.
   // Cut off a wedged browser rather than compounding the stage timeouts.
-  timer=setTimeout(()=>void browser.close({reason:'Benchmark exceeded its run budget'}),soft?20*60_000:4*60_000);
+  timer=setTimeout(()=>void browser.close({reason:'Benchmark exceeded its run budget'}),soft?22*60_000:4*60_000);
   // WebGL fine supersamples to at least 1.25x. Request 1.5x explicitly.
   const page=await browser.newPage(gl?{viewport:{width:1280,height:720},deviceScaleFactor:1.5}:
     {viewport:{width:1920,height:1080},deviceScaleFactor:1});
@@ -195,56 +266,37 @@ async function benchmark(folder,name){
   page.on('domcontentloaded',()=>{if(++loads>1)errors.push('Unexpected reload')});
   page.on('pageerror',e=>errors.push(e.message));
   page.on('crash',()=>errors.push('Tab crashed'));
-  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,250))});
-  await page.addInitScript(instrument);
+  page.on('console',m=>{
+   if(m.type()==='error')errors.push(m.text().slice(0,250));
+   if(soft&&m.text().startsWith('[budget]'))console.log(name,m.text().slice(0,180))
+  });
+  const count=soft?9:144,warm=soft?2:20,frames=warm+count+1;
+  await page.addInitScript(instrument,{soft,frames});
   end=await monitor(browser);
   await end.ready();
   console.log('Cold run',name,profile);
   await page.goto('http://127.0.0.1:'+server.port+'/?device=desktop&light=3'+(gl?'&renderer=webgl':'')+'#1',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.frameProbe.ready>0,null,{timeout:limits[profile].first3Dms+15_000});
-  const first3Dms=await page.evaluate(()=>Math.round(window.frameProbe.ready));
-  console.log(name,'first visible 3D',first3Dms,'ms');
-  const detected=await page.evaluate(contextInfo);
+  const {first3Dms,sceneReadyMs,detected,from}=await page.evaluate(readyScene,{soft,gl});
+  console.log(name,'first visible 3D',first3Dms,'ms, full scene',sceneReadyMs,'ms');
   if(detected.backend!==(gl?'WebGL 2':'WebGPU')||!driverValid(profile,detected.adapter))
    throw Error('Unverified '+profile+' context: '+JSON.stringify(detected));
-  let from;
-  for(let i=0;i<2;i++){
-   await page.waitForFunction(useGL=>{
-    const {detail,light,draw}=document.querySelector('#view').dataset;
-    if(detail==='unsupported')throw Error('The full materials failed to compile on this adapter');
-    if(window.frameProbe.loss)throw Error('Graphics lost while waiting for the full scene');
-    return [detail,light].every(s=>['ready','failed'].includes(s))&&(!useGL||draw==='full'||detail==='failed')
-   },gl,{polling:400});
-   const state=from=await page.evaluate(()=>window.frameProbe.pose());
-   if(state.light==='ready'&&state.detail==='ready'&&(!gl||state.draw==='full'))break;
-   if(i||!soft)throw Error('Missing full materials or lighting');
-   for(const [key,id] of [['light','retryLight'],['detail','retryDetail']]){
-    if(state[key]==='failed')await page.locator('#'+id).evaluate(b=>b.click())
-   }
-  }
   await page.keyboard.down('ArrowRight');
-  const count=soft?9:144,warm=soft?2:20;
-  await page.evaluate(()=>{
-   // WebGL can accumulate 32 stationary frames. Twelve would pass the CI
-   // sample count even if the key never reached the walking controls.
-   if(!document.body.classList.contains('walking'))throw Error('ArrowRight did not enter walking mode');
-   window.frameProbe.record=true
-  });
-  await page.waitForFunction(n=>window.frameProbe.times.length>=n,warm+count+1,{timeout:soft?880_000:45_000,polling:250});
-  const {times,loss,leftWalk,to}=await page.evaluate(()=>{
+  await page.waitForFunction(()=>!!window.frameProbe.to||window.frameProbe.loss,null,{timeout:soft?880_000:45_000,polling:250});
+  const {times,loss,leftWalk,to,surface}=await page.evaluate(()=>{
    const probe=window.frameProbe;
-   probe.record=false;
-   return {times:probe.times,loss:probe.loss,leftWalk:probe.leftWalk,to:probe.pose()}
+   return {times:probe.times,loss:probe.loss,leftWalk:probe.leftWalk,to:probe.to,surface:probe.surface()}
   });
-  const surface=await page.evaluate(contextInfo);
   await page.keyboard.up('ArrowRight');
-  if(loss||errors.length)throw Error('Rendering failed: '+errors.join(', '));
+  if(loss)throw Error('Graphics lost during sampling');
+  if(errors.length)throw Error('Rendering failed: '+errors.join(', '));
+  if(leftWalk||!to?.walking)throw Error('ArrowRight did not keep walking mode');
   if(JSON.stringify(surface)!==JSON.stringify(detected))throw Error('Rendering context or resolution changed during sampling');
   const intervals=times.slice(warm+1,warm+count+1).map((v,i)=>v-times[warm+i]);
   const finish=end;end=null;
   const memory=await finish(),totalMs=clock()-started;
   const turn={from,to,leftWalk,radians:await page.evaluate(mapHeading)};
-  const report={profile,platform,browser:browser.version(),...surface,first3Dms,...memory,turn,frames:intervals.length,
+  const report={profile,platform,browser:browser.version(),...surface,first3Dms,sceneReadyMs,...memory,turn,frames:intervals.length,
    windowMs:round(intervals.reduce((a,b)=>a+b,0)),
    frameP50ms:round(percentile(intervals,.5)),frameP95ms:round(percentile(intervals,.95)),
    frameMaxms:round(Math.max(...intervals)),totalMs};
