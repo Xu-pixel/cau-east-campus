@@ -133,8 +133,8 @@
     ["留学生公寓",2,"liu xue sheng gong yu","留学生宿舍"],
     ["五四楼",5,"wu si lou","54楼"],
     ["88号楼",6,"88 hao lou","八十八号楼 88楼 bashibahaolou"],
-    ["公主楼东侧",1,"gong zhu lou dong ce","女生公寓东侧"],
-    ["风味餐厅",3,"feng wei can ting","公寓四食堂 公四食堂 四食堂 风味食堂 四餐 fwct","公寓四食堂"],
+    ["公主楼东侧",2,"gong zhu lou dong ce","女生公寓东侧"],
+    ["风味餐厅",3,"feng wei can ting","公寓四食堂 公四食堂 四食堂 风味食堂 四餐 fwct 研一 研二 研一食堂 研二食堂 yanyi yaner 公寓4食堂 4食堂","二层 · 公寓四食堂在一层"],
     ["壹品图文",5,"yi pin tu wen","打印店 打印 复印店"],
     ["曾宪梓报告厅",1,"zeng xian zi bao gao ting","报告厅"],
     ["竹影弯廊",5,"zhu ying wan lang","花廊 竹廊"],
@@ -153,7 +153,7 @@
     ["攀岩墙",4,"pan yan qiang","攀岩"],
     ["公寓一食堂",3,"gong yu yi shi tang","公一食堂 一食堂 一餐 1食堂","一号公寓北侧 · 1 层"],
     ["公寓二食堂",3,"gong yu er shi tang","公二食堂 二食堂 二餐 2食堂","一号公寓北侧 · 2 层"],
-    ["公寓三食堂",3,"gong yu san shi tang","公三食堂 三食堂 三餐 3食堂","三号公寓西侧 · 蓝色拱棚"],
+    ["公寓三食堂",3,"gong yu san shi tang","公三食堂 三食堂 三餐 3食堂","公三地下 · 西侧蓝色拱棚"],
     ["校医院",5,"xiao yi yuan","医院 校医 校医务室 东区医院 医务室 看病 yiyuan","东翼门前"]
   ]
 }

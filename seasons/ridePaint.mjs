@@ -1,4 +1,5 @@
 import {shield,wordmark} from './cauMarks.mjs';
+import {roundedBox} from './roundedBox.mjs';
 
 // The same atlas and material channels feed WebGL's two outputs and the
 // reverse-Z WebGPU camera. Small graphics are redrawn from school marks
@@ -32,7 +33,7 @@ function stationery(T){
  };
  const green='#006744',pink='#f9bfda',cream='#fffdfb',rose='#984764';
  const rounded=(x,y,w,h,r,c)=>{
-  g.fillStyle=c;g.beginPath();g.roundRect(x,y,w,h,r);g.fill()
+  g.fillStyle=c;g.beginPath();roundedBox(g,x,y,w,h,r);g.fill()
  };
  g.fillStyle='#fff';g.fillRect(0,0,1024,1024);
  card('banner',pink,(w,h)=>{

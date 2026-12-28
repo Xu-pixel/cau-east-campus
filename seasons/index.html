@@ -1186,6 +1186,314 @@ body:has(#placeGuide[open]) #hud{visibility:hidden}
  .a-levels input:active+span{scale:.96}
 }
 </style>
+<style>
+/* The tour is reachable from Transport even on a short phone screen. */
+#vehicleMenu #boardLoop{
+  display:flex;align-items:center;gap:12px;width:100%;padding:13px 15px;
+  border-radius:16px;background:#e3eee5;color:#104737;margin-top:14px;text-align:left
+}
+#boardLoop span{display:grid;gap:4px;margin-right:auto}
+#boardLoop b{font-size:16px}
+#boardLoop small{font-size:12px;color:#46675b;line-height:1.36}
+#boardLoop strong{font-size:14px;white-space:nowrap}
+#boardLoop>svg:first-child,.lineId svg{width:31px;height:31px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+#boardLoop>svg:last-child{margin-left:-9px;width:18px}
+#vehicleMenu #boardLoop:hover{background:#d1e6d8}
+#shuttleScreen{position:fixed;inset:0;z-index:18;cursor:grab;touch-action:none;outline:0;display:flex;flex-direction:column;align-items:center;justify-content:end;gap:8px}
+#shuttleScreen:active{cursor:grabbing}
+.passenger #hud{display:none!important}
+#shuttleBar{
+ display:flex;align-items:center;gap:10px;padding:9px 11px 9px 10px;
+ margin-bottom:max(20px,env(safe-area-inset-bottom));cursor:auto;
+ border:1px solid #ffffff80;box-shadow:0 6px 34px #15322442;
+ background:#fbfcf5f5;color:#103f35;border-radius:24px;max-width:calc(100% - 24px)
+}
+#shuttleBar .lineId{display:flex;align-items:center;gap:5px;background:#0b5948;border-radius:16px;color:#fff6d8;min-height:52px;padding:0 11px;font-size:16px;font-weight:bold}
+#loopLine span{display:flex;align-items:center;gap:6px}
+#loopLine span::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:1.5px 1.5px 0 0;transform:translateY(2px) rotate(-45deg)}
+#loopLine[aria-expanded=true] span::after{transform:translateY(-2px) rotate(135deg)}
+#shuttleBar #loopLine:hover,#shuttleBar #loopLine[aria-expanded=true]{background:#094338}
+#loopRoute,#loopCancel{background:#fbfcf5fa;color:#103f35;border:1px solid #fff9;cursor:auto;border-radius:22px;box-shadow:0 6px 34px #15322442}
+#loopRoute{width:min(390px,calc(100% - 20px));padding:13px;text-align:left;overflow:auto;max-height:calc(100% - 110px);touch-action:pan-y}
+#loopRoute>div:first-child{padding:3px 7px 11px}
+#loopRoute>div:first-child b{font-size:17px;display:block;margin-bottom:2px}
+#loopRoute small{font-size:12px;font-weight:500;color:#476158;text-align:left}
+#loopStops{display:grid;gap:2px}
+#loopStops button{border:0;display:flex;align-items:center;gap:10px;position:relative;color:inherit;background:transparent;border-radius:10px;text-align:left;font-weight:600;font-size:14px;padding:7px;min-height:43px}
+#loopStops button i{width:23px;height:23px;border:1px solid #87aba0;display:grid;place-items:center;font-size:12px;border-radius:50%;font-style:normal;flex:none}
+#loopStops button:not(:last-child)::after{content:"";position:absolute;left:18px;top:calc(50% + 11px);width:1px;height:calc(100% - 20px);background:#87aba0}
+#loopStops button small{margin-left:auto;font-weight:700}
+#loopStops button:hover{background:#eef1e9}
+#loopStops button[aria-current=location]{background:#e2efe6}
+#loopStops button[aria-current=location] i,#loopStops button[aria-pressed=true] i{background:#095c4a;color:white;border-color:#095c4a}
+#loopStops button[aria-pressed=true]{background:#fff0cf}
+#loopCancel{display:flex;align-items:center;gap:10px;padding:7px 14px 7px 18px;min-height:42px;font-size:14px;font-weight:600;cursor:pointer}
+#loopCancel b{font-size:20px;color:#795126;line-height:1}
+#loopRoute button:focus-visible,#loopCancel:focus-visible{outline:2px solid #b76317;outline-offset:-2px}
+@media(max-height:520px) and (min-width:510px){
+ #loopRoute{width:min(620px,96%);padding:8px}
+ #loopRoute>div:first-child{display:flex;align-items:center;gap:10px;padding-bottom:5px}
+ #loopRoute>div:first-child b{font-size:15px}
+ #loopStops{grid-template-rows:repeat(3,auto);grid-auto-flow:column;grid-auto-columns:1fr}
+ #loopStops button{min-height:40px;gap:6px;font-size:13px}
+ #loopStops button:nth-child(3)::after{display:none}
+}
+.shuttleNext{display:grid;gap:3px;padding:0 18px 0 4px;min-width:126px}
+.shuttleNext small{font-size:12px;color:#4b6e5e;text-align:left}
+.shuttleNext strong{font-size:16px;line-height:1.25}
+#shuttleBar button{
+ display:flex;gap:5px;align-items:center;justify-content:center;min-height:46px;
+ background:#e3ece5;color:#0b503e;padding:0 15px;font-weight:650;border:0;border-radius:16px
+}
+#shuttleBar button:hover{background:#c6dfcf}
+#shuttleBar button:focus-visible{outline:3px solid #c5772a}
+#shuttleBar #loopExit{background:#ffedce;color:#78441d}
+#shuttleBar button svg{stroke:currentColor;stroke-width:1.75;fill:none;stroke-linecap:round;stroke-linejoin:round;width:21px;height:21px}
+#qualityControls .lifeRow{min-height:39px;padding:2px 0;gap:8px;justify-content:space-between}
+#lifeToggle{padding:4px 9px;display:flex;align-items:center;gap:8px;background:#ffffff09;border-radius:12px;font-size:13px;min-height:36px}
+#lifeToggle i{width:30px;height:18px;background:#9ba5ac;display:flex;align-items:center;border-radius:20px}
+#lifeToggle i::after{content:"";margin:3px;width:12px;height:12px;border-radius:50%;background:white}
+#lifeToggle[aria-checked=true] i{background:#74deb1;justify-content:end}
+#lifeToggle[aria-checked=true] i::after{background:#134133}
+@media(max-width:570px){
+ #shuttleBar{padding:7px;gap:6px;max-width:calc(100% - 16px)}
+ #shuttleBar .lineId{padding:0 10px;gap:0;font-size:12px;flex-direction:column;justify-content:center}
+ #shuttleBar .lineId svg{height:24px;width:24px}
+ #shuttleBar button{padding:3px 10px;flex-direction:column;font-size:12px;min-width:55px;gap:2px}
+ .shuttleNext{min-width:0;max-width:40vw;padding:0 7px}
+ .shuttleNext strong{font-size:14px}
+ #vehicleMenu #boardLoop{gap:9px;padding:11px}
+}
+@media(max-height:480px){#shuttleBar{margin-bottom:max(6px,env(safe-area-inset-bottom))}}
+@media(max-height:410px){#shuttleBar{padding:4px;gap:6px}#shuttleBar button,#shuttleBar .lineId{min-height:43px}#loopRoute{max-height:calc(100% - 85px)}}
+</style>
+<style>
+body.cinema,body.cinema #view{cursor:none}
+#loader.graphicsLost{z-index:110;cursor:auto}
+#cinemaFrame{position:fixed;inset:0;z-index:99;width:100%;height:100%;pointer-events:none;opacity:0}
+#cameraBox #cinemaStart{display:flex;gap:11px;align-items:center;width:100%;min-height:51px;
+ text-align:left;padding:8px 12px;border-radius:13px;background:#184d41;color:#f8f7de;border:1px solid #b4e9ba36}
+#cameraBox #cinemaStart:hover{background:#246658}
+#cinemaStart svg{width:24px;height:24px;stroke:#fcd6a0;stroke-width:1.5;fill:none;stroke-linejoin:round}
+#cinemaStart span{display:grid;gap:2px;margin-right:auto;font-size:14px}
+#cinemaStart small{font-size:11px;color:#d4e4d9}
+#cinemaStart kbd{font-size:11px;white-space:nowrap}
+#localeToggle{
+ pointer-events:auto;min-height:46px;min-width:46px;padding:0 12px;border-radius:26px;
+ background:#131b23bf;border:1px solid #ffffff4d;box-shadow:0 5px 22px #0a071224;
+ backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);font-weight:650;font-size:14px
+}
+#localeToggle:hover{background:#182a32e8}
+#mapBox #localeToggle{flex:none;color:#e5f7ea;min-width:41px;min-height:40px;background:#ffffff0e;
+ padding:0 7px;box-shadow:none;border-radius:11px;font-size:13px}
+#mapBox #localeToggle:hover{background:#ffffff26}
+#mapBox>.row>.close,#calendar>.row>.close{margin-right:0;flex:none}
+@media(max-width:390px),(max-height:510px) and (min-width:560px){
+ html:lang(en) #mapBox>.row strong{font-size:13px;letter-spacing:0;line-height:1.1}
+ #mapModes button,html:lang(en) #mapBox #mapModes button{padding-inline:7px}
+ #mapBox>.row{gap:5px}
+}
+@media(max-width:350px),(max-height:510px) and (min-width:560px){
+ html:lang(en) #mapBox>.row strong{width:48px}
+}
+html:lang(en) #jStep span+span::before{width:8px;margin-right:0}
+html:lang(en) #calendarToggle{letter-spacing:0}
+html:lang(en) #calendar #moments{grid-template-columns:repeat(3,minmax(0,1fr))}
+html:lang(en) #calendar #moments button{white-space:normal;line-height:1.2;padding:7px 3px}
+html:lang(en) #groups button{letter-spacing:0;line-height:1.23;padding:5px 4px}
+html:lang(en) #places{grid-template-columns:repeat(2,minmax(0,1fr))}
+html:lang(en) #places button[data-place]{line-height:1.25;padding:6px 4px;font-size:12px}
+html:lang(en) #places #location{grid-column:1/-1}
+html:lang(en) #boardLoop span{white-space:normal;line-height:1.25}
+html:lang(en) :is(#calendar,#cameraBox) h2{letter-spacing:.015em}
+html:lang(en) #calendar .sectionHead{letter-spacing:.025em}
+html:lang(en) #cinemaStart span{white-space:normal}
+@media(max-width:1010px){
+ #calendarToggle #sunLabel,#calendarToggle kbd{display:none}
+ #calendarToggle{padding-inline:12px;min-height:46px}
+}
+@media(max-width:680px){
+ #localeToggle{padding:0 10px;min-height:48px}
+}
+@media(max-width:556px){
+ #sceneOptions{gap:5px}
+ #travel button{padding-inline:7px;min-width:44px;gap:3px}
+ #travel :is(#identity,#transport) svg{display:none}
+ #travel :is(#identity,#transport) span{display:inline}
+ #qualityToggle{padding-inline:10px}
+}
+@media(max-width:465px){
+ #travel svg,#qualityToggle svg{display:none}
+ #travel{gap:1px}
+ #travel button{padding-inline:4px}
+ #qualityToggle{padding-inline:9px}
+ #localeToggle{min-width:44px;padding:0 8px}
+}
+@media(max-width:396px){
+ #travel{left:max(10px,env(safe-area-inset-left))}
+ #sceneOptions{right:max(10px,env(safe-area-inset-right));gap:4px}
+ #qualityToggle{padding-inline:6px;font-size:12px}
+ #calendarToggle{padding-inline:8px;min-width:44px}
+ #calendarToggle svg{display:block}
+ #localeToggle{padding:0 6px;font-size:13px}
+}
+@media(max-width:366px){
+ #travel{padding:2px;left:max(6px,env(safe-area-inset-left))}
+ #travel button{min-width:clamp(35px,11vw,40px);padding:0 2px;font-size:12px;min-height:42px}
+ #sceneOptions{right:max(6px,env(safe-area-inset-right));gap:3px}
+ #qualityToggle{padding-inline:5px;min-width:41px}
+ #localeToggle,#calendarToggle{padding:0 4px;min-width:40px}
+}
+html:lang(en) :is(.pg-near button,#placeResults button){white-space:normal;overflow-wrap:anywhere}
+</style>
+<style>
+/* The language switch stays beside the university mark and moves into the map toolbar. */
+#arrival #aLanguage{
+ min-height:44px;min-width:48px;padding:0 14px;gap:7px;
+ border-radius:24px;border:1px solid #0d544433;background:#fffdf4f5;color:#0a5643;
+ font:650 14px/1.25 "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;letter-spacing:.01em
+}
+#arrival #aLanguage svg{width:18px;height:18px;stroke-width:1.7}
+#arrival .a-poster #aLanguage{
+ position:absolute;top:max(36px,env(safe-area-inset-top));right:max(4.5%,env(safe-area-inset-right));
+ box-shadow:0 4px 14px #143b3621
+}
+#arrival #aLanguage:focus-visible{outline-color:#123f34;box-shadow:0 0 0 5px #fffef6}
+#arrival[data-language=en]{font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif}
+#arrival[data-language=en] :is(h1,.a-action,.a-roles b,#aQualityTitle,.a-note){letter-spacing:.005em}
+#arrival[data-language=en] .a-name{
+ font-family:Georgia,"Times New Roman",serif;letter-spacing:-.028em;font-size:calc(var(--poster-title) * 1.12)
+}
+#arrival[data-language=en] .a-name small{letter-spacing:.32em}
+#arrival[data-language=en] .a-small{text-transform:uppercase;letter-spacing:.16em}
+#arrival #aQualityTitle{white-space:nowrap}
+#arrival[data-stage=devices] .a-modes{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px
+}
+#arrival[data-stage=devices] .a-modes button{
+ display:grid;grid-template-columns:auto auto;column-gap:7px;row-gap:3px;align-content:center;
+ justify-content:center;min-width:0;padding:10px 2px;border-radius:12px;line-height:1.3;
+ background:#e8f0e8;color:#145740;box-shadow:inset 0 0 0 1px #305f4712
+}
+#arrival[data-stage=devices] .a-modes #cinemaCampus{background:#f5ead6;color:#7f461d;box-shadow:inset 0 0 0 1px #94521f1a}
+#arrival[data-stage=devices] .a-modes #cinemaCampus svg{fill:#cb883734}
+#arrival[data-stage=devices] .a-modes :is(#quickCampus,#cinemaCampus) span{
+ grid-column:1/-1;text-align:center;color:#4c665b;border:none;margin:0;padding:0;font-size:13px;font-weight:400
+}
+#arrival[data-stage=devices] .a-modes #cinemaCampus span{color:#855532}
+#arrival[data-stage=devices] .a-modes #quickCampus.a-recommended span{color:#225439;font-weight:600}
+#arrival[data-language=en] .a-avatars button{letter-spacing:0}
+#arrival[data-language=en] .a-tile button{
+ white-space:normal;line-height:1.15;text-wrap:balance;padding:3px 2px
+}
+#arrival[data-language=en] .a-stops>div{grid-template-columns:24px 63px minmax(0,1fr)}
+#arrival[data-language=en] .a-stops strong{margin-left:8px}
+#arrival[data-language=en] .a-footer{flex-wrap:wrap;row-gap:0;text-align:center}
+#arrival[data-language=en] #aError{white-space:nowrap}
+#arrival[data-language=en] .a-match button{white-space:normal;text-align:left;line-height:1.2;min-height:43px;height:auto;padding:6px 9px}
+#arrival[data-language=en] .a-map-info{font:600 12px/1.35 "Segoe UI",Arial,sans-serif}
+#arrival[data-stage=atlas] #aStage{grid-template-columns:minmax(0,1fr) max-content minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+#arrival[data-stage=atlas] .a-plot{contain:size}
+@media(max-width:990px){
+ #arrival[data-stage=atlas] #aStage{grid-template-columns:auto minmax(0,1fr) auto}
+ #arrival[data-stage=atlas] h1{justify-self:center}
+}
+@media(max-width:715px){
+ #arrival[data-stage=atlas] .a-route-actions :is(#aPrintRoute,#aShare) span{
+  position:absolute;overflow:hidden;clip-path:inset(50%);width:1px;height:1px
+ }
+}
+html:lang(en) :is(#calendar,#mapBox)>.row{margin-inline:0;gap:4px}
+html:lang(en) #mapModes button{padding-inline:9px}
+html:lang(en) #calendar .foot{flex-wrap:wrap;gap:4px}
+html:lang(en) #hint{width:max-content;max-width:min(84vw,610px);line-height:1.22}
+@media(max-width:440px){
+ html:lang(en) #cameraBox .row #rendererName{display:none}
+ html:lang(en) #cameraBox #save,html:lang(en) #cameraBox .camera-moments button{padding-inline:5px;font-size:12px}
+ html:lang(en) #calendar .switcher button{font-size:12px;padding-inline:2px}
+}
+@media(max-width:367px){
+ html:lang(en) #mapBox>.row strong{font-size:12px}
+ html:lang(en) #mapModes button{padding-inline:6px}
+ html:lang(en) #calendar #moments button{font-size:11px}
+ html:lang(en) #cameraBox .camera-moments kbd{display:none}
+ html:lang(en) #calendar .switcher button::before{display:none}
+}
+#arrival[data-stage=atlas] #aLanguage{background:#eef4ec;padding:0 11px;border-radius:14px}
+#arrival[data-stage=atlas] .a-route-actions{margin-bottom:4px}
+@media(hover:hover){
+ #arrival #aLanguage:hover,#arrival[data-stage=atlas] #aLanguage:hover{color:white;background:#0d644e}
+ #arrival[data-stage=devices] .a-modes #quickCampus:hover{background:#d8eadc;box-shadow:inset 0 0 0 1px #68a086}
+ #arrival[data-stage=devices] .a-modes #cinemaCampus:hover{background:#f1debc;box-shadow:inset 0 0 0 1px #bd8d54}
+}
+@media(max-width:800px),(max-aspect-ratio:9/10){
+ #arrival .a-poster #aLanguage{top:max(10px,env(safe-area-inset-top));right:max(5.6%,env(safe-area-inset-right));padding:0 12px}
+ #arrival[data-language=en] .a-stops>div{grid-template-columns:23px 56px minmax(0,1fr)}
+ #arrival[data-language=en] :is(.a-avatars button,.a-back){font-size:13px}
+ #arrival[data-stage=atlas] h1{letter-spacing:0;font-size:18px}
+}
+@media(max-height:650px) and (min-width:700px),(max-height:475px) and (orientation:landscape){
+ #arrival .a-poster #aLanguage{top:8px;right:12px;padding:0 10px;font-size:13px}
+ #arrival[data-stage=atlas] #aAtlas{grid-template-columns:minmax(240px,34%) minmax(0,1fr)}
+ #arrival[data-stage=atlas] .a-fields input{font-size:14px}
+ #arrival[data-language=en] .a-avatars button{font-size:13px;padding:0 8px;gap:4px}
+}
+@media(max-width:540px){
+ #arrival[data-stage=atlas] #aStage{grid-template-columns:auto minmax(0,1fr) auto}
+ #arrival[data-stage=atlas] h1{justify-self:center}
+ #arrival[data-stage=atlas] .a-route-actions{gap:5px}
+ #arrival[data-stage=atlas] .a-route-actions :is(#aPrintRoute,#aShare) svg{display:block}
+ #arrival[data-stage=atlas] .a-route-actions :is(#aPrintRoute,#aShare) span{
+  position:absolute;overflow:hidden;clip-path:inset(50%);width:1px;height:1px
+ }
+ #arrival[data-stage=atlas] #aLanguage{font-size:13px;padding-inline:8px}
+}
+@media(max-width:420px),(max-height:475px) and (orientation:landscape){
+ #arrival[data-stage=devices] .a-modes{gap:8px}
+ #arrival[data-stage=devices] .a-modes button{font-size:14px;column-gap:5px}
+ #arrival[data-stage=devices] .a-modes :is(#quickCampus,#cinemaCampus) span{font-size:12px}
+ #arrival[data-language=en] .a-levels span{font-size:13px}
+ #arrival[data-language=en] .a-roles small{line-height:1.28}
+ #arrival[data-language=en] .a-setup-header .a-back{gap:4px}
+}
+@media(max-width:385px),(max-height:475px) and (max-width:700px){
+ #arrival[data-language=en] .a-avatars button{font-size:0;gap:0;min-width:44px;padding:0 7px}
+ #arrival[data-language=en] .a-avatars svg{width:27px;height:27px}
+ #arrival[data-language=en] .a-stops select{font-size:14px;padding-inline:6px}
+ #arrival[data-language=en] .a-stops strong{font-size:14px}
+ #arrival[data-language=en] .a-levels span{font-size:12px}
+ #arrival[data-language=en] .a-tile button{font-size:12px}
+ #arrival[data-language=en] .a-links button{font-size:13px}
+ #arrival[data-language=en] #aQualityHint{font-size:11px}
+}
+@media(max-width:385px){
+ #arrival[data-stage=atlas] h1{font-size:16px}
+ #arrival[data-stage=atlas] .a-back{margin-left:0;min-width:44px;padding:0}
+ #arrival[data-stage=atlas] .a-back span{display:none}
+ #arrival[data-stage=atlas] .a-route-actions{gap:2px}
+}
+@media(max-width:699px) and (max-height:650px){
+ #arrival .a-poster #aLanguage{top:5px;right:4.5%;font-size:13px}
+}
+@media(max-height:460px){
+ #arrival[data-stage=devices] .a-modes :is(#quickCampus,#cinemaCampus) span{display:none}
+ #arrival[data-stage=devices] .a-modes button{min-height:44px;padding-block:5px}
+}
+@media(max-height:475px) and (orientation:landscape) and (max-width:590px){
+ #arrival .a-poster #aLanguage{right:5px;padding:0 7px;gap:4px}
+ #arrival .a-poster #aLanguage svg{display:none}
+ #arrival .a-brand{left:max(5px,env(safe-area-inset-left))}
+}
+</style>
+<style>
+/* The native dialog makes the main language switch inaccessible while open. */
+#placeGuide .pg-category{padding-right:84px;line-height:1.3}
+.pg-category svg{flex:none}
+.pg-lang{position:absolute;top:7px;right:51px;width:44px;height:44px;padding:0;border-radius:50%}
+.pg-lang span{display:grid;place-items:center;width:38px;height:32px;border-radius:16px;background:#0a3f35a6;color:#fff;border:1px solid #ffffff63;font-size:12px;font-weight:650}
+.pg-lang:focus-visible{outline-offset:-4px}
+@media(hover:hover){.pg-lang:hover span{background:#06372d}}
+</style>
 </head>
 <body>
 <canvas id="view" aria-label="中国农业大学东校区三维校园漫游" tabindex="0"></canvas>
@@ -1215,6 +1523,7 @@ body:has(#placeGuide[open]) #hud{visibility:hidden}
   <button id="descend" aria-label="下降" aria-keyshortcuts="Shift Q" title="按住 Shift 下降"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 7 7 7-7M5 12l7 7 7-7"/></svg></button>
  </div>
  <div id="sceneOptions">
+  <button id="localeToggle" lang="en" aria-label="Switch to English" title="Switch to English">EN</button>
   <button id="qualityToggle" aria-controls="cameraBox" aria-expanded="false" title="画质与草丛密度"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h9m5 0h4M3 12h3m5 0h10M3 18h11m5 0h2"/><circle cx="14.5" cy="6" r="2.5"/><circle cx="8.5" cy="12" r="2.5"/><circle cx="16.5" cy="18" r="2.5"/></svg>画质</button>
   <button id="calendarToggle" aria-controls="calendar" aria-expanded="false" aria-keyshortcuts="L" title="四季、日照与天气（L）"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg><span id="sunLabel">季节与天气</span><kbd>L</kbd></button>
  </div>
@@ -1280,6 +1589,10 @@ body:has(#placeGuide[open]) #hud{visibility:hidden}
    <button id="postcard" aria-keyshortcuts="O" aria-haspopup="dialog" title="把当前风景做成明信片（O）"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 7l10 7L22 7M2 18l6-6m8 0 6 6"/></svg>制作明信片 <kbd>O</kbd></button>
    <button id="story" aria-keyshortcuts="T" title="播放时单击画面或按 Esc 返回"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3l11 7-11 7Z" fill="currentColor"/></svg>60 秒电影导览 <kbd>T</kbd></button>
   </div>
+  <button type="button" id="cinemaStart" aria-keyshortcuts="Shift+T" title="四季循环播放，点击画面或按 Esc 退出">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M10 8l5 3-5 3ZM8 21h8"/></svg>
+   <span>展厅巡游<small>四季循环 · 点击画面退出</small></span><kbd>Shift T</kbd>
+  </button>
   <button type="button" id="nightStart" aria-controls="nightStrip">
    <span>夜游东区<small>六处取景地 · 昼夜切换</small></span>
    <svg class="nt-sky" aria-hidden="true" viewBox="0 0 160 64">
@@ -1307,6 +1620,7 @@ body:has(#placeGuide[open]) #hud{visibility:hidden}
    <div id="qualityControls">
     <div class="row"><label for="quality">漫游画质</label><select id="quality" aria-describedby="qualityState"><option value="auto">自动（推荐）</option><option value="eco">省电</option><option value="smooth">流畅</option><option value="high">高清</option><option value="fine">电影</option></select></div>
     <div class="row"><label for="groundDensity">草丛密度</label><select id="groundDensity"><option value="auto">跟随画质</option><option value="off">关闭</option><option value="light">稀疏</option><option value="natural">自然</option><option value="dense">茂密</option></select></div>
+    <div class="row lifeRow"><span id="lifeLabel">校园动态</span><button id="lifeToggle" type="button" role="switch" aria-checked="true" aria-labelledby="lifeLabel" title="观光车、旗帜、飞鸟与飘叶"><span>已开启</span><i aria-hidden="true"></i></button></div>
     <small id="qualityState" role="status"></small>
     <small id="performanceReadout" hidden></small>
     <div id="sceneStorage" hidden><small id="storeState" role="status"></small><button id="storeButton" type="button" aria-describedby="storeState">预存校园</button></div>
@@ -1368,6 +1682,8 @@ body:has(#placeGuide[open]) #hud{visibility:hidden}
   <div><dt>公寓东南角 · 攀岩墙</dt><dd><kbd>K</kbd></dd></div>
   <div><dt>季节与天气 · 水渠草坪</dt><dd><kbd>L</kbd>　<kbd>B</kbd></dd></div>
   <div><dt>电影导览 · 播放或退出</dt><dd><kbd>T</kbd></dd></div>
+  <div class="guide"><dt>展厅巡游 · 循环播放</dt><dd><kbd>Shift T</kbd> 开始巡游。空格暂停，左右方向键切换镜头，点击画面退出。</dd></div>
+  <div class="guide"><dt>校园观光车</dt><dd><kbd>U</kbd> 上车或下车，按 <kbd>V</kbd> 切换跟车和乘客视角，也可以拖动画面环视。</dd></div>
   <div><dt>自动漫步 · 暂停或继续</dt><dd><kbd>R</kbd></dd></div>
   <div><dt>起始机位 · 预设视角</dt><dd><kbd>G</kbd>　<kbd>1</kbd>－<kbd>9</kbd>　<kbd>0</kbd></dd></div>
   <div class="guide"><dt>指定步行目的地</dt><dd>对准地面双击，或在地图上选择「步行」后点选目的地</dd></div>

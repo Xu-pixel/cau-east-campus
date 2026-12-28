@@ -1,7 +1,8 @@
 import {soundMix,clockStrike} from './soundscape.mjs';
 // Web Audio runs only after an explicit click. No recordings or remote files.
-export function plazaSound(){
+export function plazaSound(onBlocked){
  let ctx,master,noise,wet,wind,leaves,local,enabled=false,pausedByTab=false;
+ let suspendTimer,disposed=false,revision=0;
  let nextMix=0,nextBounce=0,nextDrop=0,lastMinute,lastClock=-Infinity,lastBell=-Infinity;
  function gain(parent,level){
   const g=ctx.createGain();g.gain.value=level;g.connect(parent);return g
@@ -110,22 +111,49 @@ export function plazaSound(){
   const f=master.gain,t=ctx.currentTime;
   f.cancelScheduledValues(t);f.setTargetAtTime(v,t,v?.07:.013)
  }
+ function background(){
+  pausedByTab=true;
+  // Silence the output even if the browser declines to suspend the context.
+  ramp(0);ctx.suspend().catch(()=>{})
+ }
  async function toggle(area){
+  if(disposed)return false;
+  revision++;clearTimeout(suspendTimer);
   if(!ctx)create();
   if(!enabled){
    await ctx.resume();
-   enabled=true;lastMinute=undefined;ambience(area,true);ramp(1)
+   if(disposed)return false;
+   enabled=true;lastMinute=undefined;
+   // The first resume can finish after visibilitychange fired with sound off.
+   if(document.hidden)background();
+   else{ambience(area,true);ramp(1)}
   }else{
    enabled=false;pausedByTab=false;ramp(0);
-   setTimeout(()=>{if(!enabled)ctx.suspend()},120)
+   suspendTimer=setTimeout(()=>ctx.suspend().catch(()=>{}),120)
   }
   return enabled
  }
- document.addEventListener('visibilitychange',()=>{
+ async function visibility(){
   if(!enabled)return;
-  if(document.hidden){pausedByTab=true;ctx.suspend()}
-  else if(pausedByTab){pausedByTab=false;ctx.resume()}
- });
+  if(document.hidden){revision++;background()}
+  else if(pausedByTab){
+   pausedByTab=false;
+   const token=++revision;
+   try{
+    await ctx.resume();
+    if(token===revision)ramp(1)
+   }catch{
+    if(token===revision){enabled=false;onBlocked?.()}
+   }
+  }
+ }
+ document.addEventListener('visibilitychange',visibility);
+ function dispose(){
+  if(disposed)return;
+  disposed=true;enabled=false;revision++;clearTimeout(suspendTimer);
+  document.removeEventListener('visibilitychange',visibility);
+  if(ctx&&ctx.state!=='closed'){ramp(0);ctx.close().catch(()=>{})}
+ }
  // Short heel strike and a lighter sole scuff, timed by the camera gait.
  function step(foot,speed,weather){
   if(!enabled||ctx.state!=='running'||speed<.25)return;
@@ -153,5 +181,5 @@ export function plazaSound(){
   hit(570,.85,.21,.012,.162);
   hit(rain?3300:2000,.83,rain?.058:.03,.058,.224);
  }
- return {toggle,step,ambience,ring,get enabled(){return enabled}}
+ return {toggle,step,ambience,ring,dispose,get enabled(){return enabled}}
 }

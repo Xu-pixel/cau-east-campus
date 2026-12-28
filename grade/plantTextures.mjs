@@ -1,7 +1,11 @@
-export function plantTexels(){
- const nav=globalThis.navigator;
- return nav?.deviceMemory<=4||nav?.userAgentData?.mobile||
-   nav?.maxTouchPoints>0&&globalThis.matchMedia?.('(pointer: coarse)').matches?1024:2048
+export function plantTexels(env=globalThis){
+ // A privacy-restricted webview may throw on reading an exposed hint.
+ // Keep a small working set even when the quality picker cannot detect RAM.
+ try{
+  const nav=env.navigator;
+  return nav?.deviceMemory<=4||nav?.userAgentData?.mobile||
+    nav?.maxTouchPoints>0&&env.matchMedia?.('(pointer: coarse)')?.matches?1024:2048
+ }catch{return 1024}
 }
 
 // R = dry pigment, GB = signed tangent slopes, A = open bark / cavities.

@@ -13,6 +13,7 @@ import {diningPins,diningHall,dormDoor} from './diningPlan.mjs';
 import {academicStops} from './westAcademicPlan.mjs';
 import {libraryPlots} from './westLibrary.mjs';
 import {drawFacades} from './facadeGrammar.mjs';
+import {westCourt,westLab,westHousing,westLabPaths} from './westFrontage.mjs';
 import {sciencePlots} from './westScience.mjs';
 import {marketPins,stalls,workshop,waterWing,waterHall} from './marketPlan.mjs';
 export function grounds(api){
@@ -165,10 +166,10 @@ export function grounds(api){
  mass(-201,-34,-146,-10,3,0,{type:'workshop',title:'机械工程训练中心',axis:-175});
  teaching(api,plan);
  group('25 校园/简化建筑与屋檐');
- mass(-179,116,-96,124,3,3,{clad:'new'}); // westFronts.mjs
- mass(-186,137,-175,172,3,0,{front:'e'});
- mass(-105,137,-94,172,3,0,{front:'w'});
- mass(-174,180,-106,188,3,3,{front:'n'});
+ mass(-179,116,-96,124,3,3,{clad:'new',frontage:westCourt}); // westFronts.mjs
+ mass(-186,137,-175,172,3,0,{front:'e',frontage:westCourt});
+ mass(-105,137,-94,172,3,0,{front:'w',frontage:westCourt});
+ mass(-174,180,-106,188,3,3,{front:'n',frontage:westCourt});
  const {west,east,north,south,axis}=firstHallPlan;
  mark(DX(west),DZ(north),DX(east),DZ(south),0,true);
  // The west hall has a projecting centre and a recessed apron on each side.
@@ -181,8 +182,8 @@ export function grounds(api){
  for(const [l,n,r,b,,t] of [...libraryPlots,...sciencePlots])mark(l,n,r,b,t,true);
  mark(-325,151,-308,227,0,true);
  const labRow=[];
- mass(-463,312,-419,366,7,2,{front:'n'},labRow);
- mass(-453,366,-411,387,5,2,{},labRow);
+ mass(-463,312,-419,366,7,2,{front:'n',frontage:westLab},labRow);
+ mass(-453,366,-411,387,5,2,{frontage:westLab},labRow);
  drawFacades(api,labRow);
  mark(-34,269,-13,390,0,true);southGym(api,mark,pad,pin);
  // 一号公寓保留测绘占地及碰撞，双塔与平台在 south.mjs 中单独建造。
@@ -250,14 +251,14 @@ export function grounds(api){
    if(num===6)lanePlate(num,x+18.83,z+9.52);
    else lanePlate(num,x+w/2,z+11)
   }else mass(x,z,x+w,z+(num>25?15:11),f,3,{
-   type:'residence',number:num,front:a<x?'w':'s',axis:a<x?b:x+w/2,
+   type:'residence',number:num,front:a<x?'w':'s',axis:a<x?b:x+w/2,frontage:westHousing,
    clad:z===66?'sew':'' // existing westFronts.mjs elevations
   });
   pin(num+'号楼',x+w/2,z+6,a,b,2)
  }
- mass(-250,11,-222,36,2,2);mass(-315,-29,-270,-20,2,2);
- mass(-315,-15,-270,-6,5,3,{type:'residence',number:23});
- pin("23号楼",-294,-10,-294,-2,2);mass(-324,-150,-267,-138,3,2);
+ mass(-250,11,-222,36,2,2,{frontage:westLab});mass(-315,-29,-270,-20,2,2,{frontage:westLab});
+ mass(-315,-15,-270,-6,5,3,{type:'residence',number:23,frontage:westHousing});
+ pin("23号楼",-294,-10,-294,-2,2);mass(-324,-150,-267,-138,3,2,{frontage:westLab});
  for(const [no,x,z,w,f] of [[31,-298,-678,45,6],[32,-284,-637,45,6],[33,-263,-597,43,6],[34,-239,-559,46,6],[35,-217,-705,58,6],[36,-204,-664,51,6],[37,-216,-503,46,9],[38,-198,-456,47,9],[39,-184,-411,46,9],[40,-152,-349,56,13]]){
   // 北区楼排和挡墙沿河岸转角。逐段记录错落外轮廓。
   const row=[];
@@ -290,6 +291,7 @@ export function grounds(api){
  ])pin(...p);
  for(const [name,[x,z],[u,v]] of [...facultyPins,...marketPins,...diningPins])pin(name,DX(x),DZ(z),DX(u),DZ(v),2);
  group('25 校园/校道、步道与滨河绿带',false);
+ westLabPaths(api,plan,labRow);
  function strip(points,w,c,k,y,rounded=true){
   // Extrude in final site metres. Mesh output passes through the same grid as
   // the detailed meshes, so undo that grid on these already metric vertices.

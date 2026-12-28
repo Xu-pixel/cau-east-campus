@@ -19,6 +19,16 @@ test('campus search prioritises student destinations and does not invent facilit
  assert.equal(layout.pins.length,10);
 });
 
+test('pasting a guide or route label finds the same entrance in either language',()=>{
+ const {layout}=releaseLayout,rows=directory(mapPins(layout),layout.gates);
+ for(const [label,name] of [
+  ['东区图书馆','图书馆'],['东校区图书馆','图书馆'],['中国农业大学东区图书馆','图书馆'],
+  ['奥运体育馆','体育馆'],['中国农业大学体育馆','体育馆'],['月迹 · 老水塔','月迹'],
+  ['风味餐厅 2F · 公寓四食堂 1F','风味餐厅'],['Fengwei 2F · Dining Hall 4 1F','风味餐厅']
+ ])assert.equal(matches(rows,label)[0]?.name,name,label);
+ assert.equal(matches(rows,'老图书馆')[0]?.name,'老图书馆')
+});
+
 test('the three modelled dining approaches are connected to student housing',()=>{
  const data=releaseLayout,nav=navigation(data);
  const pins=mapPins(data.layout);

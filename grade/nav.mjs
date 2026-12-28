@@ -59,7 +59,7 @@ export function navigation(data){
   }
  }
  function open(x,z,pad=.286){
-  if(x<xmin+pad||x>xmax-pad||z<zmin+pad||z>zmax-pad)return false;
+  if(!(x>=xmin+pad&&x<=xmax-pad&&z>=zmin+pad&&z<=zmax-pad))return false;
   if(data.layout&&!paved(x,z,pad>=.366?.34:pad>.30?.125:0))return false;
   if(data.layout&&fenced(x,z,pad))return false;
   let list=bucket.get(idx(x,z));if(!list)return true;
@@ -71,6 +71,7 @@ export function navigation(data){
  function move(p,dx,dz){
   const stepOpen=(x,z)=>open(x,z)&&Math.abs(height(x,z)-height(p[0],p[1]))<=.245;
   let n=Math.ceil(Math.hypot(dx,dz)/.1);
+  if(!Number.isSafeInteger(n))return;
   for(let i=0;i<n;i++){
    if(avenueStep(p,dx/n,dz/n))continue;
    if(galleryStep(p,dx/n,dz/n))continue;
@@ -81,6 +82,7 @@ export function navigation(data){
  }
  function clear(a,b,pad=.304){
   let x=b[0]-a[0],z=b[1]-a[1],k=Math.ceil(Math.hypot(x,z)/.112);
+  if(!Number.isSafeInteger(k))return false;
   let y=height(a[0],a[1]);
   for(let i=1;i<=k;i++){
    const u=a[0]+i*x/k,v=a[1]+i*z/k;
@@ -121,6 +123,7 @@ export function navigation(data){
  const neighbors=[1,-1,W,-W,1+W,1-W,-1+W,-1-W];
  let from,g,seen,sequence=0;
  function route(a,b){
+  if(!Number.isFinite(a[0])||!Number.isFinite(a[1])||!Number.isFinite(b[0])||!Number.isFinite(b[1]))return [];
   if(avenueTrip(a,b))return avenueRoute(a,b,route);
   if(a.deck||b.deck)return galleryRoute(a,b,route);
   if(clear(a,b))return [b];

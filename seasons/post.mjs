@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu';
 import {Fn,If,wgslFn,vec2,vec3,vec4,uniform,texture,sampler,screenUV,float,mix,max,min,exp2,smoothstep,fract,sin,abs,dot,select} from 'three/tsl';
 import temporalSource from './temporal.wgsl';
+import {resizeTarget2D} from './renderResources.mjs';
 function target(){return new T.RenderTarget(4,4,{type:T.HalfFloatType,depthBuffer:false})}
 function quad(node){
  const m=new T.NodeMaterial();
@@ -31,8 +32,11 @@ const film=Fn(([rgb])=>{
 });
 export function postChain(renderer,cam,{lens,shared,exposure,look,sun,key,solar,shadow}){
  // The scene, temporal history and final canvas share one pixel grid.
- let read=target(),write=target();
- const prev=texture(read.texture),fresh=texture(write.texture);
+ // Keep bindings fixed. Swapping a TextureNode's value every frame adds
+ // unbounded texture disposal callbacks in Three r180. Alternate the three
+ // passes that read history, sharing the same two buffers and other quads.
+ const history=[target(),target()],inputs=history.map(rt=>texture(rt.texture));
+ let output=1;
  const it=uniform(new T.Matrix4()),vp=uniform(new T.Matrix4()),delta=uniform(new T.Vector3()),params=uniform(new T.Vector4());
  const previousEye=new T.Vector3(),now=new T.Matrix4(),basis=new T.Matrix4();
  const px=shared.px;
@@ -47,21 +51,22 @@ export function postChain(renderer,cam,{lens,shared,exposure,look,sun,key,solar,
    const multisample=hdr.samples>1;
    const source=multisample?temporalSource:temporalSource.replaceAll('texture_depth_multisampled_2d','texture_depth_2d');
    const tex=texture(hdr.texture);
-   passes.set(hdr,quad(wgslFn(source)(screenUV,tex,prev,sampler(tex),px,it,vp,delta,params,texture(hdr.depthTexture),clip,
-    eye,sun,key,solar,shadow.matrix,shadow.tex,eyeSun)))
+   const resolve=wgslFn(source),depth=texture(hdr.depthTexture);
+   passes.set(hdr,inputs.map(prev=>quad(resolve(screenUV,tex,prev,sampler(tex),px,it,vp,delta,params,depth,clip,
+    eye,sun,key,solar,shadow.matrix,shadow.tex,eyeSun))))
   }
-  temporal=passes.get(hdr)
+  temporal=passes.get(hdr)[1-output]
  }
  const levels=[];
  for(let j=0;j<4;j++){
   const a=target(),b=target(),step=uniform(new T.Vector2());
-  const src=j?levels.at(-1).output:fresh;
-  const h=quad(diffuse(src,vec2(step.x,0),float(j?0:.92)));
+  const horizontal=src=>quad(diffuse(src,vec2(step.x,0),float(j?0:.92)));
+  const h=j?[horizontal(levels.at(-1).output)]:inputs.map(horizontal);
   const v=quad(diffuse(texture(a.texture),vec2(0,step.y),float(0)));
   levels.push({a,b,h,v,step,output:texture(b.texture)})
  }
  const ev=uniform(0),noise=uniform(.6),strength=uniform(.63),tick=uniform(0),vignette=uniform(.7),focus=uniform(0);
- const composite=quad(Fn(()=>{
+ const composite=inputs.map(fresh=>quad(Fn(()=>{
    const st=screenUV,ref=fresh.sample(st).toVar(),base=ref.rgb.toVar();
    const inner=st.sub(.5);
    const far=smoothstep(45,210,ref.a);
@@ -93,19 +98,26 @@ export function postChain(renderer,cam,{lens,shared,exposure,look,sun,key,solar,
    const grain=fract(sin(dot(st.div(px),vec2(91.17,183.61)).add(tick)).mul(17325.23)).sub(.5).mul(noise);
    c.addAssign(grain.mul(c.mul(c.oneMinus()).add(.052)).mul(.024));
    return vec4(c.clamp(0,1),1)
- })());
+ })()));
  function draw(q,rt){renderer.setRenderTarget(rt);q.render(renderer)}
  let j=0,hold=0;
  const halton=(n,b)=>{let r=0,f=1/b;while(n>0){r+=(n%b)*f;n=Math.floor(n/b);f/=b}return r-.5};
  return {
   needsSamples(){return hold<32},
   resize({width,height},effects){
-   read.setSize(width,height);write.setSize(width,height);
+   resizeTarget2D(history[output],width,height);
+   const read=history[1-output];
+   if(resizeTarget2D(read,width,height)){
+    // This buffer is sampled before its first draw after rotation.
+    const saved=renderer.getRenderTarget();
+    try{renderer.setRenderTarget(read);renderer.clear(true,false,false)}
+    finally{renderer.setRenderTarget(saved)}
+   }
    px.value.set(1/width,1/height);
    let {width:w,height:h}=effects;
    for(const {a,b,step} of levels){
     w=Math.max(2,Math.ceil(w/2));h=Math.max(2,Math.ceil(h/2));
-    step.value.set(1/w,1/h);a.setSize(w,h);b.setSize(w,h)
+    step.value.set(1/w,1/h);resizeTarget2D(a,w,h);resizeTarget2D(b,w,h)
    }
   },
   prepare(cut,moving,wind,hdr){
@@ -132,14 +144,13 @@ export function postChain(renderer,cam,{lens,shared,exposure,look,sun,key,solar,
    return ((j*13)%32+.5)/32
   },
   render(){
-   prev.value=read.texture;fresh.value=write.texture;
    ev.value=lens.ev;noise.value=lens.grain;strength.value=lens.bloom??.67;
    focus.value=lens.falloff??.22;vignette.value=lens.vignette??.73;tick.value=(j%53)*.721;
-   draw(temporal,write);
-   for(const {h,v,a,b} of levels){draw(h,a);draw(v,b)}
-   draw(composite,null);
+   draw(temporal,history[output]);
+   for(const {h,v,a,b} of levels){draw(h[output]??h[0],a);draw(v,b)}
+   draw(composite[output],null);
    previousEye.copy(cam.position);vp.value.copy(now);j++;hold=Math.min(32,hold+1);
-   const swap=read;read=write;write=swap
+   output=1-output
   }
  }
 }

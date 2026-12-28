@@ -1,4 +1,5 @@
 import sketch from './overview.json' with {type:'json'};
+import {roundedBox} from './roundedBox.mjs';
 import {campus,localName} from './campus.mjs';
 import {matches,directory} from './placeSearch.mjs';
 import {icon} from './journeyIcons.mjs';
@@ -8,10 +9,16 @@ import {drawSports} from './mapAthletics.mjs';
 import {crosses} from './mapLabels.mjs';
 import {pinchButtons} from './pinchButtons.mjs';
 import {copyLink,readRoute,routeURL,routeBar} from './shareLink.mjs';
+import {isEnglish,onLanguage,tr} from './locale.mjs';
+import {englishName,shortEnglishName} from './placeEnglish.mjs';
 const pins=sketch.pins,rows=directory(pins,campus.gates.map(n=>[n]));
 const door=name=>pins.find(([t])=>t===name).slice(3,5);
 const {min,max,abs,hypot}=Math,clamp=(x,l,h)=>min(h,max(l,x));
-const field=(id,name,label)=>`<div><i></i><input id="${id}" type="search" aria-label="${label}" value="${name}" placeholder="楼名、拼音或简称" autocomplete="off" role="combobox" aria-controls="${id}List" aria-expanded="false"><div class="a-match" role="listbox" id="${id}List" hidden></div></div>`;
+const field=id=>`<div><i></i><input id="${id}" type="search" autocomplete="off" role="combobox" aria-controls="${id}List" aria-expanded="false"><div class="a-match" role="listbox" id="${id}List" hidden></div>${id==='aTo'?'<button type="button" id="aRead" aria-haspopup="dialog"></button>':''}</div>`;
+const displayName=n=>tr(localName(n),englishName(n));
+// One exterior destination serves two different floors.
+const searchTitle=n=>n==='风味餐厅'?tr('风味餐厅 2F · 公寓四食堂 1F','Fengwei 2F · Dining Hall 4 1F'):displayName(n);
+const compactName=n=>tr(localName(n),shortEnglishName(n));
 export function showQuickMap(slot,plan,launch,freeRoute={}){
  const $=id=>slot.querySelector('#'+id);
  const share=plan?null:slot.parentElement?.querySelector('#aShare'),bar=share&&routeBar();
@@ -21,14 +28,33 @@ export function showQuickMap(slot,plan,launch,freeRoute={}){
  let to=plan?(plan.role==='fresh'?campus.checkIn:plan.spawn):freeRoute.to||campus.checkIn;
  let names=[from,to],trail=[],mesh,pan=null,dpr=1,w=0,h=0,zoom=1,cx=-110,cz=60,focused='to',boxes=[],dead=false,printing=false;
  const sequence=plan?.role==='fresh'?[from,campus.checkIn,plan.dorm,plan.meal].filter(Boolean):[from];
- slot.innerHTML=`<div class="a-aside">${plan?`<div id="aSequence">${sequence.map((n,i)=>'<span>'+(i+1)+' · '+localName(n)+'</span>').join('')}</div>`:
- `<div class="a-fields">${field('aFrom',from,'路线起点')}${field('aTo',to,'路线终点')}<button id="aSwap" aria-label="交换起终点">${icon('swap')}</button></div>`}
- <div id="aResult" role="status">正在规划步行路线…</div>
- <button class="a-action" id="aGoMap">${plan?'确认出发':'进入三维'}${icon('arrow')}</button>
- <p class="a-disclaimer">${plan?'图中位置与距离来自校园模型。':'模拟路线。点选地标可更换终点，支持拖动和缩放。'}${plan?.role==='fresh'&&!plan.meal?'入住后任选一个食堂。':''}</p></div>
- <div class="a-plot"><canvas id="aCanvas" aria-label="东校区步行路线图"></canvas><div class="a-map-info mapLegend"><i></i>校界<i></i>家属区分界</div><div class="a-map-btn">${['plus','minus','view'].map((s,i)=>`<button data-zoom="${i}" aria-label="${['放大','缩小','查看全程'][i]}">${icon(s)}</button>`).join('')}</div></div>`;
- const canvas=$('aCanvas'),g=canvas.getContext('2d'),result=$('aResult');
- function calculate(){
+ slot.innerHTML=`<div class="a-aside">${plan?'<div id="aSequence"></div>':
+ `<div class="a-fields">${field('aFrom')}${field('aTo')}<button id="aSwap">${icon('swap')}</button></div>`}
+ <div id="aResult" role="status"></div>
+ <button class="a-action" id="aGoMap"></button>
+ <p class="a-disclaimer"></p></div>
+ <div class="a-plot"><canvas id="aCanvas"></canvas><div class="a-map-info mapLegend"></div><div class="a-map-btn">${['plus','minus','view'].map((s,i)=>`<button data-zoom="${i}">${icon(s)}</button>`).join('')}</div></div>`;
+ const canvas=$('aCanvas'),g=canvas.getContext('2d'),result=$('aResult'),fields=[];
+ let status=()=>tr('正在规划步行路线…','Finding a walking route…'),exploring=false;
+ // Translate in place to preserve the search query, cursor and map viewport.
+ function labels(){
+  if(plan)$('aSequence').innerHTML=sequence.map((n,i)=>`<span title="${displayName(n)}">${i+1} · ${compactName(n)}</span>`).join('');
+  else{
+   $('aSwap').ariaLabel=tr('交换起终点','Swap start and destination');
+   for(const label of fields)label()
+  }
+  $('aGoMap').innerHTML=(plan?tr('确认出发','Start'):tr('进入三维','Enter 3D'))+icon('arrow');
+  slot.querySelector('.a-disclaimer').textContent=(plan?tr('图中位置与距离来自校园模型。','Distances are based on the campus model.'):
+   tr('模拟路线。点选地标可更换终点，支持拖动和缩放。','Simulated route. Pick a landmark to change your destination. Drag or zoom to explore.'))+
+   (plan?.role==='fresh'&&!plan.meal?tr('入住后任选一个食堂。',' Choose a dining hall after moving in.'):'');
+  canvas.ariaLabel=tr('东校区步行路线图','East Campus walking route');
+  slot.querySelector('.a-map-info').innerHTML=tr('<i></i>校界<i></i>家属区分界','<i></i>Campus<i></i>Housing');
+  const actions=tr(['放大','缩小','查看全程'],['Zoom in','Zoom out','Fit route']);
+  slot.querySelectorAll('[data-zoom]').forEach((button,i)=>button.ariaLabel=actions[i]);
+  result.textContent=status();
+  draw()
+ }
+ function calculate(refit=true){
   trail=[];
   names=plan?sequence:[from,to];
   let length=0,valid=true;
@@ -38,14 +64,20 @@ export function showQuickMap(slot,plan,launch,freeRoute={}){
    if(!route.length){valid=false;break}
    trail.push([a,...route]);length+=pathLength(a,route)
   }
-  if(mesh)result.textContent=!valid?'暂未连通，请换一个起点':length? '约 '+Math.round(length)+' 米　步行 '+Math.max(1,Math.round(length/1.82/60))+' 分钟':plan?'从这里进入校园':'起点和终点相同';
+  if(mesh){
+   const m=Math.round(length),minutes=Math.max(1,Math.round(length/1.82/60));
+   status=()=>!valid?tr('暂未连通，请换一个起点','No route. Try another start.'):
+    length?tr('约 '+m+' 米　步行 '+minutes+' 分钟','≈ '+m+' m · '+minutes+' min walk'):
+    plan?tr('从这里进入校园','Start here'):tr('起点和终点相同','Start and destination are the same');
+   result.textContent=status()
+  }
   $('aGoMap').disabled=!!mesh&&!valid&&!plan;
   if(share){
    share.disabled=!mesh||!valid;
    if(save)save.disabled=printing||share.disabled||!length;
    bar.update(from,to)
   }
-  fit()
+  if(refit)fit();else draw()
  }
  function extent(){
   const pts=[...names.map(door),...trail.flat()];
@@ -58,6 +90,7 @@ export function showQuickMap(slot,plan,launch,freeRoute={}){
   return {cx,cz,dx,dz}
  }
  function fit(){
+  exploring=false;
   const bounds=extent();cx=bounds.cx;cz=bounds.cz;
   zoom=clamp(min((w-min(134,w*.48))/bounds.dx,(h-min(112,h*.54))/bounds.dz),.12,4.2);draw()
  }
@@ -98,7 +131,8 @@ export function showQuickMap(slot,plan,launch,freeRoute={}){
   const primary=new Set(names),stops=Array.from(primary,n=>pins.find(a=>a[0]===n));
   const ordered=[...stops,...pins.filter(a=>!primary.has(a[0])).sort((a,b)=>a[5]-b[5])];
   // Reserve all stops before placing any text, including stops drawn later.
-  const boxes=paper?[[25,27,24,44],[w-66,21,126,38]]:[[w-34,h-78,48,136],[87,h-25,154,32],[25,27,24,44]];
+  const legend=isEnglish()?[98,h-25,176,32]:[87,h-25,154,32];
+  const boxes=paper?[[25,27,24,44],[w-66,21,126,38]]:[[w-34,h-78,48,136],legend,[25,27,24,44]];
   for(const [,,,x,z] of stops)boxes.push([X(x),Z(z),14,14]);
   g.textAlign='center';g.textBaseline='middle';
   for(const [name,mx,mz,ax,az,level] of ordered){
@@ -106,11 +140,12 @@ export function showQuickMap(slot,plan,launch,freeRoute={}){
    if(!picked&&(level>1&&zoom<(paper?1.08:1.8)||level===1&&zoom<(paper?.52:.65)))continue;
    const x=X(picked?ax:mx),z=Z(picked?az:mz);
    if(x<0||x>w||z<0||z>h)continue;
-   const title=picked?(paper?name===names[0]?'起 · ':'终 · ':'')+localName(name):name;
+   const prefix=paper&&picked?(name===names[0]?tr('起 · ','Start · '):tr('终 · ','End · ')):'';
+   const title=prefix+(picked?compactName(name):tr(name,shortEnglishName(name)));
    g.font=font(picked);
    const width=g.measureText(title).width+(compact?12:14),height=picked?(compact?22:26):21;
    const blocked=(x,z)=>boxes.some(([u,v,a,b])=>abs(x-u)<(a+width)/2+3&&abs(z-v)<(b+height)/2+3);
-   const color=picked?(name===names[0]?'#096747':name===names.at(-1)?'#ac4830':'#275485'):'#485e52';
+   const color=picked?(name===names[0]?'#096747':name===names[names.length-1]?'#ac4830':'#275485'):'#485e52';
    if(picked)markers.push([x,z,color]);
    let pos,best=Infinity,fallback;
    // Side labels still identify a door on a vertical leg. Only a
@@ -153,7 +188,7 @@ export function showQuickMap(slot,plan,launch,freeRoute={}){
   // subsequent label or leader can paint over their white rings.
   for(const {title,u,v,width,height,picked,color} of labels){
    g.font=font(picked);
-   g.fillStyle=picked?color:'#fffdf4eb';g.beginPath();g.roundRect(u-width/2,v-height/2,width,height,7);g.fill();
+   g.fillStyle=picked?color:'#fffdf4eb';g.beginPath();roundedBox(g,u-width/2,v-height/2,width,height,7);g.fill();
    g.fillStyle=picked?'#fff':color;g.fillText(title,u,v+1)
   }
   for(const [x,z,color] of markers){circle(x,z,7,'#fff');circle(x,z,4.5,color)}
@@ -162,7 +197,7 @@ export function showQuickMap(slot,plan,launch,freeRoute={}){
   if(paper){
    const distance=[200,100,50,25,10,5].find(d=>zoom*d<77)||5;
    const x=w-distance*zoom-15;
-   g.fillStyle='#fffdf4ec';g.beginPath();g.roundRect(x-46,9,w-x+37,23,6);g.fill();
+   g.fillStyle='#fffdf4ec';g.beginPath();roundedBox(g,x-46,9,w-x+37,23,6);g.fill();
    g.fillStyle=g.strokeStyle='#244d3d';g.font='bold 11px sans-serif';g.fillText(distance+' m',x-23,21);
    g.lineWidth=1.6;g.beginPath();g.moveTo(x,18);g.lineTo(x,23);g.lineTo(w-15,23);g.lineTo(w-15,18);g.stroke()
   }
@@ -178,10 +213,12 @@ export function showQuickMap(slot,plan,launch,freeRoute={}){
  }
  function resize(){
   w=canvas.clientWidth;h=canvas.clientHeight;dpr=min(devicePixelRatio,2);
-  canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);fit()
+  canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
+  if(exploring)draw();else fit()
  }
  const observer=new ResizeObserver(resize);observer.observe(canvas);resize();
  function magnify(f,x=w/2,y=h/2){
+  exploring=true;
   const before=zoom;zoom=clamp(zoom*f,.12,19);
   cx+=(x-w/2)*(1/before-1/zoom);cz+=(y-h/2)*(1/before-1/zoom);draw()
  }
@@ -196,6 +233,7 @@ export function showQuickMap(slot,plan,launch,freeRoute={}){
  canvas.onpointermove=e=>{
   const p=touches.get(e.pointerId);if(!p)return;
   const prev=touches.size===2?pinch():0;
+  exploring=true;
   touches.set(e.pointerId,[e.offsetX,e.offsetY]);
   if(prev>1)magnify(pinch()/prev);
   else {cx=clamp(cx-(e.offsetX-p[0])/zoom,-570,370);cz=clamp(cz-(e.offsetY-p[1])/zoom,-770,480);draw()}
@@ -209,40 +247,62 @@ export function showQuickMap(slot,plan,launch,freeRoute={}){
   pan=null
  };
  canvas.onpointercancel=canvas.onlostpointercapture=e=>{touches.delete(e.pointerId);pan=null};
+ function showField(field,name){
+  const full=tr(name==='月迹'?'月迹 · 老水塔':name,englishName(name));
+  field.value=full.length>18?compactName(name):full;
+  field.title=full
+ }
  function select(key,name){
   if(key==='from')from=name;else to=name;
   freeRoute.from=from;freeRoute.to=to;
-  $('aFrom').value=from;$('aTo').value=to;focused='to';calculate()
+  showField($('aFrom'),from);showField($('aTo'),to);focused='to';calculate()
  }
  if(!plan){
   for(const [id,key] of [['aFrom','from'],['aTo','to']]){
-   const field=$(id),list=$(id+'List');let found=[],index=-1;
+   const field=$(id),list=$(id+'List');let found=[],index=-1,editing=false;
    const current=()=>key==='from'?from:to;
-   const close=()=>{field.value=current();list.hidden=true;field.setAttribute('aria-expanded','false');field.removeAttribute('aria-activedescendant')};
+   const close=()=>{editing=false;showField(field,current());list.hidden=true;field.setAttribute('aria-expanded','false');field.removeAttribute('aria-activedescendant')};
+   const empty=()=>tr('试试楼名或拼音','Try a name or pinyin');
+   fields.push(()=>{
+    field.ariaLabel=key==='from'?tr('路线起点','Starting point'):tr('路线终点','Destination');
+    field.placeholder=tr('楼名、拼音或简称','Name, pinyin or initials');
+    if(!editing)showField(field,current());
+    if(list.hidden===false){
+     if(!editing)field.select();
+     if(!found.length)list.textContent=empty();
+     else found.forEach(({name},i)=>list.children[i].textContent=searchTitle(name))
+    }
+   });
    const highlight=idx=>{
     index=idx;[...list.children].forEach((b,i)=>b.setAttribute('aria-selected',String(i===idx)));
     const option=list.children[idx];
     if(option){option.scrollIntoView({block:'nearest'});field.setAttribute('aria-activedescendant',option.id)}
    };
-   const pick=i=>{if(found[i])select(key,found[i].name);close();field.select()};
+   const pick=(i,touch=false)=>{
+    if(found[i])select(key,found[i].name);
+    close();
+    if(touch||globalThis.matchMedia?.('(pointer:coarse)')?.matches)field.blur();
+    else field.select()
+   };
    const search=q=>{
     // On focus Enter confirms the displayed stop, even when it isn't a gate.
     found=q?matches(rows,q):[current(),...campus.gates,...campus.dorms.map(d=>d[0]),...campus.meals,...pins.map(p=>p[0])].filter((n,i,a)=>i===a.indexOf(n)).map(name=>({name}));
-    list.replaceChildren();list.hidden=false;field.setAttribute('aria-expanded','true');
+    list.textContent='';list.hidden=false;field.setAttribute('aria-expanded','true');
     field.removeAttribute('aria-activedescendant');
-    if(!found.length){list.textContent='试试楼名或拼音';index=-1;return}
+    if(!found.length){list.textContent=empty();index=-1;return}
     found.forEach(({name},i)=>{
-     const b=document.createElement('button');b.type='button';b.role='option';b.tabIndex=-1;b.id=id+'-opt-'+i;b.textContent=localName(name);
-     // Keep the input focused until click. A fixed blur delay loses slow touch selections.
-     b.onpointerdown=e=>e.preventDefault();
-     b.onclick=e=>{pick(i);if(e.pointerType==='touch')field.blur()};list.append(b)
+     const b=document.createElement('button');b.type='button';b.setAttribute('role','option');b.tabIndex=-1;b.id=id+'-opt-'+i;b.textContent=searchTitle(name);
+     // WebKit can send a compatibility mousedown after pointerdown.
+     // Prevent both focus changes so blur cannot hide the button before click.
+     b.onmousedown=b.onpointerdown=e=>e.preventDefault();
+     b.onclick=e=>pick(i,e.pointerType==='touch');list.append(b)
     });
     highlight(0)
    };
    const open=()=>{focused=key;field.select();search('')};
    field.onfocus=open;
    field.onclick=()=>{if(list.hidden)open()};
-   field.oninput=()=>{focused=key;search(field.value)};
+   field.oninput=()=>{focused=key;editing=true;search(field.value)};
    field.onblur=close;
    field.onkeydown=e=>{
     if(e.isComposing||e.keyCode===229)return;
@@ -266,9 +326,13 @@ export function showQuickMap(slot,plan,launch,freeRoute={}){
    try{
     const {openCard}=await import('./postcard.mjs');
     if(dead||route!==routeURL(location.origin,from,to))return;
-    openCard(null,{url:route,route:fullRoute(),label:from+' → '+to,name:'东校区-'+from+'到'+to+'.png'})
+    const start=tr(from,englishName(from)),end=tr(to,englishName(to));
+    openCard(null,{url:route,route:fullRoute(),label:start+' → '+end,name:tr('东校区-'+from+'到'+to,'East Campus - '+start+' to '+end)+'.png'})
    }catch{
-    if(!dead)result.textContent='未能生成路线图，请复制路线链接'
+    if(!dead){
+     status=()=>tr('未能生成路线图，请复制路线链接','Map export failed. Copy the route link instead.');
+     result.textContent=status()
+    }
    }finally{
     printing=false;save.disabled=share.disabled||!trail.length
    }
@@ -276,6 +340,12 @@ export function showQuickMap(slot,plan,launch,freeRoute={}){
  }
  $('aGoMap').onclick=()=>launch(from,to);
  pinchButtons([canvas],slot.querySelectorAll('.a-map-btn button,#aSwap'));
- calculate();loadPaths().then(m=>{if(dead)return;mesh=m;calculate()}).catch(()=>{if(!dead)result.textContent='在三维场景内继续规划路线'});
- return ()=>{dead=true;observer.disconnect();bar?.close()}
+ labels();calculate();
+ const off=onLanguage(labels);
+ loadPaths().then(m=>{if(dead)return;mesh=m;calculate(!exploring)}).catch(()=>{
+  if(dead)return;
+  status=()=>tr('在三维场景内继续规划路线','Continue planning in 3D');
+  result.textContent=status()
+ });
+ return ()=>{dead=true;off();observer.disconnect();bar?.close()}
 }

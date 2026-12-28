@@ -65,12 +65,17 @@ try{
  // A failed volume should leave the previous menu usable. A late volume
  // must not take over from the most recent time selection.
  await speed(0,-1);
- let fail=true;
+ let fail=true,delayedRequests=0;
  const late=new Promise(r=>{unblock=r});
  await p.route(/\/gi\d+-.*\.bin$/,async route=>{
   const path=route.request().url();
   if(fail){fail=false;return route.abort()}
-  if(path.includes(delayed))await late;
+  if(path.includes(delayed)&&++delayedRequests===1){
+   await late;
+   // The old time slot returns HTTP 200, but its volume was cut short.
+   // It must not enter the cache or break the next visit to that time.
+   return route.fulfill({status:200,contentType:'application/octet-stream',body:Buffer.from([0,1,2])})
+  }
   return route.fallback()
  });
  const select=minute=>p.evaluate(n=>document.querySelector('[data-hour="'+n+'"]').click(),minute);
@@ -82,8 +87,15 @@ try{
  await select(390);await requested;
  await select(1018);
  await p.waitForSelector('#view[data-slot="'+latest+'"][data-light="ready"]');
- unblock();await p.waitForTimeout(200);
+ const returned=p.waitForResponse(r=>new URL(r.url()).pathname.includes(delayed));
+ unblock();await (await returned).finished();await p.waitForTimeout(200);
  assert.equal(await p.getAttribute('#view','data-slot'),latest);
+ await select(390);
+ await p.waitForSelector('#view[data-slot="'+slot(390)+'"][data-light="ready"]');
+ assert.equal(delayedRequests,2);
+ await select(1018);
+ await p.waitForSelector('#view[data-slot="'+latest+'"][data-light="ready"]');
+ console.log('A late, truncated volume was discarded and requested again');
  release();
  await p.waitForSelector('#view[data-detail="failed"]');
  await p.keyboard.press('c');

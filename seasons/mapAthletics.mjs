@@ -1,4 +1,5 @@
 import {SX,SZ} from '../grade/survey.mjs';
+import {roundedBox} from './roundedBox.mjs';
 import {bellPlaza,courtLayout,treeBeds,longSeats} from '../grade/southCourtPlan.mjs';
 
 // Both atlases draw in site metres. Keep the two court layouts and the
@@ -8,7 +9,7 @@ export function drawSports(g,bounds,scale){
   g.fillStyle=color;g.fillRect(x-w/2,z-h/2,w,h)
  };
  const box=(x,z,w,h,r,c)=>{
-  g.beginPath();g.roundRect(x-w/2,z-h/2,w,h,r);
+  g.beginPath();roundedBox(g,x-w/2,z-h/2,w,h,r);
   if(c){g.fillStyle=c;g.fill()}else g.stroke()
  };
  const stripe=(x,z,width)=>{

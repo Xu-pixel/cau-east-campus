@@ -1,8 +1,25 @@
 // Ground-level portal mesh. Rectangles use half-open lattice coordinates.
 // On bridges and in shared XZ layers, the existing deck graph stays authoritative.
 const {abs,min,max,hypot,round,floor}=Math;
+// The full campus uses ~53k portals. Bound the in-memory graph, not just
+// the download: one damaged 8-byte rectangle can expand into 29M portals.
+const cell=12,maxPortals=262144;
+const dimension=v=>Number.isInteger(v)&&v>0&&v<=65535;
+function validateGrid(width,height,step,x,z,q){
+ if(!dimension(width)||!dimension(height)||!Number.isFinite(step)||!dimension(round(step*1000))||
+    !Number.isFinite(x)||!Number.isFinite(z)||q.length%4||q.length>maxPortals*4)
+  throw Error('Invalid navigation data');
+ let count=0;
+ for(let i=0;i<q.length;i+=4){
+  const l=q[i],n=q[i+1],r=q[i+2],s=q[i+3];
+  if(!Number.isInteger(l)||!Number.isInteger(n)||!Number.isInteger(r)||!Number.isInteger(s)||
+     l<0||n<0||l>=r||n>=s||r>width||s>height)throw Error('Invalid portal');
+  count+=(Math.ceil(r/cell)-floor(l/cell))*(Math.ceil(s/cell)-floor(n/cell));
+  if(count>maxPortals)throw Error('Navigation mesh too large')
+ }
+}
 export function packWalk({origin,step,width,height,quads}){
- if(quads.length%4||quads.some(v=>!Number.isInteger(v)||v<0||v>65535))throw Error('Invalid walk mesh');
+ validateGrid(width,height,step,origin[0],origin[1],quads);
  const data=new ArrayBuffer(32+quads.length*2),view=new DataView(data);
  view.setUint32(0,0x4341554e);view.setUint16(4,1,true);
  view.setUint16(6,width,true);view.setUint16(8,height,true);
@@ -14,19 +31,22 @@ export function packWalk({origin,step,width,height,quads}){
 }
 export function readWalk(buffer){
  const v=new DataView(buffer);
- if(v.byteLength<32||v.getUint32(0)!==0x4341554e||v.getUint16(4,true)!==1||v.getUint32(28,true)*2+32!==v.byteLength||v.byteLength%8)
+ if(v.byteLength<32||v.byteLength>32+maxPortals*8||v.getUint32(0)!==0x4341554e||v.getUint16(4,true)!==1||v.getUint32(28,true)*2+32!==v.byteLength||v.byteLength%8)
   throw Error('步行地图数据不完整');
  const quads=new Uint16Array(v.getUint32(28,true));
  for(let i=0;i<quads.length;i++)quads[i]=v.getUint16(32+i*2,true);
- return {version:1,width:v.getUint16(6,true),height:v.getUint16(8,true),step:v.getUint16(10,true)/1000,
-  origin:[v.getFloat64(12,true),v.getFloat64(20,true)],quads}
+ const width=v.getUint16(6,true),height=v.getUint16(8,true),step=v.getUint16(10,true)/1000;
+ const x=v.getFloat64(12,true),z=v.getFloat64(20,true);
+ validateGrid(width,height,step,x,z,quads);
+ return {version:1,width,height,step,origin:[x,z],quads}
 }
 export function makeWalkMesh({version,step,origin:[X,Z],quads:q,width:W,height:H},courts=[]){
- if(version!==1||!(step>0)||!(W>0&&H>0)||q.length%4)throw Error('Invalid navigation data');
+ if(version!==1)throw Error('Invalid navigation data');
+ validateGrid(W,H,step,X,Z,q);
  // Split long avenues at common lattice boundaries. Charging an entire
  // 300 m avenue for a two-metre turn would make the graph prefer detours.
  const source=q;q=[];
- const cell=12,next=n=>cell*(1+floor(n/cell));
+ const next=n=>cell*(1+floor(n/cell));
  for(let i=0;i<source.length;i+=4){
   const r=source[i+2],b=source[i+3];
   for(let j=source[i+1];j<b;j=next(j))for(let l=source[i];l<r;l=next(l))
@@ -41,7 +61,6 @@ export function makeWalkMesh({version,step,origin:[X,Z],quads:q,width:W,height:H
  const court=new Uint8Array(count);
  for(let i=0;i<count;i++){
   const k=i*4;
-  if(q[k]>=q[k+2]||q[k+1]>=q[k+3]||q[k+2]>W||q[k+3]>H)throw Error('Invalid portal');
   for(let j=0;j<courts.length;j++){
    const [l,n,r,b]=courts[j],cx=X+x(i)*step,cz=Z+z(i)*step;
    if(l<cx&&cx<r&&n<cz&&cz<b)court[i]=j+1
@@ -52,6 +71,7 @@ export function makeWalkMesh({version,step,origin:[X,Z],quads:q,width:W,height:H
   const row=rows[j].sort((a,b)=>q[4*a]-q[4*b]);
   for(let k=1;k<row.length;k++){
    const u=row[k-1],i=row[k];
+   if(q[4*u+2]>q[4*i])throw Error('Overlapping navigation portals');
    if(q[4*u+2]!==q[4*i]||max(q[u*4+1],q[i*4+1])!==j)continue;
    const l=j,r=min(q[4*i+3],q[4*u+3])-1,m=(l+r)/2,t=q[4*i];
    const cost=hypot(z(i)-m,x(i)-t+.5)+hypot(z(u)-m,x(u)-t+.5);
@@ -71,6 +91,7 @@ export function makeWalkMesh({version,step,origin:[X,Z],quads:q,width:W,height:H
   }
  }
  function id(a,b){
+  if(!Number.isFinite(a))return -1;
   const list=rows[b];
   if(!list)return -1;
   let l=0,r=list.length;
@@ -143,10 +164,10 @@ export function makeWalkMesh({version,step,origin:[X,Z],quads:q,width:W,height:H
   for(let i=dest;i!==src;){
    const [parent,l,r,j]=came[i];
    if(j<0){
-    const right=q[i*4]===-j,cross=max(l,min(r,back.at(-1)[1]));
+    const right=q[i*4]===-j,cross=max(l,min(r,back[back.length-1][1]));
     back.push([right?-j:-j-1,cross],[right?-j-1:-j,cross])
    }else{
-    const top=q[i*4+1]===j,cross=max(l,min(r,back.at(-1)[0]));
+    const top=q[i*4+1]===j,cross=max(l,min(r,back[back.length-1][0]));
     back.push([cross,top?j:j-1],[cross,top?j-1:j])
    }
    i=parent
@@ -154,7 +175,7 @@ export function makeWalkMesh({version,step,origin:[X,Z],quads:q,width:W,height:H
   const path=[];let head=u;
   for(let r=back.length-1;r>=0;){
    let k=r;
-   const begin=path.at(-1)||a,point=n=>n?world(back[n]):b;
+   const begin=path[path.length-1]||a,point=n=>n?world(back[n]):b;
    while(k>0&&clear(head,back[k-1],blocked))k--;
    if(allow){
     while(k<r&&!allow(begin,point(k)))k++;
