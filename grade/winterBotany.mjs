@@ -2,6 +2,7 @@
 // 63 steps of an 8-bit UV grid. The 1-step gaps keep the different families
 // separate at oblique angles. Local (256,24) is the attachment of every stem.
 import {plantTexels} from './plantTextures.mjs';
+import {vertexWriter} from './vertexWriter.mjs';
 const {sin,cos,abs,round,floor,max,min,hypot,PI}=Math;
 const up=[0,1,0];
 export function winterPlantTexture(T){
@@ -232,23 +233,10 @@ void winterPlantSurface(int k,vec3 p,vec2 uv,float dist,inout vec3 a,inout vec3 
 // Winter tree and herb cells use the same interleaved material codes, normals
 // and indexed draw ranges as the main scene. Keep near-only detail at the end.
 export function winterBatch({emit,tone,K},name,shadow=true){
- const P=[],N=[],C=[],UV=[],base=[],middle=[],extra=[];
- function vertex(p,n,c,k,u=0,v=0){
-  const i=P.length/3;
-  P.push(p[0],p[1],p[2]);
-  N.push(round(n[0]*127),round(n[1]*127),round(n[2]*127));
-  C.push(c>>16,c>>8&255,c&255,k);UV.push(u,v);
-  return i
- }
+ const packed=vertexWriter(),{vertex,copyVertex}=packed;
+ const base=[],middle=[],extra=[];
  function quad(a,b,c,d,detail=false){
   (detail===2?middle:detail?extra:base).push(a,b,c,a,c,d)
- }
- function copyVertex(i,c,k,n){
-  const a=i*3;
-  const normal=n||[N[a]/127,N[a+1]/127,N[a+2]/127];
-  // A new face normal belongs to a sawn end. Its surface no longer
-  // follows the longitudinal bark coordinates of the preceding sleeve.
-  return vertex([P[a],P[a+1],P[a+2]],normal,c,k,n?0:UV[2*i],n?0:UV[2*i+1])
  }
  // axis and width are vectors in world units. A planar card keeps the
  // centre of the painted root exactly on the physical fork at every scale.
@@ -269,10 +257,11 @@ export function winterBatch({emit,tone,K},name,shadow=true){
   quad(a,a+1,a+2,a+3,detail)
  }
  function close(){
-  if(!P.length)return;
-  const Idx=P.length/3<65535?Uint16Array:Uint32Array;
-  emit({name,shadow,position:Float32Array.from(P),normal:Int8Array.from(N),
-    color:Uint8Array.from(C),uv:Uint8Array.from(UV),index:Idx.from(base.concat(middle,extra)),lodCount:base.length+middle.length,farCount:middle.length?base.length:0})
+  if(!packed.size)return;
+  const Idx=packed.size<65535?Uint16Array:Uint32Array,lodCount=base.length+middle.length;
+  const index=new Idx(lodCount+extra.length);
+  index.set(base);index.set(middle,base.length);index.set(extra,lodCount);
+  emit({name,shadow,...packed.finish(),index,lodCount,farCount:middle.length?base.length:0})
  }
  return {vertex,quad,copyVertex,card,close,base,extra}
 }

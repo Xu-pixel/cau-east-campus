@@ -2,6 +2,7 @@
 // stay reserved for ambient shadow and lighting. We can share the same GPU
 // binding for shelter and traffic without giving up a material texture.
 import {altitude} from '../grade/relief.mjs';
+import {vertexWriter} from '../grade/vertexWriter.mjs';
 import {bridge,entranceRamp,hall} from '../grade/hallPlan.mjs';
 const {min,max,floor,ceil,abs,round,sin,cos,hypot}=Math;
 const clip=(x,lo,hi)=>max(lo,min(hi,x));
@@ -148,7 +149,7 @@ export function fallenLeaves(data,edges,emit){
  const {sample,material}=data.surface;
  let state=0x9527502;
  const rand=()=>((state=(Math.imul(1664525,state)+1013904223)>>>0)/4294967296);
- const pts=[],rgb=[],normals=[],uv=[],ind=[],locations=new Set();
+ const packed=vertexWriter(16384),pattern=[],locations=new Set();
  const palette=[0xb9762c,0xaf5324,0xc49837,0x8f5724,0xe6ab31,0xb18539,0xa57433,0x92733e,0xd49a32];
  const allowed=new Set([1,4,5,14,23]);
  let specimens=0;
@@ -170,17 +171,14 @@ export function fallenLeaves(data,edges,emit){
   const sway=rand()-.5,curl=.004+.011*rand(),gain=.78+.29*rand(),rank=1+floor(rand()*253);
   const off=.0023+.0013*rand();
   const vert=(u,v,b,light,vein)=>{
-   const i=pts.length/3;
    const dx=(u-.5)*L*c-W*v*s,dz=(u-.5)*L*s+W*v*c;
    const lift=off+curl*(b+.21*abs(v));
-   pts.push(x+dx,y+yx*dx+yz*dz+lift,z+dz);
    const slope=(u-.4)*.42,tilt=v*.34+sway*.29;
    const nx=-yx-c*slope+tilt*s,nz=-yz-s*slope-tilt*c;
    const n=127/hypot(nx,1,nz);
-   normals.push(round(nx*n),round(n),round(nz*n));
-   for(const shift of [16,8,0])rgb.push(min(255,round((color>>shift&255)*light*gain)));
-   rgb.push(debrisID);uv.push(rank,vein);
-   return i
+   let tint=0;
+   for(const shift of [16,8,0])tint=(tint<<8)+min(255,round((color>>shift&255)*light*gain));
+   return packed.vertex([x+dx,y+yx*dx+yz*dz+lift,z+dz],[nx,1,nz],tint,debrisID,rank,vein,n)
   };
   const widths=type<.44?[.065,.69,1,.74,.37,.02]:type<.71?[.04,.57,.88,1,.986,.13]:[.035,.379,1,.58,.674,.018];
   let last;
@@ -191,8 +189,12 @@ export function fallenLeaves(data,edges,emit){
     const u=t+tip+(side?t*.066*(rand()-.5):0);
     return vert(u,bend+side*spread*(.869+.208*rand()),arch+(side?.052+.15*rand():.225)*spread,.862+.091*t+.063*side+.094*rand(),side?0:255)
    });
-   if(last)for(let j=0;j<2;j++)ind.push(last[j],last[j+1],next[j],last[j+1],next[j+1],next[j]);
-   else ind.push(vert(-.231,.059,.04,.62,0),next[0],next[2]);
+   // All species share the same six rows and petiole. Save the index
+   // pattern once, then expand it directly into the final transfer buffer.
+   if(!last){
+    const stalk=vert(-.231,.059,.04,.62,0);
+    if(!specimens)pattern.push(stalk,next[0],next[2])
+   }else if(!specimens)for(let j=0;j<2;j++)pattern.push(last[j],last[j+1],next[j],last[j+1],next[j+1],next[j]);
    last=next
   }
   specimens++
@@ -247,8 +249,11 @@ export function fallenLeaves(data,edges,emit){
    drift(x+(w>d?(rand()-.5)*w:side),z+(w>d?side:(rand()-.5)*d),1+floor(rand()*3.4),.271)
   }
  }
- if(ind.length)emit({name:'30 校园/路缘、座椅与树下的落叶',position:Float32Array.from(pts),color:Uint8Array.from(rgb),
-  normal:Int8Array.from(normals),uv:Uint8Array.from(uv),index:Uint32Array.from(ind),shadow:false});
+ if(specimens){
+  const index=new Uint32Array(specimens*pattern.length),stride=packed.size/specimens;
+  for(let i=0,k=0;i<specimens;i++)for(let j=0;j<pattern.length;j++)index[k++]=i*stride+pattern[j];
+  emit({name:'30 校园/路缘、座椅与树下的落叶',...packed.finish(),index,shadow:false})
+ }
  return specimens;
 }
 // A small set of cast-iron inlets. Search perpendicular to each road

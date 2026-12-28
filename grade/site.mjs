@@ -1,4 +1,5 @@
 import {climbing,climbAccess} from './climbing.mjs';
+import {vertexWriter} from './vertexWriter.mjs';
 import {protectLandings} from './landingEdges.mjs';
 import {rx,rz,eastCourt} from './residence.mjs';
 import {SX,SZ,DX,localZ,fitMesh,fitData} from './survey.mjs';
@@ -81,7 +82,7 @@ export async function buildInteractive(options,advance,yieldToBrowser){
   deadline=performance.now()+12
  }
 }
-function* siteBatches({emit=()=>{},undraped=false,filteredJoints=false,plazaBands=null}={}){
+function* siteBatches({emit=()=>{},undraped=false,filteredJoints=false,plazaBands=null,trimNearTrees=false}={}){
 // WebGPU integrates panel joints over a pixel. The WebGL path uses geometry.
 const terrain=undraped?null:installGrade(),output=emit;
 emit=b=>{b=fitMesh(b);output(terrain?terrain.lift(b):b)};
@@ -91,36 +92,46 @@ let R=(a,b)=>mix(a,b,rnd()),pick=a=>a[floor(rnd()*a.length)];
 let customPlanting=false;
 const obstacles=[],ao=[],lights=[],signs=[],plants=[],info=[],map=[],snowSupports=[];
 const {plain,stone,glass,frame,pave,strip,brick,hedge,grass,leaf,metal,light,window,water,road,spandrel,bark,city,slat,glow,wood,lit,lantern,tile}=K;
-let P=[],N=[],C=[],UV=[],I=[],name='',shadow=true;
+const packed=vertexWriter(150004),{vertex}=packed;
+// Keep the scratch stream across mesh flushes. Allow six indices per
+// four vertices, and grow on demand for welded arena bands.
+let I=new Uint32Array(150004/4*6),indexCount=0,name='',shadow=true;
+function triangle(a,b,c){
+ if(indexCount+3>I.length){
+  const next=new Uint32Array(I.length*2);next.set(I);I=next
+ }
+ I[indexCount++]=a;I[indexCount++]=b;I[indexCount++]=c
+}
 function flush(){
- if(P.length)emit({name,shadow,position:Float32Array.from(P),normal:Int8Array.from(N),color:Uint8Array.from(C),uv:Uint8Array.from(UV),index:(P.length/3<65535?Uint16Array:Uint32Array).from(I)});
- P=[];N=[];C=[];UV=[];I=[];
+ if(packed.size){
+  const Idx=packed.size<65535?Uint16Array:Uint32Array;
+  emit({name,shadow,...packed.take(),index:new Idx(I.subarray(0,indexCount))})
+ }
+ indexCount=0
 }
 // A welded torus can reuse its vertices at both seams. Keep the normals per
 // vertex so moving highlights don't skip at the edge of each radial segment.
 function arenaBand(c,rows,cols,at){
- if(P.length+rows*cols*3>450000)flush();
- const start=P.length/3,ix=(j,k)=>start+(j%rows)*cols+(k%cols);
+ if(packed.size+rows*cols>150000)flush();
+ const start=packed.size,ix=(j,k)=>start+(j%rows)*cols+(k%cols);
  for(let j=0;j<rows;j++)for(let k=0;k<cols;k++){
   const [point,normal]=at(TAU*j/rows,TAU*k/cols);
-  P.push(...point);N.push(...normal.map(q=>round(q*127)));
-  C.push(c>>16,(c>>8)&255,c&255,K.gymBadge);UV.push(0,0);
+  vertex(point,normal,c,K.gymBadge);
   const a=ix(j,k),b=ix(j+1,k),d=ix(j+1,k+1),e=ix(j,k+1);
-  I.push(a,b,d,a,d,e)
+  triangle(a,b,d);triangle(a,d,e)
  }
 }
 function group(n,s=true){flush();name=n;shadow=s}
 function face(c,k,a,b,d,e=null,n=null,other=null){
  if(terrain&&a[1]<=.081&&a[1]>=-.255&&!name.startsWith('29 地形')&&terrain.reserve(name,c,k,a,b,d,e))return;
- let i=P.length/3;P.push(...a,...b,...d);if(e)P.push(...e);
  if(!n)n=unit(cross(sub(b,a),sub(d,a)));
- let x=round(n[0]*127),y=round(n[1]*127),z=round(n[2]*127),r=c>>16,g=(c>>8)&255,v=c&255;
- N.push(x,y,z,x,y,z,x,y,z);C.push(r,g,v,k,r,g,v,k,r,g,v,k);UV.push(0,0,255,0,255,255);I.push(i,i+1,i+2);
- if(e){N.push(x,y,z);C.push(r,g,v,k);UV.push(0,255);I.push(i,i+2,i+3)}
  // The outer two vertices of a round shaft share the next meridian's
  // normal. End caps and mechanical joints keep their hard edges.
- if(other)for(let j=0;j<3;j++)N[3*i+3+j]=N[3*i+6+j]=round(other[j]*127);
- if(P.length>450000)flush()
+ const i=vertex(a,n,c,k);
+ vertex(b,other||n,c,k,255,0);vertex(d,other||n,c,k,255,255);
+ triangle(i,i+1,i+2);
+ if(e){vertex(e,n,c,k,0,255);triangle(i,i+2,i+3)}
+ if(packed.size>150000)flush()
 }
 // All box heights start at y. Faces use a consistent outward winding.
 function box(c,k,x,y,z,w,h,d){
@@ -760,7 +771,7 @@ yield [71,240,'校园树木'];
 const data=fitData({obstacles,ao,lights,signs,plants,info,map,snowSupports,bounds,layout});
 // Survey the planting points once. Fitting each branch vertex independently
 // stretches trunks into ellipses and shears crowns across the grid breaks.
-for(const fraction of groveBatches({plants:data.plants,emit:b=>output(terrain?terrain.lift(b):b),tone,K})){
+for(const fraction of groveBatches({plants:data.plants,trimNearTrees,emit:b=>output(terrain?terrain.lift(b):b),tone,K})){
  yield [71+Math.floor(fraction*7),160];
 }
 if(terrain){

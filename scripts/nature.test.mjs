@@ -52,3 +52,33 @@ test('Snowbanks follow a slope, skip duplicate curb edges and keep drains open',
  }
  assert(peak>.195)
 });
+
+test('Neighbouring groves preserve tile order, previous shoots and exact transferable storage',()=>{
+ const s=shootIndex();
+ function bunch(name,values,kind){
+  const position=[],color=[];
+  for(const x of values){
+   position.push(x,2,1,x+1,2,1,x+1,3,1,x,3,1);
+   for(let i=0;i<4;i++)color.push(68,125,52,kind)
+  }
+  s.collect({name,position,color})
+ }
+ bunch('14 树木/树阵 A',[0,7,1],9);
+ bunch('14 树木/常绿_B',[-1,2],65);
+ bunch('14 树木/树阵 C',[6,3],66);
+ const rows=s.seal();
+ assert.deepEqual([...rows.keys()],[0,1,-1]);
+ const mid=(row)=>Array.from({length:row.length/17},(_,i)=>row[i*17]);
+ assert.deepEqual(mid(rows.get(0)),[.5,1.5,2.5,3.5]);
+ assert.deepEqual(mid(rows.get(1)),[7.5,6.5]);
+ assert.deepEqual(mid(rows.get(-1)),[-.5]);
+ const transfer=[];
+ for(const row of rows.values()){
+  assert(row instanceof Float32Array);
+  assert.equal(row.byteLength,row.buffer.byteLength);
+  transfer.push(row.buffer)
+ }
+ const copy=structuredClone(rows,{transfer});
+ assert(transfer.every(b=>b.byteLength===0));
+ assert.deepEqual(mid(copy.get(0)),[.5,1.5,2.5,3.5])
+});

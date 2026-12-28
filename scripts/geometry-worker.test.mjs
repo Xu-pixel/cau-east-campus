@@ -8,7 +8,7 @@ import {applyWear} from '../seasons/geometry.mjs';
 // Consume batches as they arrive so the test doesn't retain the full scene.
 test('campus worker streams full geometry and usable navigation data',async()=>{
  const worker=new Worker(new URL('../seasons/geometry-worker.mjs',import.meta.url),{type:'module'});
- let batches=0,triangles=0,trees=false,progress=0;
+ let batches=0,triangles=0,trees=false,progress=0,layout;
  const wood={width:128,data:new Uint8Array(128*128*8*4).fill(128)};
  try{
   const result=await new Promise((resolve,reject)=>{
@@ -20,6 +20,9 @@ test('campus worker streams full geometry and usable navigation data',async()=>{
      if(data.progress){
       assert(data.progress[0]>=progress);
       progress=data.progress[0];
+     }else if(data.layout){
+      assert(!layout&&!trees&&progress<71);
+      layout=data.layout
      }else if(data.meshes){
       batches++;
       for(const mesh of data.meshes){
@@ -37,11 +40,12 @@ test('campus worker streams full geometry and usable navigation data',async()=>{
      }else resolve(data.result)
     }catch(error){reject(error)}
    };
-   worker.postMessage({gpu:true,wood});
+   worker.postMessage({gpu:true,wood,layout:true});
   });
   assert(batches>1&&triangles>0&&trees);
   assert(wood.data.byteLength>0);
   assert(result.shoots.size>0&&result.plazaBands.length>0);
+  assert.deepEqual(layout,{K:result.K,plazaBands:result.plazaBands});
   const grid=result.planting.cells,plants=plantingCells(grid);
   const [key]=grid.offsets.keys();
   assert(plants.get(key)[0].area>0);

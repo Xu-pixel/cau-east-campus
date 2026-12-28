@@ -10,6 +10,18 @@ import {campus,startsFor} from '../seasons/campus.mjs';
 const read=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
 const {rewrites}=JSON.parse(read('vercel.json'));
 
+test('every seasonal input hashed by the light baker triggers both Blob publish filters',()=>{
+ const workflow=read('.github/workflows/blob.yml');
+ const inputs=read('scripts/bake-light.mjs').match(/'seasons\/[\w-]+\.mjs'/g);
+ const filter=workflow.match(/git diff --quiet.*seasons\/\{([^}]+)\}\.mjs/);
+ assert.ok(inputs?.length&&filter);
+ const matches=new Set(filter[1].split(',').map(name=>"'seasons/"+name+".mjs'"));
+ for(const path of inputs){
+  assert.ok(workflow.includes('- '+path),'missing push path '+path);
+  assert.ok(matches.has(path),'missing bake filter '+path)
+ }
+});
+
 test('scene presets and the three deployed URL forms stay in sync',()=>{
  const app=read('seasons/app.mjs');
  const presets=app.match(/const starts=new Map\(\[([\s\S]*?)\]\);/)[1];
@@ -68,4 +80,40 @@ test('a partial stalled response retries once without mixing bytes or losing int
   await assert.rejects(download(url),/502/);
   assert.equal(tries,2)
  }finally{globalThis.fetch=fetch}
+});
+
+test('a failed response releases its body before the same-origin retry',async()=>{
+ const fetch=globalThis.fetch,url=publicOrigin+'/runtime/v1.0.0/road.bin';
+ let first;
+ try{
+  globalThis.fetch=async(input,{signal})=>{
+   if(input===url){
+    first=signal;
+    return new Response(new ReadableStream({}),{status:503})
+   }
+   assert.equal(input,relayPath(url));
+   assert.equal(first.aborted,true);
+   return new Response(Uint8Array.of(8))
+  };
+  assert.deepEqual([...await download(url)],[8])
+ }finally{globalThis.fetch=fetch}
+});
+
+test('unresponsive headers on both the public URL and its relay end the download',async()=>{
+ const previous={fetch:globalThis.fetch,setTimeout,clearTimeout};
+ const url=publicOrigin+'/runtime/v1.0.0/road.bin',aborted=[],timers=new Set();
+ try{
+  globalThis.setTimeout=(fire,ms)=>{const t={fire,ms};timers.add(t);return t};
+  globalThis.clearTimeout=t=>timers.delete(t);
+  globalThis.fetch=(path,{signal})=>new Promise((resolve,reject)=>{
+   signal.addEventListener('abort',()=>{aborted.push(path);reject(signal.reason)},{once:true});
+   const first=[...timers].sort((a,b)=>a.ms-b.ms)[0];
+   if(path===url)assert.equal(first.ms,8000);
+   else assert.ok(first.ms>0&&first.ms<=35000);
+   first.fire()
+  });
+  await assert.rejects(download(url,'high',35000),error=>error.name==='AbortError');
+  assert.deepEqual(aborted,[url,relayPath(url)]);
+  assert.equal(timers.size,0)
+ }finally{Object.assign(globalThis,previous)}
 });

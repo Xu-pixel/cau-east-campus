@@ -52,5 +52,10 @@ async function read(input,priority,timeout,onProgress,integrity,headerTimeout=ti
   let offset=0;
   for(const part of parts){bytes.set(part,offset);offset+=part.length}
   return bytes
+ }catch(error){
+  // A rejected status can still have a live body. Stop it before starting
+  // the relay, including when the progress callback aborted consumption.
+  controller.abort();
+  throw error
  }finally{clearTimeout(timer);clearTimeout(idle)}
 }

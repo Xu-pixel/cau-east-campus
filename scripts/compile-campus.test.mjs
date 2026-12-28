@@ -71,6 +71,17 @@ test('compile one example per material and submit both targets before awaiting e
  restored()
 });
 
+test('early material pass omits signs and restores the same live target',async()=>{
+ const {state,requests,restored}=setup();
+ const pending=compileCampus({...state,signs:null});
+ expect(requests.length).toBe(2);
+ const children=requests[0].object.children;
+ expect(children.length).toBe(3);
+ expect(children.at(-1).material).toBe(state.dome.material);
+ for(const request of requests)request.resolve();
+ await pending;restored()
+});
+
 test('restore the live target even if compilation fails before returning a promise',async()=>{
  const {state,restored}=setup();
  state.renderer.compileAsync=()=>{throw Error('bad pipeline')};

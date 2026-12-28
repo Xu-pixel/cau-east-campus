@@ -58,6 +58,7 @@
     "test:web": "bun scripts/check-site.mjs",
     "test:postcard": "bun scripts/test-postcard.mjs",
     "test:archive": "bun scripts/test-archive.mjs",
+    "test:budget": "bun scripts/performance-gate.mjs",
     "test:night": "bun scripts/test-night.mjs",
     "test:soundscape": "bun scripts/test-soundscape.mjs && bun scripts/test-soundscape.mjs --touch",
     "test:unit": "bun test scripts/*.test.mjs"

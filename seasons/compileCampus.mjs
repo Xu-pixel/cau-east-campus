@@ -19,7 +19,9 @@ export async function compileCampus({renderer,scene,cam,mirror,parts,signs,dome,
  }
  const main=new Group();
  for(const [material,geometry] of cells)main.add(sample(geometry,material));
- for(const mesh of [signs,dome])main.add(sample(mesh.geometry,mesh.material));
+ // Signs are generated after geometry and join the mandatory final pass.
+ if(signs)main.add(sample(signs.geometry,signs.material));
+ main.add(sample(dome.geometry,dome.material));
  const previous=renderer.getRenderTarget(),jobs=[];
  // r180 collects the pipelines synchronously on an initialized renderer.
  // Start both compiles before the first draw, which would otherwise serialize

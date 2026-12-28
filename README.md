@@ -73,6 +73,8 @@
 | `bun run campus:bake` | 在道路、楼体或障碍物变化后重建步行网格和地图概览，并同步校园数据 |
 | `bun run campus:sync` | 从 `seasons/campus-manifest.json` 更新入口路由与地标索引 |
 | `bun run campus:check` | 检查清单、路由、索引及导航数据是否同步 |
+| `bun run test:archive` | 检查本地预存、跨标签页互斥、损坏后回退及清除。附加 `--gl` 复查兼容模式 |
+| `bun run test:budget` | 检查进入三维的耗时、渲染进程私有内存和 1080p 渲染间隔。附加 `--base 基线构建目录` 比较同机表现 |
 | `bun run test:entry` | 验证设备选择、轻量地图、渲染器分流和直达链接 |
 | `bun run test:guide` | 验证地标介绍、触屏点楼、键盘、附近地点、地图定位和自动步行暂停与恢复 |
 | `bun run test:living` | 测试中英文、乘车、巡游、西区机位与图形中断恢复。附加 `--gl` 检查触屏兼容模式，`--arrival` 等待实际到站 |

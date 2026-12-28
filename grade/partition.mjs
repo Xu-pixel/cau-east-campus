@@ -8,15 +8,25 @@ function cells(b,box,step){
  const p=b.position,idx=b.index,origin=box.min;
  const nx=Math.ceil((box.max.x-origin.x)/step),nz=Math.ceil((box.max.z-origin.z)/step);
  if(!step||nx*nz<=1)return [{box,index:idx,lod:b.lodCount,far:b.farCount}];
- const buckets=new Map();
+ // First count the triangles per cell, then fill exact-size index buffers.
+ // Preserve first-seen cell order and the source draw order within each.
+ const groups=[],sizes=[],buckets=new Map();
+ const owners=new Uint32Array(idx.length/3);
+ let key,owner,c;
  for(let i=0;i<idx.length;i+=3){
   const u=idx[i]*3,v=idx[i+1]*3,w=idx[i+2]*3;
   const x=Math.floor(((p[u]+p[v]+p[w])/3-origin.x)/step);
   const z=Math.floor(((p[u+2]+p[v+2]+p[w+2])/3-origin.z)/step);
-  const key=x+(nx+1)*z;
-  let c=buckets.get(key);
-  if(!c){c={box:emptyBox(),index:[],lod:0,far:0};buckets.set(key,c)}
-  c.index.push(idx[i],idx[i+1],idx[i+2]);
+  const next=x+(nx+1)*z;
+  if(next!==key){
+   key=next;owner=buckets.get(key);
+   if(owner===undefined){
+    owner=groups.length;buckets.set(key,owner);sizes.push(0);
+    groups.push({box:emptyBox(),index:null,lod:0,far:0})
+   }
+   c=groups[owner]
+  }
+  owners[i/3]=owner;sizes[owner]+=3;
   if(i<b.lodCount)c.lod+=3;
   if(i<b.farCount)c.far+=3;
   const a=c.box.min,d=c.box.max;
@@ -24,8 +34,14 @@ function cells(b,box,step){
   a.y=Math.min(a.y,p[u+1],p[v+1],p[w+1]);d.y=Math.max(d.y,p[u+1],p[v+1],p[w+1]);
   a.z=Math.min(a.z,p[u+2],p[v+2],p[w+2]);d.z=Math.max(d.z,p[u+2],p[v+2],p[w+2])
  }
- for(const c of buckets.values())c.index=idx.constructor.from(c.index);
- return [...buckets.values()]
+ for(let i=0;i<groups.length;i++){
+  groups[i].index=new idx.constructor(sizes[i]);sizes[i]=0
+ }
+ for(let i=0,t=0;i<idx.length;i+=3,t++){
+  const k=owners[t],out=groups[k].index,j=sizes[k];
+  out[j]=idx[i];out[j+1]=idx[i+1];out[j+2]=idx[i+2];sizes[k]=j+3
+ }
+ return groups
 }
 
 export function partitionMesh(b){

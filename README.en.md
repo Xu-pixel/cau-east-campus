@@ -71,6 +71,8 @@ Walking routes combine road geometry with manually adjusted steps and obstacles.
 | `bun run campus:bake` | Rebuild the navigation mesh and map overview after changing roads, buildings or obstacles, then sync campus data. |
 | `bun run campus:sync` | Update entry routes and the landmark index from `seasons/campus-manifest.json`. |
 | `bun run campus:check` | Check the manifest, routes, index and navigation data for drift. |
+| `bun run test:archive` | Check local scene storage, contention between tabs, recovery from a corrupt archive and removal. Add `--gl` for WebGL. |
+| `bun run test:budget` | Check scene entry time, private renderer memory and 1080p submission intervals. Add `--base path/to/dist` for a same-host comparison. |
 | `bun run test:entry` | Check the device picker, map-only navigation, renderer selection and direct links. |
 | `bun run test:guide` | Check touch and keyboard access to place guides, nearby cards, map centering and auto-walk pause and resume. |
 | `bun run test:living` | Check language switching, riding, cinema, west views and graphics recovery. Add `--gl` for touch and WebGL, or `--arrival` to wait for the next stop. |
