@@ -6,6 +6,7 @@ import {icon} from './journeyIcons.mjs';
 import {pathLength,loadPaths} from './paths.mjs';
 import {drawBoundary} from './mapBoundary.mjs';
 import {drawSports} from './mapAthletics.mjs';
+import {drawSoutheast} from './mapSoutheast.mjs';
 import {crosses} from './mapLabels.mjs';
 import {pinchButtons} from './pinchButtons.mjs';
 import {copyLink,readRoute,routeURL,routeBar} from './shareLink.mjs';
@@ -114,7 +115,7 @@ export function showQuickMap(slot,plan,launch,freeRoute={}){
   for(const [kind,width,pts] of sketch.ways)line(pts,max(1,(width+(kind==='road'?2:0))*zoom),kind==='street'?'#b8c4be':kind==='lane'?'#efede3':'#fffdf5');
   for(const box of sketch.buildings){rect(box,'#bdc1ac',2);rect(box,['#c99b84','#c7846e','#abb6ad','#d1b78e'][box[4]]||'#d4b290')}
   g.save();g.translate(X(0),Z(0));g.scale(zoom,zoom);
-  drawSports(g,sketch.courts,zoom);
+  drawSports(g,sketch.courts,zoom);drawSoutheast(g,zoom);
   drawBoundary(g,sketch,zoom);g.restore();
   trail.forEach((t,i)=>{line(t,8,'#fffdf4');line(t,4.5,['#128259','#336aa2','#aa5637'][i])});
   // Screen-space segments match the white 8 px stroke, regardless of

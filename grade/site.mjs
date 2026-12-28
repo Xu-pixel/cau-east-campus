@@ -23,6 +23,7 @@ import {northeastStreets} from './neBoundaryStreet.mjs';
 import {northLane} from './northLane.mjs';
 import {eastThreshold} from './eastThreshold.mjs';
 import {southVerge} from './southVerge.mjs';
+import {southeastParking} from './southeastParking.mjs';
 import {outerAvenue} from './outerAvenue.mjs';
 import {northGarden} from './northGarden.mjs';
 import {westWalk} from './westWalk.mjs';
@@ -753,6 +754,7 @@ seed=858631;
 eastThreshold(sharedApi,layout);
 seed=197282;
 southVerge(sharedApi,layout);
+southeastParking(sharedApi,layout);
 seed=beforeSouth;
 group('09 小品/埋地照树灯');
 for(let j=0;j<plants.length;j++){
