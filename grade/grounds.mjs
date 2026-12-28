@@ -3,6 +3,7 @@
 // X 向东，Z 向南。景观总图补花园和广场支路。宽度、楼高及小路为估计。
 import {metric,SX,SZ,DX,DZ,localZ,ZAt,localPoint} from './survey.mjs';
 import {plan3} from './residence.mjs';
+import {minzhu,parkingAprons} from './southeastPlan.mjs';
 import {waterEntrance} from './gateWalkPlan.mjs';
 import {teaching} from './teaching.mjs';
 import {firstHallPlan,firstDoor} from './firstHallPlan.mjs';
@@ -93,7 +94,7 @@ export function grounds(api){
  walk(8,[-216,343],[-216,433]);rd(5,[-279,360],[-279,299],[-148,299]);
  rd(7,[0,239],[0,408]);rd(6,[0,330],[198,330]);rd(6,[70,239],[70,330]);
  rd(6,[164,239],[164,395],[200,395]);rd(5,[164,267],[195,267],[195,DZ(waterHall.n-1.2)]);
- walk(4,[0,315],[-8,315]);walk(4,[164,373],[211,373],[210,302],[DX(waterHall.r+1.15),297]);
+ walk(3.72,[0,DZ(minzhu.z)],[-50.5,DZ(minzhu.z)]);walk(4,[164,373],[211,373],[210,302],[DX(waterHall.r+1.15),297]);
  walk(4,[4,360],[93,360],[153,360],[164,360]);
  // 西北家属区。支路围合住宅组团，东南角留出幼儿园及南北步道。
  rd(5,[-387,-170],[-374,-55],[-387,-45],[-387,108]);rd(5,[-334,-173],[-331,-139],[-322,-63],[-327,-45],[-327,107]);
@@ -111,7 +112,10 @@ export function grounds(api){
  rd(5,[-322.9,-643.3],[-253.8,-662.8],[-173.6,-693.3]);
  rd(5,[-331,-679.7],[-265.8,-701.4],[-187.5,-735.9]);
  // 景观总图的求是园、求真、学源、一亩四园、月迹、谷仓、兴农园和智农园。
- for(const p of [[-199,136,-64,176],[-208,197,-60,242],[-320,231,-220,245],[-148,290,-60,329],[-142,339,-56,360],[-271,371,-156,403],[6,332,159,358],[-338,-140,-265,-73]])parks.push(p);
+ // Keep the original base panel for the baked road/grass seam. The
+ // new parking surface covers its western end in both renderers.
+ const xingnong=[-142,339,-56,360];
+ for(const p of [[-199,136,-64,176],[-208,197,-60,242],[-320,231,-220,245],[-148,290,-60,329],xingnong,[-271,371,-156,403],[6,332,159,358],[-338,-140,-265,-73]])parks.push(p);
  for(const x of [-173,-105])for(const z of [136,176])walk(2.4,[x,z],[-139,156]);
  walk(3.3,[-211,156],[-192,156]);walk(3,[-174,156],[-106,156]);walk(3,[-93,156],[-50.5,156]);
  walk(3,[-139,129],[-139,179]);walk(3.6,[-192,130],[-86,130],[-86,156]);walk(3,[-207,134],[-192,134],[-192,194]);
@@ -185,7 +189,11 @@ export function grounds(api){
  mass(-463,312,-419,366,7,2,{front:'n',frontage:westLab},labRow);
  mass(-453,366,-411,387,5,2,{frontage:westLab},labRow);
  drawFacades(api,labRow);
- mark(-34,269,-13,390,0,true);southGym(api,mark,pad,pin);
+ // The map and the collision rectangles both describe the ground floor.
+ const {west:mw,east:me,north:mn,south:ms,z:pass,half:radius}=minzhu;
+ mark(DX(mw),DZ(mn),DX(me),DZ(pass-radius),0,true);
+ mark(DX(mw),DZ(pass+radius),DX(me),DZ(ms),0,true);
+ southGym(api,mark,pad,pin);
  // 一号公寓保留测绘占地及碰撞，双塔与平台在 south.mjs 中单独建造。
  mark(14,366,151,390,3,true);mark(14,390,52,400,3,true);mark(117,390,151,400,3,true);
  group('25 校园/南区与东区楼体');
@@ -309,6 +317,7 @@ export function grounds(api){
   }
  }
  for(const [l,n,r,s] of parks)flat(0x7c9751,grass,(l+r)/2,-.137,(n+s)/2,r-l,s-n);
+ xingnong[0]=DX(parkingAprons[0][2]); // exposed garden on both maps
  for(const [l,n,r,s,t] of pads)if(t==='stone')flat(0xb7b5b0,pave,(l+r)/2,-.071,(n+s)/2,r-l,s-n);
  strip(river,36,0x8c9873,grass,-.134);strip(river,15,0x779ea2,K.water,-.11);
  // The graded road mesh includes sidewalks, crossing cuts and road paint.

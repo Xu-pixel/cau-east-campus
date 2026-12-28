@@ -3,6 +3,7 @@ import {alignSouthRoad,rampX,rampZ} from './streetProfile.mjs';
 import {SX,ZAt} from './survey.mjs';
 import {firstHallPlan} from './firstHallPlan.mjs';
 import {secondHallPlan} from './secondHallPlan.mjs';
+import {lotHeight,parkingCrossings} from './southeastPlan.mjs';
 import {altitude,planeGrid,sampleKey} from './relief.mjs';
 import {omitted,chunks} from './generated/roadMesh.mjs';
 const {min,max,abs,floor,fround}=Math;
@@ -27,6 +28,26 @@ function divide(parts,nx,nz,c){
   }
   if(a.length>=3&&b.length>=3){parts[k]=a;parts.push(b)}
  }
+}
+// Lower only the existing kerbstones and footpath at the former court.
+// Split the flares, including their side faces, before indexing the surface
+// so a walking avatar and the rendered tyres follow exactly the same ramp.
+function parkingKerbs(points,west,north,east,south){
+ const pieces=[points];
+ for(const [edge,dir,axes] of parkingCrossings){
+  const d0=(north-edge)*dir,d1=(south-edge)*dir;
+  if(min(d0,d1)<-.01||max(d0,d1)>1.6)continue;
+  for(const x of axes){
+   if(east<x-3.18||west>x+3.18)continue;
+   for(const offset of [-3.18,-2.44,2.44,3.18])divide(pieces,1,0,x+offset)
+  }
+  return pieces.map(poly=>poly.map(([x,y,z])=>{
+   if(!axes.some(center=>abs(x-center)<2.45))return [x,y,z];
+   const t=max(0,min(1,(z-edge)*dir/1.59));
+   return [x,min(y,-.121+(lotHeight+.121)*t),z]
+  }))
+ }
+ return pieces
 }
 function cell(axis,x){let j=0;while(j+2<axis.length&&x>axis[j+1])j++;return j}
 export function installGrade(){
@@ -69,10 +90,10 @@ export function installGrade(){
   extra.push([c,k,points]);return true
  }
  function finish(face,group){
-  function draw(c,k,points,walk){
+  function draw(c,k,points,walk,kerb=false){
    let x=1e8,z=1e8,r=-1e8,s=-1e8;
    for(const p of points){x=min(x,p[0]);r=max(r,p[0]);z=min(z,p[2]);s=max(s,p[2])}
-   const pieces=[points];
+   const pieces=kerb&&z>359&&s<415&&x< -85&&r> -153?parkingKerbs(points,x,z,r,s):[points];
    for(const u of ax)if(u>x+.00001&&u<r-.00001)divide(pieces,1,0,u);
    for(const v of az)if(v>z+.00001&&v<s-.00001)divide(pieces,0,1,v);
    if(x<rampX[3]&&r>rampX[0]&&z<rampZ[3]&&s>rampZ[0]){
@@ -111,6 +132,7 @@ export function installGrade(){
    const bytes=typeof chunks[name]==='string'?Uint8Array.from(atob(chunks[name]),x=>x.charCodeAt(0)):chunks[name];
    const d=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
    const walk=!['步道侧壁','车道路缘立面','行人过街带','黄色缘石','车道边线','中心虚线'].includes(name);
+   const kerb=['花岗岩缘石','人行道和下沉坡口','步道侧壁','车道路缘立面'].includes(name);
    let pos=0;
    while(pos<bytes.length){
     const c=d.getUint32(pos,true),k=d.getUint8(pos+4),n=d.getUint8(pos+5),p=[];
@@ -134,7 +156,7 @@ export function installGrade(){
     for(const v of p)v[2]=alignSouthRoad(v[0],v[2]);
     // The west lane uses curb paint and short white dashes only beyond the lodge.
     if(name==='中心虚线'&&p.every(([x,,z])=>x< -71&&x> -506&&abs(z-122.1)<.92))continue;
-    draw(c,k,p,walk&&k!==8)
+    draw(c,k,p,walk&&k!==8,kerb)
    }
   }
   return surfaceLookup({...packGrid(grid,rows),triangles:rows.length/10,recut:dropped.size,missing:[...omitted].filter(id=>!dropped.has(id))})

@@ -35,6 +35,7 @@ import {navigation} from '../grade/nav.mjs';
 import {neWalls,neGates} from '../grade/neBoundary.mjs';
 import {drawBoundary} from './mapBoundary.mjs';
 import {drawSports} from './mapAthletics.mjs';
+import {drawSoutheast} from './mapSoutheast.mjs';
 import {westViews,westTrail,westCourse} from '../grade/westRoute.mjs';
 import {eastViews,eastTargets,eastCourse,eastGaze} from '../grade/eastRoute.mjs';
 import {flightController,flightLimit} from '../grade/flight.mjs';
@@ -1682,7 +1683,7 @@ async function start(webgl,starter,profile,guard){
   rect(west,z-depth/2,east,z+depth/2,'#c3a994');
   for(const side of [-1,1])line([[west,z+side*depth/2],[east,z+side*depth/2]],'#785c49',.42);
   for(const [X,Z,w,d,k] of data.map)if(k!==4)rect(X-w/2,Z-d/2,X+w/2,Z+d/2,['#709167','#9cb589','#86bac9','#ae826b'][k]);
-  drawSports(g,courts,s);
+  drawSports(g,courts,s);drawSoutheast(g,s);
   drawGarden(g);field.draw(g);
   // The backing canvas is larger than its displayed CSS rectangle.
   drawBoundary(g,fenceMap,s*(map.clientWidth||W)/W);

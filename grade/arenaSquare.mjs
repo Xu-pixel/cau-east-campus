@@ -274,12 +274,13 @@ function courtStreet(s,api){
  flat(0x7e8080,K.road,-7.29,-.031,309.443,6.09,88.28);
  flat(0xa49e92,K.pave,-10.89,-.006,309.17,2.986,91.24);
  flat(0xaaa69a,K.pave,4.678,-.018,305.63,2.419,90.88);
- for(let j=0;j<3;j++)parking(s,api,-7.219,266.33+j*26.94,8,0,2.966,-.025,[3,j+5]);
+ // End the last parking run before the public passage through Minzhu.
+ for(let j=0;j<3;j++)parking(s,api,-7.219,266.33+j*26.94,j===2?5:8,0,2.966,-.025,[3,j+5]);
  for(let j=0;j<10;j++){
   const z=267.28+j*8.632;
   tree(-10.988,z,11.29+1.77*Math.sin(j*.71),3.624);
   tree(4.899,z-1.521,10.98+1.53*Math.cos(j),3.284);
-  if(j%2===0)lamp(s,-4.436,z+2.84,1.117,0,6.88);
+  if(j%2===0)lamp(s,-4.436,j===8?344.49:z+2.84,1.117,0,6.88);
   if(j%2===1)lamp(s,4.691,z-3.39,-1.169,0,6.22)
  }
  for(let j=0;j<4;j++)api.cycle(DX(-4.79-.069*j),DZ(262.66+j*.81),-.016,0,j===1);

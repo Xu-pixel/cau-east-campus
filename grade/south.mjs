@@ -5,6 +5,7 @@ import {international} from './international.mjs';
 // authoring grid separately: an east/west bay can straddle a survey break.
 import {DX,DZ,SX,SZ} from './survey.mjs';
 import {siteTools} from './siteTools.mjs';
+import {minzhu} from './southeastPlan.mjs';
 import {treeBeds,bellPlaza,longSeats,courtLayout} from './southCourtPlan.mjs';
 
 // The massing, colour bands and relative positions are photo-based. Widths,
@@ -12,7 +13,7 @@ import {treeBeds,bellPlaza,longSeats,courtLayout} from './southCourtPlan.mjs';
 export function southCampus(api,plan){
  const s=siteTools(api,plan);
  southGate(s,api);
- minzhu(s);
+ minzhuBuilding(s);
  apartment(s,api);
  courts(s,plan);
  plaza(s,api);
@@ -194,23 +195,28 @@ function southGate(s,api){
  for(const X of [-10.5,7.14]){
   for(const Z of [363.5,375,389,403.7])tree(X,Z,8.74+Math.sin(Z),3.24)
  }
- // Green sports enclosure west of the drive, visible behind the left pier.
- fence(s,-89.7,410,-78,410,3.35);
- fence(s,-78,410,-78,384,3.35);
  for(let i=0;i<4;i++)api.cycle(DX(x+12.95+i*.92),DZ(433.28),.027,i%2?1:3,false);
 }
 
 // The grey 1950s brick block between the gate and No. 1 is an important
 // foreground cue. The later east addition is pink. The bay rhythm and
 // entrances are approximate, within the original outline of the building.
-function minzhu(s){
- const {K,box,block,group,glow,sign,pad,flat,quad}=s;
- const L=SX(-34),R=SX(-13),N=SZ(269),B=SZ(390),x=(L+R)/2,z=(N+B)/2,w=R-L,d=B-N;
- const brick=0x979796,sill=0xc7c5b9,rose=0xd9ac99,stone=0x807c74,trim=0xe4e2d6,wood=0x5a3d31;
+function minzhuBuilding(s){
+ const {K,box,block,group,sign,quad}=s;
+ const {west:L,east:R,north:N,south:B,z:entry,half:h,soffit:H}=minzhu;
+ const x=(L+R)/2,z=(N+B)/2,w=R-L,d=B-N;
+ const brick=0x979796,sill=0xc7c5b9,rose=0xd9ac99,stone=0x807c74,trim=0xe4e2d6;
  group('民主楼 · 青灰砖墙和东侧附楼');
- box(brick,K.brick,x,-1.13,z,w,12.17,d);
- box(rose,K.plaster,R-2.71,.36,z,5.49,10.54,d+.07);
- box(stone,K.stone,x,-.38,z,w+.26,1.06,d+.28);
+ // Both the original shell and the later east addition span the passage.
+ // Split the plinth too: a low continuous base still blocks the sightline.
+ for(const [a,b] of [[N,entry-h],[entry+h,B]]){
+  const v=(a+b)/2,len=b-a,side=a===N?-1:1;
+  box(brick,K.brick,x,-1.13,v,w,H+1.13,len);
+  box(rose,K.plaster,R-2.71,.36,v+side*.0175,5.49,H-.36,len+.035);
+  box(stone,K.stone,x,-.38,v+side*.07,w+.26,1.06,len+.14)
+ }
+ box(brick,K.brick,x,H,z,w,11.04-H,d);
+ box(rose,K.plaster,R-2.71,H,z,5.49,10.9-H,d+.07);
  box(sill,K.stone,x,10.93,z,w+.76,.31,d+.84);
  box(0x686865,K.stone,x,11.23,z,w+.23,.15,d+.26);
  box(brick,K.brick,x,11.35,z,w+.09,.49,d+.08);
@@ -230,13 +236,19 @@ function minzhu(s){
  }
  for(const a of [-1,1]){
   const X=a<0?L:R,V=a<0?N:B;
-  for(let i=0;i<33;i++){
-   const v=N+(i+.5)*d/33;
-   if(a<0&&Math.abs(v-339.6)<4.2)continue;
-   for(let j=0;j<3;j++)pane(X,v,true,a,1.02+j*3.41);
-   if(a<0){
-    box(0xbab6ad,K.stone,X-.14,10.58,v,.39,.38,.42);
-    if(i%3===0)for(let j=0;j<6;j++)box(0x797774,K.brick,X-.047,1.35+j*1.51,v+1.46,.19,.59,.285)
+  // Lay out the west windows independently on each side so a partial
+  // window or sill cannot protrude from behind the entrance.
+  const bays=a<0?[[N,entry-minzhu.portalHalf],[entry+minzhu.portalHalf,B]]:[[N,B]];
+  for(const [n,b] of bays){
+   const count=Math.round((b-n)/3.58);
+   for(let i=0;i<count;i++){
+    const v=n+(i+.5)*(b-n)/count;
+    const first=a>0&&Math.abs(v-entry)<h+1.07?1:0;
+    for(let j=first;j<3;j++)pane(X,v,true,a,1.02+j*3.41);
+    if(a<0){
+     box(0xbab6ad,K.stone,X-.14,10.58,v,.39,.38,.42);
+     if(i%3===0)for(let j=0;j<6;j++)box(0x797774,K.brick,X-.047,1.35+j*1.51,v+1.46,.19,.59,.285)
+    }
    }
   }
   for(let i=0;i<6;i++){
@@ -245,22 +257,7 @@ function minzhu(s){
   }
   box(0xafa89d,K.stone,L-.048,.57,V-a*.22,.29,10.33,.44)
  }
- const entry=339.6;
- box(brick,K.brick,L-.35,-.2,entry,1,11.86,8.38);
- box(sill,K.stone,L-.38,11.63,entry,1.47,.39,8.97);
- for(const a of [-1,1]){
-  box(0x827f78,K.stone,L-.84,-.2,entry+a*3.49,.46,11.86,.82);
-  for(const y of [4.43,7.84])pane(L-.89,entry+a*1.42,true,-1,y)
- }
- box(wood,K.frame,L-.916,.013,entry,.15,3.1,4.03);
- for(const a of [-1,1])box(0x42585a,K.glass,L-1.005,.66,entry+a*.96,.091,2.12,1.69);
- box(sill,K.stone,L-1.51,3.05,entry,3.46,.29,5.95);
- box(0x644739,K.frame,L-3.26,3.16,entry,.14,.69,4.19);
- sign('民主楼',L-3.345,3.51,entry,2.28,.66,'w','#f3dcc0','serif');
- block(L-.503,entry,1.02,8.37,.47);
- pad(-49,entry-3.56,L,entry+3.56);
- flat(0xb7b3a9,K.pave,(L-49)/2,-.003,entry,L+49,7.12);
- glow(L-2.22,entry,4.3,5.7,.63);
+ passage(s,pane);
  const gable=L+9.24;
  box(0x787971,K.brick,gable,.56,B+.114,3.97,10.33,.35);
  box(sill,K.stone,gable,10.81,B+.15,4.35,.38,.66);
@@ -271,6 +268,75 @@ function minzhu(s){
  for(const [a,b] of [[N+2,entry-4.65],[entry+4.65,B-2]]){
   box(0x627542,K.hedge,L-4.32,-.14,(a+b)/2,1.43,.85,b-a);
   block(L-4.32,(a+b)/2,1.44,b-a)
+ }
+}
+
+// A covered outdoor crossing, open at BOTH ends. The side doors are
+// facade details; the rooms and both wings keep their solid footprint.
+function passage(s,pane){
+ const {box,flat,group,glow,sign,block,pad,K}=s;
+ const {west:L,east:R,z,half:h,soffit:H}=minzhu;
+ const width=R-L,x=(L+R)/2;
+ const granite=0xbdb9ab,rim=0x88847c,frame=0x464849,cream=0xe3decb;
+ group('民主楼 · 东西穿堂');
+ // The west portal steps forward from the brick elevation. Carry the two
+ // upper floors over the void without extending a wall through the first.
+ box(0x989793,K.brick,L-.35,H,z,1,11.66-H,minzhu.portalHalf*2);
+ box(granite,K.stone,L-.38,11.63,z,1.47,.39,8.97);
+ for(const a of [-1,1]){
+  const depth=minzhu.portalHalf-h,mid=z+a*(h+depth*.5);
+  box(0x908f8c,K.brick,L-.35,-.2,mid,1,H+.2,depth);
+  box(0x827f78,K.stone,L-.84,-.2,z+a*3.49,.46,11.86,.82);
+  block(L-.545,mid,1.09,depth,.47);
+  for(const y of [4.43,7.84])pane(L-.89,z+a*1.42,true,-1,y);
+  // Side walls: granite base, warm plaster, door reveals and a slim rail.
+  const edge=z+a*h;
+  box(0xccc7b8,K.plaster,x-.349,.074,edge-a*.018,width+.71,H-.1,.055);
+  box(0x918c80,K.stone,x-.348,.037,edge-a*.057,width+.72,.782,.057);
+  box(0x686661,K.frame,x-.333,.815,edge-a*.089,width+.75,.077,.059);
+  for(const t of [L+3.78,R-4.62]){
+   box(0x787469,K.stone,t,.038,edge-a*.106,2.45,2.69,.072);
+   box(frame,K.frame,t,.052,edge-a*.156,2.21,2.52,.058);
+   for(const d of [-1,1]){
+    box(0x42585b,K.glass,t+d*.518,.46,edge-a*.195,.934,1.74,.035);
+    box(0xbdb5a3,K.metal,t+d*.122,.93,edge-a*.238,.033,.46,.05)
+   }
+   box(0xe3ddc9,K.stone,t,2.305,edge-a*.193,2.096,.138,.04)
+  }
+  for(const [u,d] of [[L-1,-1],[R+.145,1]]){
+   box(granite,K.stone,u,-.035,edge+a*.187,.42,H+.123,.395);
+   box(rim,K.stone,u,.013,edge+a*.217,.49,.49,.448);
+   box(cream,K.stone,u,.48,edge+a*.217,.51,.087,.458);
+   box(0x554f47,K.frame,u+d*.244,2.12,edge+a*.21,.092,.63,.196);
+   box(0xffe8ba,K.light,u+d*.302,2.18,edge+a*.21,.038,.487,.118)
+  }
+ }
+ // A level, kerb-free strip between the zebra crossing and the east lane.
+ pad(L-4.61,z-h,R+3.1,z+h);
+ flat(0xb7b3a9,K.pave,(L-49)/2,-.003,z,L+49,7.12);
+ flat(0xb9b6ad,K.pave,x-.65,.014,z,width+2.16,h*2);
+ flat(0xbcb6a6,K.pave,R+4.67,.016,z,8.48,3.38);
+ for(const a of [-1,1]){
+  flat(0x7b776f,K.plain,x-.65,.026,z+a*1.712,width+2.153,.129);
+  flat(0xf2e7ce,K.plain,x-.65,.029,z+a*1.605,width+2.151,.042)
+ }
+ // Concealed soffit lights and shaded transverse beams break the long
+ // tunnel into bays. There are no per-vehicle or point-light passes.
+ box(0xb6b09f,K.plaster,x-.339,H-.091,z,width+.97,.093,2*h);
+ for(let i=0;i<5;i++){
+  const u=L+(i+.5)*width/5;
+  box(frame,K.metal,u,H-.17,z,.417,.079,1.32);
+  box(0xffedc8,K.light,u,H-.194,z,.334,.029,1.186);
+  if(i%2===0)glow(u,z,3.74,2.99,.46);
+  if(i!==4)box(0xa8a398,K.stone,L+(i+1)*width/5,H-.229,z,.26,.145,2*h)
+ }
+ for(const [u,a,reach] of [[L,-1,2.67],[R,1,1.23]]){
+  const lip=u+a*reach;
+  box(granite,K.stone,(u+lip)*.5,3.32,z,reach+.14,.259,5.85);
+  box(0x554938,K.plain,lip,3.38,z,.171,.644,4.348);
+  sign('民主楼',lip+a*.096,3.707,z,2.273,.644,a<0?'w':'e','#f3dcc0','serif');
+  box(0xffe8bc,K.light,lip-a*.34,3.291,z,.14,.047,3.644);
+  glow(lip,z,4.39,4.86,.59)
  }
 }
 

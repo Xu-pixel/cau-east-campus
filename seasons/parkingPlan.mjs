@@ -1,6 +1,7 @@
 // Static, surveyed-site metres. Yaw is clockwise from north. The same list
 // feeds the instances and walk/drive obstacles. No meshes or RNG at import.
 import {SX,SZ} from '../grade/survey.mjs';
+import {bayRows,bayWidth,lotHeight} from '../grade/southeastPlan.mjs';
 import {firstHallPlan as first} from '../grade/firstHallPlan.mjs';
 import {secondHallPlan as second} from '../grade/secondHallPlan.mjs';
 
@@ -72,6 +73,24 @@ for(const [z,slots] of [[349.71,[0,2,3,4,6,7]],[373.35,[0,1,3,5,6,8]]])
 add('garden','compact',-356.84,347.75,-.004,white,.017);
 for(const z of [193.52,212.32])
  cyclesAt('west',i=>[-351.53,z+(i-2.5)*.63],-E,[0,2,4,5],.036);
+
+// Daytime approach from the southeast gate towards the first teaching
+// building. Index the lines in the same order as the painted bays.
+// Keep through lanes clear and leave gaps at the southern turning heads.
+for(const [row,slot,model,color] of [
+ [0,0,'van',silver],[0,2,'sedan',white],[0,4,'suv',pearl],
+ [1,1,'suv',silver],[1,2,'sedan',pearl],[1,4,'sedan',slate],
+ [2,3,'suv',black],[3,1,'sedan',white],[3,4,'sedan',0x754647],
+ [4,0,'sedan',slate],[4,3,'van',white],[4,4,'suv',black],
+ [5,1,'suv',silver],[5,2,'sedan',white],[5,5,'sedan',pearl],
+ [6,1,'sedan',black],[7,0,'suv',white],[7,3,'sedan',slate],
+ [8,1,'sedan',silver],[8,4,'suv',pearl],[9,0,'sedan',white],
+ [9,3,'sedan',slate],[10,1,'suv',silver],[10,2,'sedan',white],
+ [11,2,'suv',black],[11,4,'sedan',pearl]
+]){
+ const [x,z,,d]=bayRows[row];
+ add('southeast',model,x,z+(slot+.5)*bayWidth,d*E+((row+slot)%3-1)*.013,color,lotHeight)
+}
 
 // Half extents include mirrors, bumpers and handlebars. Unlabelled vehicles
 // are the original ride stations and retain their existing dimensions.

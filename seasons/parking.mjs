@@ -9,6 +9,11 @@ const {sin,cos,PI,min,max}=Math;
 const layer=22;
 const carLimit=[0,75,105,139],bikeLimit=[0,48,70,91];
 const carDetail=[0,12,22,31],bikeDetail=[0,9,16,23];
+// At the gate, a small radius alone leaves the cars facing the camera
+// across an aisle in silhouette. Rank nearby cars, with a fixed cap on
+// full-detail instances instead of upgrading a complete row at once.
+const lotDetail=[0,12,15,18],lotLimit=[0,66,79,94],lotCapacity=[0,2,3,4];
+const byDistance=(a,b)=>a.rank-b.rank;
 const black=coat(0x242932,.11),steel=coat(0xadb5ba,.54),tire=coat(0x22252c,.035);
 function stationaryCycle(scooter,far){
  const m=shell(),{quad,box,rod,patch,ring}=m,c=fleetPaint;
@@ -245,7 +250,10 @@ function parkedPose(T,nav,p){
  const pose=new T.Matrix4().makeBasis(right,up,back).setPosition(x,y,z);
  const shadow=pose.clone().scale(new T.Vector3(car?1.426:shape==='scooter'?.372:.234,1,
    car?(shape==='compact'?2.595:2.836):1.091)).setPosition(x,y+.023,z);
- return {x,y,z,car,shape,pose,shadow,tint:new T.Color(p.color),lod:0}
+ const lot=p.area==='southeast';
+ const detail=lot?lotDetail:car?carDetail:bikeDetail;
+ const limit=lot?lotLimit:car?carLimit:bikeLimit;
+ return {x,y,z,car,shape,pose,shadow,lot,detail,limit,tint:new T.Color(p.color),lod:0,next:0,rank:0}
 }
 
 export function createParking(engine,nav){
@@ -253,7 +261,7 @@ export function createParking(engine,nav){
  const root=new T.Group(),paint=paints(engine);
  root.name='实拍 · 停车带';root.userData.dynamicRide=true;root.layers.set(layer);
  cam.layers.enable(layer);scene.add(root);
- const fleet=parkingSpaces.map(p=>parkedPose(T,nav,p)),batches=[];
+ const fleet=parkingSpaces.map(p=>parkedPose(T,nav,p)),batches=[],nearby=[];
  function batch(shape,far,capacity){
   const ground=shape==='contact';
   const meshData=ground?contact():shape==='bike'||shape==='scooter'?
@@ -315,13 +323,23 @@ export function createParking(engine,nav){
   stats.quality=q;last.set(x,y,z);
   // Hysteresis avoids thrashing both GPU buffers on small head motions.
   let dirty=switched;
+  nearby.length=0;
   for(const p of fleet){
    const d2=(x-p.x)**2+(z-p.z)**2+(y-p.y)**2;
-   const far=(p.car?carLimit:bikeLimit)[q]+(p.lod?4:0);
-   const near=(p.car?carDetail:bikeDetail)[q]+(p.lod===2?2:0);
-   const target=!q||d2>far*far?0:d2>near*near?1:2;
-   if(p.lod!==target){p.lod=target;dirty=true}
+   const far=p.limit[q]+(p.lod?4:0);
+   const near=p.detail[q]+(p.lod===2?2:0);
+   p.next=!q||d2>far*far?0:d2>near*near?1:2;
+   if(p.lot&&p.next===2){
+    // Keep the current model through small changes in the distance order.
+    p.rank=p.lod===2?d2*.8:d2;
+    nearby.push(p)
+   }
   }
+  if(nearby.length>lotCapacity[q]){
+   nearby.sort(byDistance);
+   for(let i=lotCapacity[q];i<nearby.length;i++)nearby[i].next=1
+  }
+  for(const p of fleet)if(p.lod!==p.next){p.lod=p.next;dirty=true}
   if(dirty)upload();
   return dirty||relight&&stats.visible>0
  }
